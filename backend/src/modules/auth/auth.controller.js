@@ -7,7 +7,7 @@ import { sendOTPEmail } from "../../utils/utils.js";
 // [POST] /api/auth/signup
 export const signup = async (req, res) => {
   try {
-    const { email, password, full_name } = req.body;
+    const { email, password, full_name, phone } = req.body;
 
     let userExisting = await User.findOne({ email });
     if (userExisting && userExisting.status === "active") {
@@ -23,6 +23,7 @@ export const signup = async (req, res) => {
       email,
       password: hashedPassword,
       full_name,
+      phone,
     });
 
     const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
@@ -208,7 +209,7 @@ export const signin = async (req, res) => {
         user: {
           userId: user._id,
           email: user.email,
-          fullName: user.full_name,
+          full_name: user.full_name,
           role: user.role,
           status: user.status,
           avatarUrl: user.avatarUrl,
@@ -226,7 +227,7 @@ export const signin = async (req, res) => {
 
 export const refreshToken = async (req, res) => {
   try {
-    const refreshToken = req.cookie?.refreshToken;
+    const refreshToken = req.cookies?.refreshToken;
     if (!refreshToken)
       return res.status(401).json({
         success: false,
