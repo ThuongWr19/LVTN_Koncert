@@ -1,12 +1,13 @@
 import { Organization, OrganizerMember, OrganizerRequest } from "./organizer.model.js";
 import { User } from "../users/user.model.js";
 import { Ticket } from "../tickets/ticket.model.js";
-import { sendInviteEmail } from "../../utils/utils";
+import { sendInviteEmail } from "../../utils/utils.js";
+import { AuditLog } from "../admin/admin.model.js";
 
 //[POST] /organizer/become
 export const becomOrganizer = async (req, res) => {
 	try {
-		const { orgName, taxCode, verificationDocuments } = req.body;
+		const { orgName, taxCode } = req.body;
 
 		if (!orgName) return res.status(400).json({ success: false, message: "Tên tổ chức không được bỏ trống." });
 
@@ -15,6 +16,8 @@ export const becomOrganizer = async (req, res) => {
 
 		const hasPendingRequest = await OrganizerRequest.findOne({ userId: req.userId, status: "pending" });
 		if (hasPendingRequest) return res.status(400).json({ success: false, message: "Bạn đã có một yêu cầu đăng ký đang chờ duyệt." });
+
+		const verificationDocuments = req.files ? req.files.map((file) => file.path) : [];
 
 		const request = await OrganizerRequest.create({
 			userId: req.userId,
@@ -63,13 +66,14 @@ export const getMyOrgInfo = async (req, res) => {
 export const updateMyOrganization = async (req, res) => {
 	try {
 		const { orgId } = req.organizer;
-		const { name, logoUrl, address } = req.body;
+		const { name, address } = req.body;
 		const org = await Organization.findById(orgId);
 		if (!org) return res.status(400).json({ success: false, message: "Tổ chức không tồn tại." });
 
 		if (name) org.name = name;
-		if (logoUrl) org.logoUrl = logoUrl;
 		if (address) org.address = address;
+
+		if (req.file && req.file.path) org.logoUrl = req.file.path;
 
 		await org.save();
 		return res.status(200).json({ success: true, message: "Cập nhật thông tin tổ chức thành công" });
@@ -96,14 +100,14 @@ export const configBankAccount = async (req, res) => {
 	}
 };
 
-//[PUT] /organizer/my-org/members
-export const getOrgMember = async (req, res) => {
+//[GET] /organizer/my-org/members
+export const getOrgMembers = async (req, res) => {
 	try {
 		const { orgId, role } = req.organizer;
 
 		let query = { orgId };
 		if (role === "manager") query.role = { $ne: "owner" };
-		const member = (await OrganizerMember.find(query).populate("userId", "email full_name phone avatarUrl")).sort({ role: 1, joinedAt: -1 });
+		const members = await OrganizerMember.find(query).populate("userId", "email full_name phone avatarUrl").sort({ role: 1, joinedAt: -1 });
 		return res.status(200).json({
 			success: true,
 			data: {

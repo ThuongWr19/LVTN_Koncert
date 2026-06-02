@@ -17,6 +17,7 @@ export const verifyToken = (req, res, next) => {
 
         const verified = jwt.verify(token, process.env.JWT_SECRET || '');
         req.user = verified;
+        req.userId = verified.userId
         next();
 
     } catch (error) {
@@ -26,3 +27,15 @@ export const verifyToken = (req, res, next) => {
         });
     }
 };
+
+
+export const isAdmin = (req, res, next) => {
+    if(req.user && req.user.role === 'admin'){
+        next();
+    }else {
+        return res.status(403).json({
+            success:false,
+            message: 'Từ chối truy cập, chức năng này chỉ dành cho Admin'
+        });
+    }
+}

@@ -1,0 +1,1429 @@
+openapi: 3.0.3
+info:
+    title: Koncert API
+    description: Hệ thống quản lý sự kiện và bán vé trực tuyến
+    version: 1.0.0
+    contact:
+        name: Koncert Team
+servers:
+    - url: http://localhost:5000/api
+      description: Local development server
+
+tags:
+    - name: Auth
+      description: Đăng ký, đăng nhập, xác thực OTP
+    - name: Admin
+      description: Quản trị hệ thống (người dùng, tổ chức, sự kiện, địa điểm)
+    - name: Organizer
+      description: Ban tổ chức – quản lý thông tin, thành viên
+    - name: Event
+      description: Quản lý sự kiện, hạng vé, mã giảm giá, danh sách khách mời
+    - name: User
+      description: Quản lý thông tin cá nhân người dùng
+
+components:
+    securitySchemes:
+        BearerAuth:
+            type: http
+            scheme: bearer
+            bearerFormat: JWT
+        CookieAuth:
+            type: apiKey
+            in: cookie
+            name: refreshToken
+
+    schemas:
+        # ---------- Common ----------
+        ErrorResponse:
+            type: object
+            properties:
+                success:
+                    type: boolean
+                    example: false
+                message:
+                    type: string
+                error:
+                    type: string
+
+        User:
+            type: object
+            properties:
+                userId:
+                    type: string
+                email:
+                    type: string
+                full_name:
+                    type: string
+                phone:
+                    type: string
+                avatarUrl:
+                    type: string
+                role:
+                    type: string
+                    enum: [customer, organizer, admin]
+                status:
+                    type: string
+                    enum: [active, locked, verification_pending]
+
+        # ---------- Auth ----------
+        SignupRequest:
+            type: object
+            required: [email, password, full_name]
+            properties:
+                email:
+                    type: string
+                    format: email
+                password:
+                    type: string
+                    minLength: 6
+                full_name:
+                    type: string
+                phone:
+                    type: string
+        SigninRequest:
+            type: object
+            required: [email, password]
+            properties:
+                email:
+                    type: string
+                password:
+                    type: string
+        OTPRequest:
+            type: object
+            required: [email, otpCode]
+            properties:
+                email:
+                    type: string
+                otpCode:
+                    type: string
+        ResendOTPRequest:
+            type: object
+            required: [email]
+            properties:
+                email:
+                    type: string
+        ForgotPasswordRequest:
+            type: object
+            required: [email]
+            properties:
+                email:
+                    type: string
+        ResetPasswordRequest:
+            type: object
+            required: [email, otpCode, newPassword]
+            properties:
+                email:
+                    type: string
+                otpCode:
+                    type: string
+                newPassword:
+                    type: string
+
+        # ---------- Admin ----------
+        ToggleLockUserRequest:
+            type: object
+            required: [lock]
+            properties:
+                lock:
+                    type: boolean
+                reason:
+                    type: string
+        ToggleLockOrganizationRequest:
+            type: object
+            required: [lock]
+            properties:
+                lock:
+                    type: boolean
+                reason:
+                    type: string
+        ApproveEventRequest:
+            type: object
+            required: [approved]
+            properties:
+                approved:
+                    type: boolean
+                reason:
+                    type: string
+        RejectRequest:
+            type: object
+            required: [reason]
+            properties:
+                reason:
+                    type: string
+        VenueCreateRequest:
+            type: object
+            required: [name, address, city]
+            properties:
+                name:
+                    type: string
+                address:
+                    type: string
+                city:
+                    type: string
+                latitude:
+                    type: number
+                    format: float
+                longitude:
+                    type: number
+                    format: float
+                capacity:
+                    type: integer
+                facilities:
+                    type: object
+                imageUrl:
+                    type: string
+        VenueUpdateRequest:
+            type: object
+            properties:
+                name:
+                    type: string
+                address:
+                    type: string
+                city:
+                    type: string
+                latitude:
+                    type: number
+                longitude:
+                    type: number
+                capacity:
+                    type: integer
+                facilities:
+                    type: object
+                imageUrl:
+                    type: string
+
+        # ---------- Organizer ----------
+        BecomeOrganizerRequest:
+            type: object
+            required: [orgName]
+            properties:
+                orgName:
+                    type: string
+                taxCode:
+                    type: string
+                address:
+                    type: string
+        UpdateOrganizationRequest:
+            type: object
+            properties:
+                name:
+                    type: string
+                address:
+                    type: string
+        BankAccountRequest:
+            type: object
+            required: [accountNumber, bankName, accountHolder]
+            properties:
+                accountNumber:
+                    type: string
+                bankName:
+                    type: string
+                accountHolder:
+                    type: string
+        InviteStaffRequest:
+            type: object
+            required: [email, role]
+            properties:
+                email:
+                    type: string
+                role:
+                    type: string
+                    enum: [manager, staff]
+        ChangeRoleRequest:
+            type: object
+            required: [role]
+            properties:
+                role:
+                    type: string
+                    enum: [manager, staff]
+
+        # ---------- Event ----------
+        CreateEventRequest:
+            type: object
+            required: [name, startDate, endDate]
+            properties:
+                name:
+                    type: string
+                description:
+                    type: string
+                categoryId:
+                    type: string
+                venueId:
+                    type: string
+                eventType:
+                    type: string
+                    enum: [single, recurring]
+                isHybrid:
+                    type: boolean
+                startDate:
+                    type: string
+                    format: date-time
+                endDate:
+                    type: string
+                    format: date-time
+                visibility:
+                    type: string
+                    enum: [public, unlisted]
+        UpdateEventRequest:
+            type: object
+            properties:
+                name:
+                    type: string
+                description:
+                    type: string
+                startDate:
+                    type: string
+                    format: date-time
+                endDate:
+                    type: string
+                    format: date-time
+                visibility:
+                    type: string
+        CreateTicketTypeRequest:
+            type: object
+            required: [name, price, quantity, saleStart, saleEnd]
+            properties:
+                name:
+                    type: string
+                description:
+                    type: string
+                price:
+                    type: number
+                quantity:
+                    type: integer
+                minPerOrder:
+                    type: integer
+                maxPerOrder:
+                    type: integer
+                saleStart:
+                    type: string
+                    format: date-time
+                saleEnd:
+                    type: string
+                    format: date-time
+                isEarlyBird:
+                    type: boolean
+                earlyBirdEnd:
+                    type: string
+                    format: date-time
+        CreatePromoCodeRequest:
+            type: object
+            required: [code, discountType, discountValue, validFrom, validUntil]
+            properties:
+                code:
+                    type: string
+                discountType:
+                    type: string
+                    enum: [percentage, fixed]
+                discountValue:
+                    type: number
+                maxUses:
+                    type: integer
+                validFrom:
+                    type: string
+                    format: date-time
+                validUntil:
+                    type: string
+                    format: date-time
+                applicableTicketTypes:
+                    type: array
+                    items:
+                        type: string
+        GuestListRequest:
+            type: object
+            required: [name, email]
+            properties:
+                name:
+                    type: string
+                email:
+                    type: string
+                phone:
+                    type: string
+                ticketTypeId:
+                    type: string
+        ConfigureSeatingRequest:
+            type: object
+            properties:
+                venueId:
+                    type: string
+                externalSeatmapId:
+                    type: string
+                backgroundImage:
+                    type: string
+        LockTicketRequest:
+            type: object
+            required: [reason]
+            properties:
+                reason:
+                    type: string
+        CancelEventRequest:
+            type: object
+            required: [reason]
+            properties:
+                reason:
+                    type: string
+
+        # ---------- User ----------
+        UpdateMeRequest:
+            type: object
+            properties:
+                fullName:
+                    type: string
+                phone:
+                    type: string
+        ChangePasswordRequest:
+            type: object
+            required: [oldPassword, newPassword, confirmNewPassword]
+            properties:
+                oldPassword:
+                    type: string
+                newPassword:
+                    type: string
+                confirmNewPassword:
+                    type: string
+
+# ======================== PATHS ========================
+paths:
+    # ==================== AUTH ====================
+    /auth/signup:
+        post:
+            tags: [Auth]
+            summary: Đăng ký tài khoản mới
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/SignupRequest"
+            responses:
+                "200":
+                    description: Đăng ký thành công, OTP đã gửi
+                "400":
+                    description: Email đã tồn tại hoặc thiếu dữ liệu
+
+    /auth/verifyOTP:
+        post:
+            tags: [Auth]
+            summary: Xác thực OTP để kích hoạt tài khoản
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/OTPRequest"
+            responses:
+                "200":
+                    description: Xác thực thành công
+                "400":
+                    description: OTP sai hoặc hết hạn
+
+    /auth/resendOTP:
+        post:
+            tags: [Auth]
+            summary: Gửi lại mã OTP
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/ResendOTPRequest"
+            responses:
+                "200":
+                    description: Đã gửi lại OTP
+
+    /auth/signin:
+        post:
+            tags: [Auth]
+            summary: Đăng nhập
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/SigninRequest"
+            responses:
+                "200":
+                    description: Đăng nhập thành công, trả về accessToken và cookie refreshToken
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    success:
+                                        type: boolean
+                                    data:
+                                        type: object
+                                        properties:
+                                            accessToken:
+                                                type: string
+                                            user:
+                                                $ref: "#/components/schemas/User"
+                "401":
+                    description: Sai email hoặc mật khẩu
+                "403":
+                    description: Tài khoản bị khoá hoặc chưa xác thực
+
+    /auth/refreshToken:
+        post:
+            tags: [Auth]
+            summary: Làm mới accessToken (cần refreshToken trong cookie)
+            security:
+                - CookieAuth: []
+            responses:
+                "200":
+                    description: Cấp accessToken mới
+
+    /auth/logout:
+        post:
+            tags: [Auth]
+            summary: Đăng xuất, xóa refreshToken cookie
+            responses:
+                "200":
+                    description: Đăng xuất thành công
+
+    /auth/forgotPassword:
+        post:
+            tags: [Auth]
+            summary: Gửi OTP đặt lại mật khẩu
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/ForgotPasswordRequest"
+            responses:
+                "200":
+                    description: OTP đã gửi
+                "429":
+                    description: Quá nhiều yêu cầu
+
+    /auth/resetPassword:
+        post:
+            tags: [Auth]
+            summary: Đặt lại mật khẩu
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/ResetPasswordRequest"
+            responses:
+                "200":
+                    description: Đặt lại mật khẩu thành công
+
+    # ==================== ADMIN ====================
+    /admin/users:
+        get:
+            tags: [Admin]
+            summary: Lấy danh sách người dùng (phân trang)
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: status
+                  in: query
+                  schema:
+                      type: string
+                      enum: [active, locked, verification_pending]
+                - name: role
+                  in: query
+                  schema:
+                      type: string
+                      enum: [customer, organizer, admin]
+                - name: page
+                  in: query
+                  schema:
+                      type: integer
+                      default: 1
+                - name: limit
+                  in: query
+                  schema:
+                      type: integer
+                      default: 10
+            responses:
+                "200":
+                    description: Danh sách người dùng
+
+    /admin/users/{userId}/lock:
+        put:
+            tags: [Admin]
+            summary: Khóa / mở khóa tài khoản người dùng
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: userId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/ToggleLockUserRequest"
+            responses:
+                "200":
+                    description: Cập nhật trạng thái thành công
+
+    /admin/organizer/requests:
+        get:
+            tags: [Admin]
+            summary: Lấy danh sách yêu cầu đăng ký BTC
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: status
+                  in: query
+                  schema:
+                      type: string
+                      enum: [pending, approve, rejected]
+                - name: page
+                  in: query
+                  schema:
+                      type: integer
+                - name: limit
+                  in: query
+                  schema:
+                      type: integer
+            responses:
+                "200":
+                    description: Danh sách yêu cầu
+
+    /admin/organizer/requests/{requestId}/approve:
+        post:
+            tags: [Admin]
+            summary: Phê duyệt yêu cầu trở thành BTC
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: requestId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            responses:
+                "200":
+                    description: Phê duyệt thành công
+
+    /admin/organizer/requests/{requestId}/reject:
+        post:
+            tags: [Admin]
+            summary: Từ chối yêu cầu đăng ký BTC (kèm lý do)
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: requestId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/RejectRequest"
+            responses:
+                "200":
+                    description: Từ chối thành công
+
+    /admin/organizers/{orgId}/lock:
+        put:
+            tags: [Admin]
+            summary: Khóa / mở khóa tổ chức (khi khóa, các sự kiện published cũng bị khóa)
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: orgId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/ToggleLockOrganizationRequest"
+            responses:
+                "200":
+                    description: Cập nhật trạng thái tổ chức
+
+    /admin/events:
+        get:
+            tags: [Admin]
+            summary: Lấy danh sách sự kiện (toàn hệ thống)
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: status
+                  in: query
+                  schema:
+                      type: string
+                - name: orgId
+                  in: query
+                  schema:
+                      type: string
+                - name: page
+                  in: query
+                  schema:
+                      type: integer
+                - name: limit
+                  in: query
+                  schema:
+                      type: integer
+            responses:
+                "200":
+                    description: Danh sách sự kiện
+
+    /admin/events/{eventId}/approve:
+        post:
+            tags: [Admin]
+            summary: Duyệt hoặc từ chối sự kiện (trạng thái pending_admin)
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: eventId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/ApproveEventRequest"
+            responses:
+                "200":
+                    description: Cập nhật trạng thái sự kiện
+
+    /admin/events/{eventId}/lock:
+        put:
+            tags: [Admin]
+            summary: Khóa / mở khóa một sự kiện
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: eventId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/ToggleLockUserRequest"
+            responses:
+                "200":
+                    description: Cập nhật trạng thái sự kiện
+
+    /admin/venues:
+        get:
+            tags: [Admin]
+            summary: Lấy danh sách địa điểm (có tìm kiếm theo keyword)
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: keyword
+                  in: query
+                  schema:
+                      type: string
+                - name: page
+                  in: query
+                  schema:
+                      type: integer
+                - name: limit
+                  in: query
+                  schema:
+                      type: integer
+            responses:
+                "200":
+                    description: Danh sách địa điểm
+
+        post:
+            tags: [Admin]
+            summary: Tạo địa điểm mới
+            security:
+                - BearerAuth: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/VenueCreateRequest"
+            responses:
+                "201":
+                    description: Tạo thành công
+
+    /admin/venues/{id}:
+        put:
+            tags: [Admin]
+            summary: Cập nhật địa điểm
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/VenueUpdateRequest"
+            responses:
+                "200":
+                    description: Cập nhật thành công
+
+        delete:
+            tags: [Admin]
+            summary: Xóa địa điểm (chỉ khi chưa có sự kiện nào dùng)
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            responses:
+                "200":
+                    description: Xóa thành công
+                "400":
+                    description: Địa điểm đang được sử dụng
+
+    # ==================== ORGANIZER ====================
+    /organizers/become:
+        post:
+            tags: [Organizer]
+            summary: Gửi yêu cầu trở thành BTC (có thể upload tài liệu)
+            security:
+                - BearerAuth: []
+            requestBody:
+                required: true
+                content:
+                    multipart/form-data:
+                        schema:
+                            type: object
+                            required: [orgName]
+                            properties:
+                                orgName:
+                                    type: string
+                                taxCode:
+                                    type: string
+                                address:
+                                    type: string
+                                document:
+                                    type: array
+                                    items:
+                                        type: string
+                                        format: binary
+            responses:
+                "201":
+                    description: Yêu cầu đã gửi, chờ admin duyệt
+
+    /organizers/my-org:
+        get:
+            tags: [Organizer]
+            summary: Lấy thông tin tổ chức hiện tại của user
+            security:
+                - BearerAuth: []
+            responses:
+                "200":
+                    description: Thông tin tổ chức
+
+        put:
+            tags: [Organizer]
+            summary: Cập nhật thông tin tổ chức (chỉ owner)
+            security:
+                - BearerAuth: []
+            requestBody:
+                content:
+                    multipart/form-data:
+                        schema:
+                            type: object
+                            properties:
+                                name:
+                                    type: string
+                                address:
+                                    type: string
+                                logo:
+                                    type: string
+                                    format: binary
+            responses:
+                "200":
+                    description: Cập nhật thành công
+
+    /organizers/my-org/bank-account:
+        put:
+            tags: [Organizer]
+            summary: Cấu hình tài khoản ngân hàng cho tổ chức (owner)
+            security:
+                - BearerAuth: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/BankAccountRequest"
+            responses:
+                "200":
+                    description: Cập nhật thành công
+
+    /organizers/my-org/members:
+        get:
+            tags: [Organizer]
+            summary: Lấy danh sách thành viên của tổ chức (owner/manager)
+            security:
+                - BearerAuth: []
+            responses:
+                "200":
+                    description: Danh sách thành viên
+
+        post:
+            tags: [Organizer]
+            summary: Mời nhân viên/manager vào tổ chức (owner)
+            security:
+                - BearerAuth: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/InviteStaffRequest"
+            responses:
+                "200":
+                    description: Gửi lời mời thành công
+
+    /organizers/my-org/members/{userId}/revoke:
+        delete:
+            tags: [Organizer]
+            summary: Thu hồi quyền thành viên (owner)
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: userId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            responses:
+                "200":
+                    description: Thu hồi thành công
+
+    /organizers/my-org/members/{userId}/role:
+        put:
+            tags: [Organizer]
+            summary: Thay đổi vai trò của thành viên (owner)
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: userId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/ChangeRoleRequest"
+            responses:
+                "200":
+                    description: Đổi vai trò thành công
+
+    # ==================== EVENT ====================
+    /events:
+        get:
+            tags: [Event]
+            summary: Lấy danh sách sự kiện của tổ chức (phân trang, lọc theo status)
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: status
+                  in: query
+                  schema:
+                      type: string
+                - name: page
+                  in: query
+                  schema:
+                      type: integer
+                - name: limit
+                  in: query
+                  schema:
+                      type: integer
+            responses:
+                "200":
+                    description: Danh sách sự kiện
+
+        post:
+            tags: [Event]
+            summary: Tạo sự kiện mới (draft)
+            security:
+                - BearerAuth: []
+            requestBody:
+                required: true
+                content:
+                    multipart/form-data:
+                        schema:
+                            type: object
+                            required: [name, startDate, endDate]
+                            properties:
+                                name:
+                                    type: string
+                                description:
+                                    type: string
+                                categoryId:
+                                    type: string
+                                venueId:
+                                    type: string
+                                eventType:
+                                    type: string
+                                isHybrid:
+                                    type: boolean
+                                startDate:
+                                    type: string
+                                    format: date-time
+                                endDate:
+                                    type: string
+                                    format: date-time
+                                visibility:
+                                    type: string
+                                image:
+                                    type: string
+                                    format: binary
+            responses:
+                "201":
+                    description: Tạo thành công
+
+    /events/{eventId}:
+        get:
+            tags: [Event]
+            summary: Lấy chi tiết sự kiện (kèm hạng vé, sơ đồ ghế, promo)
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: eventId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            responses:
+                "200":
+                    description: Chi tiết sự kiện
+
+        put:
+            tags: [Event]
+            summary: Cập nhật sự kiện (chỉ manager/owner)
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: eventId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            requestBody:
+                content:
+                    multipart/form-data:
+                        schema:
+                            type: object
+                            properties:
+                                name:
+                                    type: string
+                                description:
+                                    type: string
+                                startDate:
+                                    type: string
+                                    format: date-time
+                                endDate:
+                                    type: string
+                                    format: date-time
+                                visibility:
+                                    type: string
+                                image:
+                                    type: string
+                                    format: binary
+            responses:
+                "200":
+                    description: Cập nhật thành công
+
+    /events/{eventId}/ticket-types:
+        post:
+            tags: [Event]
+            summary: Tạo hạng vé cho sự kiện
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: eventId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/CreateTicketTypeRequest"
+            responses:
+                "201":
+                    description: Tạo hạng vé thành công
+
+    /events/{eventId}/ticket-types/{ticketTypeId}:
+        put:
+            tags: [Event]
+            summary: Cập nhật hạng vé
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: eventId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+                - name: ticketTypeId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/CreateTicketTypeRequest"
+            responses:
+                "200":
+                    description: Cập nhật thành công
+
+        delete:
+            tags: [Event]
+            summary: Xóa hạng vé (nếu chưa có giao dịch thì xóa hẳn, nếu có thì chuyển sang locked)
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: eventId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+                - name: ticketTypeId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            responses:
+                "200":
+                    description: Xóa hoặc khóa hạng vé
+
+    /events/{eventId}/seating:
+        post:
+            tags: [Event]
+            summary: Cấu hình sơ đồ ghế (có thể upload ảnh nền)
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: eventId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            requestBody:
+                content:
+                    multipart/form-data:
+                        schema:
+                            type: object
+                            properties:
+                                venueId:
+                                    type: string
+                                externalSeatmapId:
+                                    type: string
+                                backgroundImage:
+                                    type: string
+                                    format: binary
+            responses:
+                "200":
+                    description: Cấu hình thành công
+
+    /events/{eventId}/promo-codes:
+        get:
+            tags: [Event]
+            summary: Lấy danh sách mã giảm giá
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: eventId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            responses:
+                "200":
+                    description: Danh sách promo
+
+        post:
+            tags: [Event]
+            summary: Tạo mã giảm giá mới
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: eventId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/CreatePromoCodeRequest"
+            responses:
+                "201":
+                    description: Tạo thành công
+
+    /events/{eventId}/promo-codes/{promoId}:
+        put:
+            tags: [Event]
+            summary: Cập nhật mã giảm giá
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: eventId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+                - name: promoId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/CreatePromoCodeRequest"
+            responses:
+                "200":
+                    description: Cập nhật thành công
+
+        delete:
+            tags: [Event]
+            summary: Xóa mã giảm giá
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: eventId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+                - name: promoId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            responses:
+                "200":
+                    description: Xóa thành công
+
+    /events/{eventId}/guest-list:
+        post:
+            tags: [Event]
+            summary: Thêm khách mời VIP
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: eventId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/GuestListRequest"
+            responses:
+                "201":
+                    description: Thêm thành công
+
+    /events/{eventId}/dashboard:
+        get:
+            tags: [Event]
+            summary: Thống kê nhanh của sự kiện (số vé đã bán, check-in)
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: eventId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            responses:
+                "200":
+                    description: Dữ liệu thống kê
+
+    /events/{eventId}/attendees:
+        get:
+            tags: [Event]
+            summary: Lấy danh sách người tham dự (vé đã bán/check-in)
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: eventId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+                - name: status
+                  in: query
+                  schema:
+                      type: string
+                      enum: [active, checked_in, cancelled]
+                - name: page
+                  in: query
+                  schema:
+                      type: integer
+                - name: limit
+                  in: query
+                  schema:
+                      type: integer
+            responses:
+                "200":
+                    description: Danh sách vé
+
+    /events/{eventId}/publish:
+        post:
+            tags: [Event]
+            summary: Gửi yêu cầu phê duyệt sự kiện lên admin (chuyển từ draft sang pending_admin)
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: eventId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            responses:
+                "200":
+                    description: Đã gửi yêu cầu
+
+    /events/{eventId}/cancel:
+        post:
+            tags: [Event]
+            summary: Hủy sự kiện (chỉ owner), yêu cầu lý do
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: eventId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/CancelEventRequest"
+            responses:
+                "200":
+                    description: Hủy sự kiện thành công
+
+    /events/{eventId}/tickets/{ticketId}/lock:
+        put:
+            tags: [Event]
+            summary: Khóa một vé (hủy vé do vi phạm)
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: eventId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+                - name: ticketId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/LockTicketRequest"
+            responses:
+                "200":
+                    description: Khóa vé thành công
+
+    # ==================== USER ====================
+    /users/me:
+        get:
+            tags: [User]
+            summary: Lấy thông tin cá nhân
+            security:
+                - BearerAuth: []
+            responses:
+                "200":
+                    description: Thông tin người dùng
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    success:
+                                        type: boolean
+                                    data:
+                                        $ref: "#/components/schemas/User"
+
+        put:
+            tags: [User]
+            summary: Cập nhật thông tin cá nhân
+            security:
+                - BearerAuth: []
+            requestBody:
+                content:
+                    multipart/form-data:
+                        schema:
+                            type: object
+                            properties:
+                                fullName:
+                                    type: string
+                                phone:
+                                    type: string
+                                avatar:
+                                    type: string
+                                    format: binary
+            responses:
+                "200":
+                    description: Cập nhật thành công
+
+    /users/me/change-password:
+        post:
+            tags: [User]
+            summary: Đổi mật khẩu
+            security:
+                - BearerAuth: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/ChangePasswordRequest"
+            responses:
+                "200":
+                    description: Đổi mật khẩu thành công
+                "400":
+                    description: Mật khẩu cũ sai hoặc mật khẩu mới không hợp lệ

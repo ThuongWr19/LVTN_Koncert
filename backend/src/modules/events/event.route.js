@@ -1,0 +1,54 @@
+import express from "express";
+import {
+	getOrgEvents,
+	getEventDetail,
+	createEvent,
+	updateEvent,
+	createTicketType,
+	updateTicketType,
+	deleteTicketType,
+	configureSeating,
+	getPromoCodes,
+	createPromoCodes,
+	updatePromoCode,
+	deletePromoCode,
+	addGuestVIP,
+	getEventDashboard,
+	getEventAttendees,
+	lockTicket,
+	publishEvent,
+	cancelEventByBTC,
+} from "./event.controller.js";
+import { role, checkEventPermission } from "../../middleware/role.js";
+import { uploadEvent } from "../../middleware/upload.middleware.js";
+import { verifyToken } from "../../middleware/middleware.js";
+
+const router = express.Router();
+
+router.get("/", verifyToken, role(["owner", "manager", "staff"]), getOrgEvents);
+router.post("/", verifyToken, role(["owner", "manager"]), uploadEvent.single("image"), createEvent);
+
+router.get("/:eventId", verifyToken, checkEventPermission("manager"), getEventDetail);
+router.put("/:eventId", verifyToken, checkEventPermission("manager"), uploadEvent.single("image"), updateEvent);
+
+router.post("/:eventId/ticket-types", verifyToken, checkEventPermission("manager"), createTicketType);
+router.put("/:eventId/ticket-types/:ticketTypeId", verifyToken, checkEventPermission("manager"), updateTicketType);
+router.delete("/:eventId/ticket-types/:ticketTypeId", verifyToken, checkEventPermission("manager"), deleteTicketType);
+
+router.post("/:eventId/seating", verifyToken, checkEventPermission("manager"), uploadEvent.single("backgroundImage"), configureSeating);
+
+router.get("/:eventId/promo-codes", verifyToken, checkEventPermission("manager"), getPromoCodes);
+router.post("/:eventId/promo-codes", verifyToken, checkEventPermission("manager"), createPromoCodes);
+router.put("/:eventId/promo-codes/:promoId", verifyToken, checkEventPermission("manager"), updatePromoCode);
+router.delete("/:eventId/promo-codes/:promoId", verifyToken, checkEventPermission("manager"), deletePromoCode);
+
+router.post("/:eventId/guest-list", verifyToken, checkEventPermission("manager"), addGuestVIP);
+
+router.get("/:eventId/dashboard", verifyToken, checkEventPermission("manager"), getEventDashboard);
+router.get("/:eventId/attendees", verifyToken, checkEventPermission("manager"), getEventAttendees);
+router.put("/:eventId/tickets/:ticketId/lock", verifyToken, checkEventPermission("manager"), lockTicket);
+
+router.post("/:eventId/publish", verifyToken, checkEventPermission("manager"), publishEvent);
+router.post("/:eventId/cancel", verifyToken, checkEventPermission("owner"), cancelEventByBTC);
+
+export default router;

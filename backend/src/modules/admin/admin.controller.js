@@ -1,0 +1,741 @@
+import mongoose from "mongoose";
+import { User } from "../users/user.model.js";
+import { Organization, OrganizerMember, OrganizerRequest } from "../organizers/organizer.model.js";
+import { AuditLog, Venue } from "./admin.model.js";
+import { transporter } from "../../utils/utils.js";
+import { Event } from "../events/event.model.js";
+
+//[GET] /api/admin/users
+export const getAllUsers = async (req, res) => {
+	try {
+		const { status, role, page = 1, limit = 10 } = req.query;
+		const parsedPage = parseInt(page);
+		const parsedLimit = parseInt(limit);
+		const skip = (parsedPage - 1) * parsedLimit;
+		const query = {};
+		if (status) {
+			query.status = status;
+		}
+		if (role) {
+			query.role = role;
+		}
+		const users = await User.find(query).sort({ createdAt: -1 }).skip(skip).limit(parsedLimit);
+
+		const totalUsers = await User.countDocuments(query);
+		const formattedUsers = users.map((user) => ({
+			userId: user._id,
+			email: user.email,
+			fullName: user.full_name,
+			role: user.role,
+			status: user.status,
+			createdAt: user.createdAt,
+		}));
+
+		return res.status(200).json({
+			success: true,
+			data: {
+				users: formattedUsers,
+				pagination: {
+					total: totalUsers,
+					page: parsedPage,
+					limit: parsedLimit,
+				},
+			},
+		});
+	} catch (error) {
+		return res.status(500).json({
+			success: false,
+			message: "Lỗi server:",
+			error: error.message,
+		});
+	}
+};
+
+// [PUT] /api/admin/users/:userId/lock
+export const toggleLockUser = async (req, res) => {
+	try {
+		const { userId } = req.params;
+		const { lock, reason } = req.body;
+		const user = await User.findById(userId);
+		if (!user) {
+			return res.status(404).json({
+				success: false,
+				message: "Không tìm thấy người dùng này trong hệ thống.",
+			});
+		}
+		if (user.role === "admin") {
+			return res.status(400).json({
+				success: false,
+				message: "Không thể khóa tài khoản Admin.",
+			});
+		}
+		user.status = lock ? "locked" : "active";
+		await user.save();
+		await AuditLog.create({
+			actor_id: req.user.userId,
+			action: lock ? "lock_user" : "unlock_user",
+			target_type: "User",
+			target_id: user._id,
+			reason: reason || "",
+			details: { lock_status: lock },
+		});
+		return res.status(200).json({
+			success: true,
+			message: "Đã cập nhật trạng thái tài khoản",
+		});
+	} catch (error) {
+		return res.status(500).json({
+			success: false,
+			message: "Lỗi server:",
+			error: error.message,
+		});
+	}
+};
+
+// [GET] /api/admin/organizer/requests
+export const getOrganizerRequests = async (req, res) => {
+	try {
+		const { status, page = 1, limit = 10 } = req.query;
+		const parsedPage = parseInt(page);
+		const parsedLimit = parseInt(limit);
+		const skip = (parsedPage - 1) * parsedLimit;
+		const query = {};
+		if (status) {
+			query.status = status === "approved" ? "approve" : status;
+		}
+		const requests = await OrganizerRequest.find(query).populate("userId", "full_name email phone avatarUrl role status").sort({ createdAt: -1 }).skip(skip).limit(parsedLimit);
+		const totalRequests = await OrganizerRequest.countDocuments(query);
+		return res.status(200).json({
+			success: true,
+			data: {
+				requests,
+				pagination: {
+					total: totalRequests,
+					page: parsedPage,
+					limit: parsedLimit,
+					totalPages: Math.ceil(totalRequests / parsedLimit),
+				},
+			},
+		});
+	} catch (error) {
+		return res.status(500).json({
+			success: false,
+			message: "Lỗi server:",
+			error: error.message,
+		});
+	}
+};
+
+// [POST] /api/admin/organizer/requests/:requestId/approve
+export const approveOrganizerRequest = async (req, res) => {
+	try {
+		const { requestId } = req.params;
+		const request = await OrganizerRequest.findById(requestId).populate("userId");
+		if (!request) {
+			return res.status(404).json({
+				success: false,
+				message: "Không tìm thấy yêu cầu.",
+			});
+		}
+		if (request.status !== "pending") {
+			return res.status(400).json({
+				success: false,
+				message: "Tài khoản này đã được duyệt làm ban tổ chức từ trước.",
+			});
+		}
+
+		const organization = await Organization.create({
+			name: request.orgName,
+			taxCode: request.taxCode,
+			address: request.address || "",
+			status: "approved",
+		});
+
+		await OrganizerMember.create({
+			orgId: organization._id,
+			userId: request.userId._id,
+			role: "owner",
+			status: "active",
+			joinedAt: new Date(),
+		});
+
+		await User.findByIdAndUpdate(request.userId._id, { role: "organizer" });
+		request.status = "approve";
+		request.approvedBy = req.user.userId;
+		request.approvedAt = new Date();
+		request.orgId = organization._id;
+		await request.save();
+
+		const mailOptions = {
+			from: `"Koncert" <${process.env.EMAIL_USER}>`,
+			to: request.userId.email,
+			subject: "Yêu cầu đăng ký Ban tổ chức của bạn đã được phê duyệt - Koncert",
+			html: `
+				<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
+					<h2 style="color: #1F7A54; text-align: center;">KONCERT</h2>
+					<h3>Xin chào ${request.userId.full_name},</h3>
+					<p>Yêu cầu thiết lập Ban tổ chức cho <strong>${request.orgName}</strong> của bạn đã được Admin phê duyệt thành công.</p>
+					<p>Hiện tại bạn đã trở thành <strong>Chủ sở hữu (Owner)</strong> của tổ chức này trên hệ thống Koncert và có quyền kiến tạo sự kiện, quản lý nhân sự.</p>
+					<p>Vui lòng đăng nhập lại tài khoản của bạn để trải nghiệm các tính năng dành riêng cho Ban tổ chức.</p>
+					<hr style="margin-top: 30px; border: 0; border-top: 1px solid #eee;" />
+					<p style="color: #666; font-size: 12px; text-align: center;">Koncert - Nền tảng kiến tạo sự kiện trực tuyến</p>
+				</div>
+			`,
+		};
+
+		transporter.sendMail(mailOptions).catch((err) => {
+			console.error("Lỗi khi gửi email phê duyệt tổ chức:", err);
+		});
+
+		return res.status(200).json({
+			success: true,
+			data: { orgId: organization._id },
+		});
+	} catch (error) {
+		return res.status(500).json({
+			success: false,
+			message: "Lỗi server:",
+			error: error.message,
+		});
+	}
+};
+
+// [POST] /api/admin/organizer/requests/:requestId/reject
+export const rejectOrganizerRequest = async (req, res) => {
+	try {
+		const { requestId } = req.params;
+		const { reason } = req.body;
+		if (!reason || reason.trim() === "") {
+			return res.status(400).json({
+				success: false,
+				message: "Không được để trống lý do từ chối.",
+			});
+		}
+		const request = await OrganizerRequest.findById(requestId).populate("userId");
+		if (!request) {
+			return res.status(404).json({
+				success: false,
+				message: "Không tìm thấy yêu cầu.",
+			});
+		}
+		if (request.status !== "pending") {
+			return res.status(400).json({
+				success: false,
+				message: "Tài khoản này đã được duyệt làm ban tổ chức từ trước.",
+			});
+		}
+
+		request.status = "rejected";
+		request.rejectionReason = reason;
+		await request.save();
+
+		await AuditLog.create({
+			actor_id: req.user.userId,
+			action: "reject_organizer_request",
+			target_type: "OrganizerRequest",
+			target_id: request._id,
+			reason: reason,
+		});
+
+		const mailOptions = {
+			from: `"Koncert" <${process.env.EMAIL_USER}>`,
+			to: request.userId.email,
+			subject: "Thông báo kết quả đăng ký thiết lập Ban tổ chức - Koncert",
+			html: `
+				<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
+					<h2 style="color: #DC2626; text-align: center;">KONCERT</h2>
+					<h3>Xin chào ${request.userId.full_name},</h3>
+					<p>Chúng tôi rất tiếc phải thông báo yêu cầu đăng ký Ban tổ chức cho đơn vị <strong>${request.orgName}</strong> của bạn không được phê duyệt thành công.</p>
+					<p style="background-color: #fef2f2; border-left: 4px solid #ef4444; padding: 10px; color: #991b1b;">
+						<strong>Lý do từ chối:</strong> ${reason}
+					</p>
+					<p>Nếu bạn có bất kỳ thắc mắc nào hoặc muốn cập nhật lại thông tin hồ sơ pháp lý, vui lòng liên hệ với bộ phận CSKH để được hỗ trợ.</p>
+					<hr style="margin-top: 30px; border: 0; border-top: 1px solid #eee;" />
+					<p style="color: #666; font-size: 12px; text-align: center;">Koncert - Nền tảng kiến tạo sự kiện trực tuyến</p>
+				</div>
+			`,
+		};
+
+		transporter.sendMail(mailOptions).catch((err) => {
+			console.error("Lỗi khi gửi email từ chối tổ chức:", err);
+		});
+
+		return res.status(200).json({
+			success: true,
+			message: "Đã từ chối yêu cầu",
+		});
+	} catch (error) {
+		return res.status(500).json({
+			success: false,
+			message: "Lỗi server:",
+			error: error.message,
+		});
+	}
+};
+
+// [PUT] /api/admin/organizers/:orgId/lock
+export const toggleLockOrganization = async (req, res) => {
+	const session = await mongoose.startSession();
+	session.startTransaction();
+	try {
+		const { orgId } = req.params;
+		const { lock, reason } = req.body;
+
+		if (typeof lock !== "boolean") {
+			await session.abortTransaction();
+			session.endSession();
+			return res.status(400).json({
+				success: false,
+				message: "Trường 'lock' bắt buộc phải là kiểu dữ liệu true hoặc false.",
+			});
+		}
+
+		const organization = await Organization.findById(orgId).session(session);
+		if (!organization) {
+			await session.abortTransaction();
+			session.endSession();
+			return res.status(404).json({
+				success: false,
+				message: "Không tìm thấy tổ chức này trong hệ thống.",
+			});
+		}
+
+		const oldStatus = organization.status;
+		const targetStatus = lock ? "locked" : "approved";
+
+		organization.status = targetStatus;
+		await organization.save({ session });
+
+		let affectedEventsCount = 0;
+
+		if (lock) {
+			const updateResult = await Event.updateMany(
+				{ orgId: organization._id, status: "published" },
+				{
+					$set: {
+						status: "locked",
+						lockedBy: req.user.userId,
+						lockedReason: reason || "Tổ chức quản lý bị khóa bởi hệ thống.",
+					},
+				},
+				{ session },
+			);
+			affectedEventsCount = updateResult.modifiedCount;
+		}
+		await AuditLog.create(
+			[
+				{
+					actor_id: req.user.userId,
+					action: lock ? "lock_organization" : "unlock_organization",
+					target_type: "Organization",
+					target_id: organization._id,
+					reason: reason || "",
+					details: {
+						lock_status: lock,
+						old_status: oldStatus,
+						affected_events_count: affectedEventsCount,
+					},
+				},
+			],
+			{ session },
+		);
+		await session.commitTransaction();
+		session.endSession();
+		return res.status(200).json({
+			success: true,
+			message: "Đã cập nhật trạng thái tổ chức thành công.",
+			data: {
+				orgId: organization._id,
+				status: organization.status,
+				affectedEvents: affectedEventsCount,
+			},
+		});
+	} catch (error) {
+		if (session.inTransaction()) {
+			await session.abortTransaction();
+		}
+		session.endSession();
+		return res.status(500).json({
+			success: false,
+			message: "Lỗi server:",
+			error: error.message,
+		});
+	}
+};
+
+// [GET] /api/admin/events
+export const getAllEvents = async (req, res) => {
+	try {
+		const { status, orgId, page = 1, limit = 10 } = req.query;
+
+		const parsedPage = parseInt(page);
+		const parsedLimit = parseInt(limit);
+		const skip = (parsedPage - 1) * parsedLimit;
+
+		const query = {};
+		if (status) query.status = status;
+		if (orgId) query.orgId = orgId;
+
+		const events = await Event.find(query).populate("orgId", "name logoUrl").populate("createdBy", "full_name email").sort({ createdAt: -1 }).skip(skip).limit(parsedLimit);
+
+		const totalEvents = await Event.countDocuments(query);
+
+		return res.status(200).json({
+			success: true,
+			data: {
+				events,
+				pagination: {
+					total: totalEvents,
+					page: parsedPage,
+					limit: parsedLimit,
+					totalPages: Math.ceil(totalEvents / parsedLimit),
+				},
+			},
+		});
+	} catch (error) {
+		return res.status(500).json({
+			success: false,
+			message: "Lỗi server:",
+			error: error.message,
+		});
+	}
+};
+
+// [POST] /api/admin/events/:eventId/approve
+export const approveEvent = async (req, res) => {
+	const session = await mongoose.startSession();
+	session.startTransaction();
+	try {
+		const { eventId } = req.params;
+		const { approved, reason } = req.body;
+
+		if (typeof approved !== "boolean") {
+			await session.abortTransaction();
+			session.endSession();
+			return res.status(400).json({
+				success: false,
+				message: "Trường 'approved' bắt buộc phải là kiểu dữ liệu true hoặc false.",
+			});
+		}
+
+		const event = await Event.findById(eventId).populate("createdBy").session(session);
+		if (!event) {
+			await session.abortTransaction();
+			session.endSession();
+			return res.status(404).json({ success: false, message: "Không tìm thấy sự kiện này." });
+		}
+
+		if (event.status !== "pending") {
+			await session.abortTransaction();
+			session.endSession();
+			return res.status(400).json({
+				success: false,
+				message: "Sự kiện này đang được chờ duyệt, không thể khóa",
+			});
+		}
+
+		const oldStatus = event.status;
+		const targetStatus = approved ? "published" : "draft";
+
+		event.status = targetStatus;
+		await event.save({ session });
+
+		await AuditLog.create(
+			[
+				{
+					actor_id: req.user.userId,
+					action: approved ? "approve_event" : "reject_event",
+					target_type: "Event",
+					target_id: event._id,
+					reason: reason || "",
+					details: { approved, old_status: oldStatus, target_status: targetStatus },
+				},
+			],
+			{ session },
+		);
+
+		await session.commitTransaction();
+		session.endSession();
+
+		if (event.createdBy?.email) {
+			const mailOptions = {
+				from: `"Koncert" <${process.env.EMAIL_USER}>`,
+				to: event.createdBy.email,
+				subject: `Yêu cầu duyệt sự kiện "${event.name}" bị từ chối - Koncert`,
+				html: `
+					<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
+						<h2 style="color: #DC2626; text-align: center;">KONCERT</h2>
+						<h3>Xin chào ${event.createdBy.full_name},</h3>
+						<p>Yêu cầu kiểm duyệt nội dung cho sự kiện <strong>${event.name}</strong> của bạn không được Admin thông qua.</p>
+						<p style="background-color: #fef2f2; border-left: 4px solid #ef4444; padding: 10px; color: #991b1b;">
+							<strong>Lý do từ chối sửa đổi:</strong> ${reason || "Không có lý do cụ thể."}
+						</p>
+						<p>Vui lòng đăng nhập vào hệ thống quản lý Ban tổ chức để cập nhật lại thông tin sự kiện và gửi lại yêu cầu phê duyệt mới.</p>
+						<hr style="margin-top: 30px; border: 0; border-top: 1px solid #eee;" />
+						<p style="color: #666; font-size: 12px; text-align: center;">Koncert - Nền tảng kiến tạo sự kiện trực tuyến</p>
+					</div>
+				`,
+			};
+			transporter.sendMail(mailOptions).catch((err) => console.error("Lỗi gửi mail từ chối sự kiện:", err));
+		}
+
+		return res.status(200).json({
+			success: true,
+			message: "Đã cập nhật trạng thái sự kiện",
+		});
+	} catch (error) {
+		if (session.inTransaction()) {
+			await session.abortTransaction();
+		}
+		session.endSession();
+		return res.status(500).json({
+			success: false,
+			message: "Lỗi server:",
+			error: error.message,
+		});
+	}
+};
+
+// [PUT] /api/admin/events/:eventId/lock
+export const toggleLockEvent = async (req, res) => {
+	const session = await mongoose.startSession();
+	session.startTransaction();
+	try {
+		const { eventId } = req.params;
+		const { lock, reason } = req.body;
+		if (typeof lock !== "boolean") {
+			await session.abortTransaction();
+			session.endSession();
+			return res.status(400).json({
+				success: false,
+				message: "Trường 'lock' bắt buộc phải là kiểu dữ liệu true hoặc false.",
+			});
+		}
+
+		const event = await Event.findById(eventId).session(session);
+		if (!event) {
+			await session.abortTransaction();
+			session.endSession();
+			return res.status(404).json({
+				success: false,
+				message: "Không tìm thấy sự kiện này.",
+			});
+		}
+
+		const oldStatus = event.status;
+		const targetStatus = lock ? "locked" : "published";
+		event.status = targetStatus;
+
+		if (lock) {
+			event.lockedBy = req.user.userId;
+			event.lockedReason = reason || "Sự kiện bị đình chỉ hoạt động bởi Admin.";
+		} else {
+			event.lockedBy = undefined;
+			event.lockedReason = undefined;
+		}
+
+		await event.save({ session });
+
+		await AuditLog.create(
+			[
+				{
+					actor_id: req.user.userId,
+					action: lock ? "lock_event" : "unlock_event",
+					target_type: "Event",
+					target_id: event._id,
+					reason: reason || "",
+					details: { lock_status: lock, old_status: oldStatus },
+				},
+			],
+			{ session },
+		);
+
+		await session.commitTransaction();
+		session.endSession();
+
+		return res.status(200).json({
+			success: true,
+			message: "Đã cập nhật trạng thái sự kiện",
+		});
+	} catch (error) {
+		if (session.inTransaction()) {
+			await session.abortTransaction();
+		}
+		session.endSession();
+		return res.status(500).json({
+			success: false,
+			message: "Lỗi server:",
+			error: error.message,
+		});
+	}
+};
+
+const isValidCoordinate = (lat, lon) => {
+	const latitude = parseFloat(lat);
+	const longitude = parseFloat(lon);
+	if (isNaN(latitude) || isNaN(longitude)) return false;
+	if (latitude < -90 || latitude > 90) return false;
+	if (longitude < -180 || longitude > 180) return false;
+	return true;
+};
+
+// [GET] /api/admin/venues
+export const getVenues = async (req, res) => {
+	try {
+		const { keyword, page = 1, limit = 10 } = req.query;
+		const parsedPage = parseInt(page);
+		const parsedLimit = parseInt(limit);
+		const skip = (parsedPage - 1) * parsedLimit;
+		const query = {};
+		if (keyword) {
+			query.$or = [{ name: { $regex: keyword, $options: "i" } }, { address: { $regex: keyword, $options: "i" } }, { city: { $regex: keyword, $options: "i" } }];
+		}
+
+		const venues = await Venue.find(query).sort({ createdAt: -1 }).skip(skip).limit(parsedLimit);
+		const total = await Venue.countDocuments(query);
+
+		return res.status(200).json({
+			success: true,
+			data: { venues, total },
+		});
+	} catch (error) {
+		return res.status(500).json({
+			success: false,
+			message: "Lỗi server:",
+			error: error.message,
+		});
+	}
+};
+
+// [POST] /api/admin/venues
+export const createVenue = async (req, res) => {
+	try {
+		const { name, address, city, latitude, longitude, capacity, facilities } = req.body;
+		if (!name || !address || !city) {
+			return res.status(400).json({
+				success: false,
+				message: "Vui lòng nhập đầy đủ thông tin.",
+			});
+		}
+
+		if (latitude || longitude) {
+			if (!latitude || !longitude || !isValidCoordinate(latitude, longitude)) {
+				return res.status(400).json({
+					success: false,
+					message: "Tọa độ không hợp lệ.",
+				});
+			}
+		}
+		const imageUrl = req.file ? req.file.path : req.body.imageUrl || "";
+
+		let parsedFacilities = null;
+		if (facilities) {
+			try {
+				parsedFacilities = typeof facilities === "string" ? JSON.parse(facilities) : facilities;
+			} catch (error) {
+				return res.status(400).json({
+					success: false,
+					message: "Facilities phải là định dạng JSON hợp lệ.",
+				});
+			}
+		}
+
+		const venue = await Venue.create({
+			name,
+			address,
+			city,
+			latitude: latitude ? parseFloat(latitude) : undefined,
+			longitude: longitude ? parseFloat(longitude) : undefined,
+			capacity: capacity ? parseInt(capacity) : undefined,
+			facilities: parsedFacilities,
+			imageUrl,
+		});
+
+		return res.status(201).json({
+			success: true,
+			data: { venueId: venue._id },
+		});
+	} catch (error) {
+		return res.status(500).json({
+			success: false,
+			message: "Lỗi server:",
+			error: error.message,
+		});
+	}
+};
+
+// [PUT] /api/admin/venues/:id
+export const updateVenue = async (req, res) => {
+	try {
+		const { id } = req.params;
+		const { name, address, city, latitude, longitude, capacity, facilities, imageUrl } = req.body;
+
+		const venue = await Venue.findById(id);
+		if (!venue) {
+			return res.status(404).json({ success: false, message: "VENUE_NOT_FOUND" });
+		}
+
+		if (latitude !== undefined || longitude !== undefined) {
+			const latToCheck = latitude !== undefined ? latitude : venue.latitude;
+			const lonToCheck = longitude !== undefined ? longitude : venue.longitude;
+
+			if (latToCheck !== undefined && lonToCheck !== undefined && !isValidCoordinate(latToCheck, lonToCheck)) {
+				return res.status(400).json({ success: false, message: "INVALID_COORDINATES" });
+			}
+			if (latitude !== undefined) venue.latitude = parseFloat(latitude);
+			if (longitude !== undefined) venue.longitude = parseFloat(longitude);
+		}
+
+		if (name) venue.name = name;
+		if (address) venue.address = address;
+		if (city) venue.city = city;
+		if (capacity !== undefined) venue.capacity = parseInt(capacity);
+
+		if (facilities !== undefined) {
+			try {
+				venue.facilities = typeof facilities === "string" ? JSON.parse(facilities) : facilities;
+			} catch (e) {
+				return res.status(400).json({ success: false, message: "Facilities phải là định dạng JSON hợp lệ." });
+			}
+		}
+
+		if (req.file && req.file.path) {
+			venue.imageUrl = req.file.path;
+		} else if (imageUrl !== undefined) {
+			venue.imageUrl = imageUrl;
+		}
+
+		await venue.save();
+
+		return res.status(200).json({
+			success: true,
+			message: "Đã cập nhật",
+		});
+	} catch (error) {
+		return res.status(500).json({ success: false, message: "Lỗi server:", error: error.message });
+	}
+};
+
+export const deleteVenue = async (req, res) => {
+	try {
+		const { id } = req.params;
+
+		const venue = await Venue.findById(id);
+		if (!venue) {
+			return res.status(404).json({ success: false, message: "VENUE_NOT_FOUND" });
+		}
+		const eventInUse = await Event.findOne({ venueId: id });
+		if (eventInUse) {
+			return res.status(400).json({ success: false, message: "VENUE_IN_USE" });
+		}
+
+		await Venue.findByIdAndDelete(id);
+
+		return res.status(200).json({
+			success: true,
+			message: "Đã xóa địa điểm",
+		});
+	} catch (error) {
+		return res.status(500).json({ success: false, message: "Lỗi server:", error: error.message });
+	}
+};

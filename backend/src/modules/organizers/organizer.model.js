@@ -15,7 +15,7 @@ const organizationSchema = new mongoose.Schema(
 		},
 		status: { type: String, enum: ["pending", "approved", "rejected", "locked"], default: "pending" },
 	},
-	{ timestamp: true },
+	{ timestamps: true },
 );
 
 const organizerMemberSchema = new mongoose.Schema({
@@ -40,7 +40,7 @@ const organizerRequestSchema = new mongoose.Schema(
 		rejectionReason: String,
 		orgId: { type: mongoose.Schema.Types.ObjectId, ref: "Organization" },
 	},
-	{ timestamp: true },
+	{ timestamps: true },
 );
 
 export const Organization = mongoose.model("Organization", organizationSchema);

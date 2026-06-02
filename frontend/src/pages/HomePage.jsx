@@ -1,22 +1,25 @@
+import { FiSearch, FiMapPin, FiArrowRight } from "react-icons/fi";
 import Footer from "../components/layout/Footer";
-
-import { FiSearch, FiMapPin } from "react-icons/fi";
+import EventCard from "../components/event/EventCard";
+import Newsletter from "../components/layout/NewsLetter";
 
 const HomePage = () => {
 	return (
-		<div className="min-h-screen bg-[#F9FAFB] flex flex-col">
+		<div className="min-h-screen bg-[#F9FAFB] bg-[radial-gradient(#d1d5db_1px,transparent_1px)] bg-size-[20px_20px] flex flex-col">
 			<main className="grow">
-				<section className="relative w-full pt-16 pb-24 md:pt-24 md:pb-32 overflow-hidden bg-linear-to-br from-white to-[#E8F5F1]">
+				<section className="relative w-full pt-16 pb-24 md:pt-24 md:pb-32 overflow-hidden bg-linear-to-br from-white/80 to-[#E8F5F1]/90 backdrop-blur-sm">
 					<div className="max-w-6xl mx-auto px-4 md:px-8 relative z-10">
 						<div className="flex flex-col lg:flex-row items-center gap-12 lg:gap-8">
 							<div className="w-full lg:w-1/2 flex flex-col items-start">
-								<h1 className="text-5xl md:text-6xl font-extrabold text-gray-900 leading-[1.1] mb-6 tracking-tight">
+								<h1 className="text-center md:text-left text-5xl md:text-6xl font-extrabold text-gray-900 leading-[1.1] mb-6 tracking-tight">
 									Sống trọn <br />
 									<span className="text-[#1F7A54]">từng khoảnh khắc</span> <br />
 									đỉnh cao.
 								</h1>
 
-								<p className="text-lg text-gray-600 mb-10 max-w-md leading-relaxed">Khám phá hàng ngàn sự kiện âm nhạc, hội thảo và giải trí. Đặt vé nhanh chóng, an toàn và chuyên nghiệp cùng Koncert.</p>
+								<p className="text-lg text-gray-600 mb-10 max-w-md leading-relaxed">
+									Khám phá hàng ngàn sự kiện âm nhạc, hội thảo và giải trí. Đặt vé nhanh chóng, an toàn và chuyên nghiệp cùng Koncert.
+								</p>
 
 								<div className="bg-white p-3 rounded-2xl shadow-xl flex flex-col md:flex-row items-center w-full max-w-xl gap-3 border border-gray-100">
 									<div className="grow flex items-center px-4 w-full border-b md:border-b-0 md:border-r border-gray-200 py-2 md:py-0">
@@ -34,7 +37,9 @@ const HomePage = () => {
 											<option>TP.HCM</option>
 										</select>
 									</div>
-									<button className="w-full md:w-auto bg-[#1F7A54] hover:bg-emerald-800 text-white font-bold py-3 px-8 rounded-xl transition-colors whitespace-nowrap">Tìm kiếm</button>
+									<button className="w-full md:w-auto bg-[#1F7A54] hover:bg-emerald-800 text-white font-bold py-3 px-8 rounded-xl transition-colors whitespace-nowrap">
+										Tìm kiếm
+									</button>
 								</div>
 							</div>
 
@@ -43,7 +48,7 @@ const HomePage = () => {
 									<div
 										className="w-full h-full bg-cover bg-center"
 										style={{
-											backgroundImage: "url('https://images.unsplash.com/photo-1540039155733-d7696d4eb98b?q=80&w=800')",
+											backgroundImage: "url('../../public/home-1.jpg')",
 										}}></div>
 									<div className="absolute inset-0 bg-[#064e3b]/30 mix-blend-multiply"></div>
 								</div>
@@ -52,7 +57,7 @@ const HomePage = () => {
 									<div
 										className="w-full h-full bg-cover bg-center"
 										style={{
-											backgroundImage: "url('https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?q=80&w=800')",
+											backgroundImage: "url('../../public/home-3.jpg')",
 										}}></div>
 								</div>
 
@@ -60,7 +65,7 @@ const HomePage = () => {
 									<div
 										className="w-full h-full bg-cover bg-center"
 										style={{
-											backgroundImage: "url('https://images.unsplash.com/photo-1492684223066-81342ee5ff30?q=80&w=500')",
+											backgroundImage: "url('../../public/home-2.jpg')",
 										}}></div>
 									<div className="absolute inset-0 bg-emerald-900/40 mix-blend-multiply"></div>
 								</div>
@@ -69,146 +74,164 @@ const HomePage = () => {
 					</div>
 				</section>
 
-				<section className="py-20 bg-white">
+				<section className="py-20 bg-white/90 backdrop-blur-sm border-t border-gray-100">
 					<div className="max-w-7xl mx-auto px-4 md:px-8">
 						<h2 className="text-3xl font-black text-gray-900 mb-2 tracking-tight">Sự kiện nổi bật</h2>
 						<p className="text-gray-500 mb-10 text-sm max-w-xl">Những trải nghiệm được săn đón nhất trong tuần này. Cơ hội sở hữu những tấm vé cuối cùng.</p>
 
-						<div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-							<div className="lg:col-span-2 relative rounded-4xl overflow-hidden group cursor-pointer aspect-4/3 lg:aspect-auto h-100 lg:h-150">
-								<div
-									className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-105"
-									style={{
-										backgroundImage: "url('https://images.unsplash.com/photo-1507676184212-d0330a15233c?q=80&w=1200')",
-									}}></div>
-								<div className="absolute inset-0 bg-linear-to-t from-black/90 via-black/40 to-transparent"></div>
-
-								<div className="absolute top-6 left-6 flex gap-2">
-									<span className="bg-red-500 text-white text-[10px] font-black px-3 py-1.5 rounded-full uppercase tracking-widest flex items-center">
-										<span className="w-1.5 h-1.5 bg-white rounded-full mr-1.5 animate-pulse"></span>
-										HOT
-									</span>
-									<span className="bg-white/20 backdrop-blur-md text-white text-[10px] font-bold px-3 py-1.5 rounded-full uppercase tracking-wider">Sắp hết vé</span>
-								</div>
-
-								<div className="absolute bottom-8 left-8 right-8 flex flex-col md:flex-row justify-between items-end gap-4">
-									<div className="text-white">
-										<h3 className="text-3xl md:text-5xl font-black mb-3 leading-tight">Symphony Under the Stars 2024</h3>
-										<div className="flex items-center text-sm text-gray-300 font-medium">
-											<span>20 Th10, 2024</span>
-											<span className="mx-2">•</span>
-											<span>Nhà hát Lớn HN</span>
-										</div>
-									</div>
-									<div className="flex items-center gap-6 w-full md:w-auto justify-between md:justify-end">
-										<div className="text-white text-xl md:text-2xl font-bold">Từ 1.200.000đ</div>
-										<button className="bg-[#1F7A54] hover:bg-emerald-600 text-white text-sm font-bold px-6 py-3 rounded-xl transition-colors">Đặt ngay</button>
-									</div>
-								</div>
-							</div>
-
-							<div className="flex flex-col gap-6">
-								<div className="relative rounded-4xl overflow-hidden group cursor-pointer h-72">
-									<div
-										className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-105"
-										style={{
-											backgroundImage: "url('https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?q=80&w=800')",
-										}}></div>
-									<div className="absolute inset-0 bg-linear-to-t from-black/90 to-transparent"></div>
-									<div className="absolute bottom-6 left-6 right-6 text-white">
-										<span className="bg-emerald-500/80 backdrop-blur-sm text-[10px] font-bold px-2.5 py-1 rounded-md uppercase tracking-wider mb-3 inline-block">Âm nhạc</span>
-										<h4 className="text-2xl font-bold mb-1">Pop Wave Festival</h4>
-										<p className="text-xs text-gray-300">SVĐ Mỹ Đình • 15 Th11</p>
-									</div>
-								</div>
-
-								<div className="relative rounded-4xl overflow-hidden group cursor-pointer h-72">
-									<div
-										className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-105"
-										style={{
-											backgroundImage: "url('https://images.unsplash.com/photo-1582192730841-2a682d7375f9?q=80&w=800')",
-										}}></div>
-									<div className="absolute inset-0 bg-linear-to-t from-black/90 to-transparent"></div>
-									<div className="absolute bottom-6 left-6 right-6 text-white">
-										<span className="bg-gray-600/80 backdrop-blur-sm text-[10px] font-bold px-2.5 py-1 rounded-md uppercase tracking-wider mb-3 inline-block">Hội thảo</span>
-										<h4 className="text-2xl font-bold mb-1">Tech Innovators Summit</h4>
-										<p className="text-xs text-gray-300">GEM Center • 05 Th12</p>
-									</div>
-								</div>
-							</div>
+						<div className="grid grid-cols-1 lg:grid-cols-2 grid-rows-1 gap-6">
+							<EventCard
+								image="https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?q=80&w=800"
+								tag="Âm nhạc"
+								title="Pop Wave festival"
+								venue="SVD ABC"
+								date="15 th 6"
+								className="lg:row-span-2 h-100 lg:h-full"
+							/>
+							<EventCard
+								image="https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?q=80&w=800"
+								tag="Âm nhạc"
+								title="Pop Wave festival"
+								venue="SVD ABC"
+								date="15 th 6"
+								className="h-72"
+							/>
+							<EventCard
+								image="https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?q=80&w=800"
+								tag="Âm nhạc"
+								title="Pop Wave festival"
+								venue="SVD ABC"
+								date="15 th 6"
+								className="h-72"
+							/>
 						</div>
 					</div>
 				</section>
 
-				<section className="py-20 bg-[#F9FAFB]">
+				<section className="py-20 bg-transparent">
 					<div className="max-w-7xl mx-auto px-4 md:px-8">
-						<div className="flex justify-center mb-10">
-							<h2 className="text-3xl font-black text-gray-900 tracking-tight">Địa điểm hàng đầu</h2>
+						<div className="flex justify-between items-end mb-10">
+							<div>
+								<h2 className="text-3xl font-black text-gray-900 tracking-tight mb-2">Khám phá theo Thể loại</h2>
+								<p className="text-gray-500 text-sm">Tìm kiếm trải nghiệm phù hợp với sở thích của bạn.</p>
+							</div>
+							<button className="text-[#1F7A54] font-bold text-sm hover:underline hidden md:flex items-center gap-1">
+								Xem tất cả <FiArrowRight />
+							</button>
 						</div>
 
-						<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+						<div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
 							{[
-								{
-									name: "Trung tâm Triển lãm",
-									events: "12 sự kiện sắp tới",
-									img: "https://images.unsplash.com/photo-1582555172866-f73bb12a2ab3?q=80&w=600",
-								},
-								{
-									name: "SVĐ Quốc gia",
-									events: "5 sự kiện sắp tới",
-									icon: "M",
-								},
-								{ name: "Club 1900", events: "8 sự kiện sắp tới", icon: "C" },
-								{
-									name: "Nhà hát Lớn",
-									events: "15 sự kiện sắp tới",
-									icon: "T",
-								},
-							].map((venue, i) => (
+								{ name: "Âm nhạc & Lễ hội", count: "24 sự kiện", icon: "🎵", bg: "bg-purple-100", text: "text-purple-600", border: "hover:border-purple-200" },
+								{ name: "Hội thảo & Khóa học", count: "12 sự kiện", icon: "🎤", bg: "bg-blue-100", text: "text-blue-600", border: "hover:border-blue-200" },
+								{ name: "Thể thao & E-Sports", count: "8 sự kiện", icon: "⚽", bg: "bg-orange-100", text: "text-orange-600", border: "hover:border-orange-200" },
+								{ name: "Sân khấu & Nghệ thuật", count: "15 sự kiện", icon: "🎭", bg: "bg-rose-100", text: "text-rose-600", border: "hover:border-rose-200" },
+							].map((category, i) => (
 								<div
 									key={i}
-									className="cursor-pointer group">
-									<div className="w-full aspect-4/3 rounded-2xl overflow-hidden mb-4 bg-gray-200 flex items-center justify-center relative">
-										{venue.img ? (
-											<div
-												className="absolute inset-0 bg-cover bg-center transition-transform duration-500 group-hover:scale-105"
-												style={{ backgroundImage: `url('${venue.img}')` }}></div>
-										) : (
-											<div className="w-16 h-16 rounded-full bg-emerald-100/50 flex items-center justify-center transition-transform duration-500 group-hover:scale-110">
-												<span className="text-2xl font-bold text-emerald-700/30">{venue.icon}</span>
-											</div>
-										)}
+									className={`bg-white/90 backdrop-blur-md rounded-3xl p-6 md:p-8 border border-gray-100 shadow-sm hover:shadow-xl transition-all duration-300 cursor-pointer group flex flex-col items-center text-center ${category.border}`}>
+									<div
+										className={`w-20 h-20 rounded-2xl ${category.bg} ${category.text} flex items-center justify-center text-4xl mb-6 group-hover:scale-110 group-hover:rotate-3 transition-transform duration-300`}>
+										{category.icon}
 									</div>
-									<h4 className="text-lg font-bold text-gray-900">{venue.name}</h4>
-									<p className="text-sm text-gray-500">{venue.events}</p>
+									<h4 className="text-lg font-bold text-gray-900 mb-2">{category.name}</h4>
+									<p className="text-sm font-medium text-gray-500 bg-gray-50 px-3 py-1 rounded-full">{category.count}</p>
 								</div>
 							))}
 						</div>
 					</div>
 				</section>
 
-				<section className="py-12 md:py-24 bg-[#F9FAFB]">
+				<section className="py-20 bg-white/90 backdrop-blur-sm border-y border-gray-100">
 					<div className="max-w-7xl mx-auto px-4 md:px-8">
-						<div className="bg-[#2B6A4E] rounded-[40px] p-8 md:p-16 flex flex-col md:flex-row items-center justify-between gap-8 shadow-2xl relative overflow-hidden">
-							<div className="absolute -top-40 -right-40 w-96 h-96 bg-emerald-600/30 rounded-full blur-3xl pointer-events-none"></div>
+						<div className="flex justify-between items-end mb-10">
+							<div>
+								<h2 className="text-3xl font-black text-gray-900 tracking-tight mb-2">Sự kiện sắp diễn ra</h2>
+								<p className="text-gray-500 text-sm">Đừng bỏ lỡ những sự kiện hấp dẫn chuẩn bị bùng nổ.</p>
+							</div>
+							<button className="text-[#1F7A54] font-bold text-sm hover:underline hidden md:flex items-center gap-1">
+								Khám phá thêm <FiArrowRight />
+							</button>
+						</div>
 
-							<div className="w-full md:w-1/2 relative z-10 text-center md:text-left">
-								<h2 className="text-3xl md:text-4xl font-extrabold text-white mb-4 leading-tight">Không bỏ lỡ nhịp đập nào</h2>
-								<p className="text-emerald-50 text-base md:text-lg opacity-90 max-w-md mx-auto md:mx-0">Nhận thông tin sớm nhất về các sự kiện hot và mã giảm giá độc quyền dành riêng cho thành viên Koncert.</p>
-							</div>
-							<div className="w-full md:w-1/2 relative z-10 max-w-md">
-								<div className="flex flex-col sm:flex-row gap-3 bg-white/10 p-2 rounded-2xl border border-white/20 backdrop-blur-sm">
-									<input
-										type="email"
-										placeholder="Email của bạn"
-										className="grow bg-transparent border-none outline-none text-white placeholder-emerald-100/70 px-4 py-3"
-									/>
-									<button className="bg-white text-[#2B6A4E] font-bold py-3 px-8 rounded-xl hover:bg-gray-100 transition-colors whitespace-nowrap">Đăng ký ngay</button>
-								</div>
-							</div>
+						<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+							<EventCard
+								image="https://images.unsplash.com/photo-1540039155733-d7696d4eb98b?q=80&w=500"
+								tag="Live Music"
+								title="The Eras Tour"
+								venue="Phố đi bộ Nguyễn Huệ"
+								date="Cuối tuần này"
+								className="h-64"
+							/>
+							<EventCard
+								image="https://images.unsplash.com/photo-1561489396-888724a1543d?q=80&w=500"
+								tag="Workshop"
+								tagColor="bg-blue-500/80"
+								title="AI & Tương lai"
+								venue="Trung tâm SECC"
+								date="25 Th6"
+								className="h-64"
+							/>
+							<EventCard
+								image="https://images.unsplash.com/photo-1514525253161-7a46d19cd819?q=80&w=500"
+								tag="Party"
+								tagColor="bg-fuchsia-500/80"
+								title="Neon Night"
+								venue="1900 Club"
+								date="30 Th6"
+								className="h-64"
+							/>
+							<EventCard
+								image="https://images.unsplash.com/photo-1461896836934-ffe607ba8211?q=80&w=500"
+								tag="Thể thao"
+								tagColor="bg-orange-500/80"
+								title="Marathon 2024"
+								venue="Hồ Gươm"
+								date="02 Th7"
+								className="h-64"
+							/>
 						</div>
 					</div>
 				</section>
+
+				<section className="py-20 bg-transparent">
+					<div className="max-w-7xl mx-auto px-4 md:px-8">
+						<div className="text-center mb-12">
+							<h2 className="text-3xl font-black text-gray-900 tracking-tight mb-2">Nghệ sĩ & Diễn giả nổi bật</h2>
+							<p className="text-gray-500 text-sm">Theo dõi thần tượng để nhận thông báo ngay khi có sự kiện mới.</p>
+						</div>
+
+						<div className="flex overflow-x-auto lg:grid lg:grid-cols-5 gap-6 pb-6 scrollbar-hide snap-x">
+							{[
+								{ name: "Sơn Tùng M-TP", type: "Ca sĩ", img: "https://images.unsplash.com/photo-1516280440502-d95bc4dc85db?q=80&w=300&h=300&fit=crop" },
+								{ name: "Hà Anh Tuấn", type: "Ca sĩ", img: "https://images.unsplash.com/photo-1506157786151-b8491531f063?q=80&w=300&h=300&fit=crop" },
+								{ name: "Đen Vâu", type: "Rapper", img: "https://images.unsplash.com/photo-1493225457124-a1a2a5f5f9af?q=80&w=300&h=300&fit=crop" },
+								{ name: "Vũ.", type: "Ca sĩ / Nhạc sĩ", img: "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?q=80&w=300&h=300&fit=crop" },
+								{ name: "TS. Lê Thẩm Dương", type: "Diễn giả", img: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?q=80&w=300&h=300&fit=crop" },
+							].map((artist, i) => (
+								<div
+									key={i}
+									className="min-w-40 flex flex-col items-center snap-center group">
+									<div className="w-32 h-32 md:w-40 md:h-40 rounded-full overflow-hidden mb-4 border-4 border-white shadow-lg relative cursor-pointer">
+										<div className="absolute inset-0 bg-black/20 group-hover:bg-transparent transition-colors z-10"></div>
+										<img
+											src={artist.img}
+											alt={artist.name}
+											className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+										/>
+									</div>
+									<h4 className="font-bold text-gray-900 text-center">{artist.name}</h4>
+									<p className="text-xs text-gray-500 mb-3">{artist.type}</p>
+									<button className="bg-white border border-gray-200 text-gray-700 hover:border-[#1F7A54] hover:text-[#1F7A54] text-xs font-bold py-1.5 px-5 rounded-full transition-colors">
+										Theo dõi
+									</button>
+								</div>
+							))}
+						</div>
+					</div>
+				</section>
+
+				<Newsletter />
 			</main>
 
 			<Footer />

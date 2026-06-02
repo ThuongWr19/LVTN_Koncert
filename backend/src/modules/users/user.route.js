@@ -1,7 +1,7 @@
 import express from "express";
 import { getMe, updateMe, changePassword } from "./user.controller.js";
-import { verifyToken } from "../../middlewares/auth.middleware.js";
-import { uploadCloud } from "../../middlewares/upload.middleware.js";
+import { verifyToken } from "../../middleware/middleware.js";
+import { uploadCloud } from "../../middleware/upload.middleware.js";
 
 const router = express.Router();
 router.get("/me", verifyToken, getMe);

@@ -1,9 +1,10 @@
 import { Event, TicketType, SeatingChart, PromoCode, GuestList } from "./event.model.js";
 import { Ticket } from "../tickets/ticket.model.js";
 import { EventAssignment } from "./event.model.js";
+import { AuditLog } from "../admin/admin.model.js";
 
 //[GET] /organizer/events/
-export const getOrgEvent = async (req, res) => {
+export const getOrgEvents = async (req, res) => {
 	try {
 		const { orgId, role } = req.organizer;
 		const page = parseInt(req.query.page) || 1;
@@ -25,15 +26,33 @@ export const getOrgEvent = async (req, res) => {
 	}
 };
 
+//[GET] /organizer/events/:eventId
+export const getEventDetail = async (req, res) => {
+	try {
+		const { eventId } = req.params;
+		const event = req.event;
+
+		const ticketTypes = await TicketType.find({ eventId, status: { $ne: "hidden" } });
+		const seatingChart = await SeatingChart.findOne({ eventId });
+		const promos = await PromoCode.find({ eventId });
+
+		return res.status(200).json({ success: true, data: { event, ticketTypes, seatingChart, promos } });
+	} catch (error) {
+		return res.status(500).json({ success: false, message: "Lỗi lấy chi tiết sự kiện.", error: error.message });
+	}
+};
+
 //[POST] /organizer/events/
 export const createEvent = async (req, res) => {
 	try {
-		const { orgId, role } = req.organizer;
-		const { name, description, categoryId, venueId, eventType, isHybrid, startDate, endDate, imageUrl, visibility } = req.body;
+		const { orgId } = req.organizer;
+		const { name, description, categoryId, venueId, eventType, isHybrid, startDate, endDate, visibility } = req.body;
 
 		if (!name || !startDate || !endDate) return res.status(400).json({ success: false, message: "Tên và ngày bắt đầu/kết thúc là bắt buộc." });
 
 		if (new Date(startDate) >= new Date(endDate)) return res.status(400).json({ success: false, message: "Ngày kết thúc phải sau ngày bắt đầu." });
+
+		const imageUrl = req.file ? req.file.path : "";
 
 		const event = await Event.create({
 			orgId,
@@ -54,5 +73,317 @@ export const createEvent = async (req, res) => {
 		return res.status(201).json({ success: true, data: { eventId: event._id } });
 	} catch (error) {
 		return res.status(500).json({ success: false, message: "Lỗi khởi tạo sự kiện.", error: error.message });
+	}
+};
+
+//[PUT] /organizer/events/:eventId
+export const updateEvent = async (req, res) => {
+	try {
+		const event = req.event;
+		const { role } = req.organizer;
+
+		const ticketsSold = await Ticket.countDocuments({
+			orderItemId: { $exists: true },
+			status: { $in: ["active", "checked_in"] },
+		});
+
+		if (ticketsSold > 0 && role !== "owner") return res.status(403).json({ success: false, message: "Sự kiện đã mở bán. Chỉ Owner mới được quyền điều chỉnh." });
+
+		const protectedFields = ["_id", "orgId", "createdBy", "createdAt"];
+		Object.keys(req.body).forEach((key) => {
+			if (!protectedFields.includes(key)) event[key] = req.body[key];
+		});
+
+		if (req.file && req.file.path) event.imageUrl = req.file.path;
+
+		event.updatedAt = Date.now();
+		await event.save();
+
+		return res.status(200).json({ success: true, message: "Cập nhật sự kiện thành công." });
+	} catch (error) {
+		return res.status(500).json({ success: false, message: "Lỗi cập nhật sự kiện.", error: error.message });
+	}
+};
+
+//[POST] /organizer/events/:eventId/ticket-types
+export const createTicketType = async (req, res) => {
+	try {
+		const { eventId } = req.params;
+		const { name, description, price, quantity, minPerOrder, maxPerOrder, saleStart, saleEnd, isEarlyBird, earlyBirdEnd } = req.body;
+
+		const ticketType = await TicketType.create({
+			eventId,
+			name,
+			description,
+			price,
+			quantity,
+			minPerOrder: minPerOrder || 1,
+			maxPerOrder,
+			saleStart,
+			saleEnd,
+			isEarlyBird: isEarlyBird || false,
+			earlyBirdEnd,
+		});
+
+		return res.status(201).json({ success: true, data: { ticketTypeId: ticketType._id } });
+	} catch (error) {
+		return res.status(500).json({ success: false, message: "Lỗi tạo hạng vé.", error: error.message });
+	}
+};
+
+//[PUT] /organizer/events/:eventId/ticket-types/:ticketId
+export const updateTicketType = async (req, res) => {
+	try {
+		const { ticketTypeId } = req.params;
+		const updateData = req.body;
+		const isSold = await Ticket.findOne({ ticketTypeId });
+		if (isSold && updateData.price && req.organizer.role !== "owner") return res.status(403).json({ success: false, message: "Hạng vé đã phát sinh giao dịch, chỉ Owner mới được sửa giá." });
+
+		const ticketType = await TicketType.findByIdAndUpdate(ticketTypeId, updateData, { new: true });
+		return res.status(200).json({ success: true, message: "Cập nhật hạng vé thành công", data: { ticketType } });
+	} catch (error) {
+		return res.status(500).json({ success: false, message: "Lỗi tạo hạng vé.", error: error.message });
+	}
+};
+
+//[DELETE] /organizer/events/:eventId/ticket-types/:ticketId
+export const deleteTicketType = async (req, res) => {
+	try {
+		const { ticketTypeId } = req.params;
+		const isSold = await Ticket.findOne({ ticketTypeId });
+		if (isSold) {
+			await TicketType.findByIdAndUpdate(ticketTypeId, { status: "locked" });
+			return res.status(200).json({ success: true, message: "Hạng vé đã được khóa lại do đã có giao dịch." });
+		}
+		await TicketType.findByIdAndDelete(ticketTypeId);
+		return res.status(200).json({ success: true, message: "Đã xóa hạng vé." });
+	} catch (error) {
+		return res.status(500).json({ success: false, message: "Lỗi xóa hạng vé", error: error.message });
+	}
+};
+
+//[POST] /organizer/events/:eventId/seating
+export const configureSeating = async (req, res) => {
+	try {
+		const { eventId } = req.params;
+		const { venueId, externalSeatmapId } = req.body;
+
+		const backgroundImage = req.file ? req.file.path : req.body.backgroundImage;
+		const chart = await SeatingChart.findOneAndUpdate({ eventId }, { venueId, externalSeatmapId, backgroundImage }, { upsert: true, new: true });
+		return res.status(200).json({ success: true, data: { chartId: chart._id } });
+	} catch (error) {
+		return res.status(500).json({ success: false, message: "Lỗi cấu hình sơ đồ ghế", error: error.message });
+	}
+};
+
+//[GET] /organizer/events/:eventId/promo-codes
+export const getPromoCodes = async (req, res) => {
+	try {
+		const promos = await PromoCode.find({ eventId: req.params.eventId }).sort({ createdAt: -1 });
+		return res.status(200).json({ success: true, data: { promos } });
+	} catch (error) {
+		return res.status(500).json({ success: false, message: "Lỗi lấy mã giảm giá", error: error.message });
+	}
+};
+
+//[POST] /organizer/events/:eventId/promo-codes
+export const createPromoCodes = async (req, res) => {
+	try {
+		const { eventId } = req.params;
+		const { code, discountType, discountValue, maxUses, validFrom, validUntil, applicableTicketTypes } = req.body;
+		const existing = await PromoCode.findOne({ code: code.trim().toUpperCase() });
+		if (existing) return res.status(409).json({ success: false, message: "Mã giảm giá đã tồn tại." });
+
+		const promo = await PromoCode.create({
+			eventId,
+			code: code.trim().toUpperCase(),
+			discountType,
+			discountValue,
+			maxUses: maxUses || 1,
+			validFrom,
+			validUntil,
+			applicableTicketTypes: applicableTicketTypes || [],
+		});
+		return res.status(201).json({ success: true, data: { promoId: promo._id } });
+	} catch (error) {
+		return res.status(500).json({ success: false, message: "Lỗi tạo mã giảm giá", error: error.message });
+	}
+};
+
+//[PUT] /organizer/events/:eventId/promo-codes/:promoId
+export const updatePromoCode = async (req, res) => {
+	try {
+		const promo = await PromoCode.findByIdAndUpdate(req.params.promoId, req.body, { new: true });
+		return res.status(200).json({ success: true, message: "Cập nhật mã thành công", data: { promo } });
+	} catch (error) {
+		return res.status(500).json({ success: false, message: "Lỗi cập nhật mã", error: error.message });
+	}
+};
+
+//[DELETE] /organizer/events/:eventId/promo-codes/:promoId
+export const deletePromoCode = async (req, res) => {
+	try {
+		const promo = await PromoCode.findByIdAndDelete(req.params.promoId);
+		return res.status(200).json({ success: true, message: "Xoá mã giảm giá sthành công", data: { promo } });
+	} catch (error) {
+		return res.status(500).json({ success: false, message: "Lỗi xoá mã", error: error.message });
+	}
+};
+
+//[POST] /organizer/events/:eventId/guest-list
+export const addGuestVIP = async (req, res) => {
+	try {
+		const { eventId } = req.params;
+		const { name, email, phone, ticketTypeId } = req.body;
+		const guest = await GuestList.create({
+			eventId,
+			ticketTypeId,
+			name,
+			email: email.trim().toLowerCase(),
+			phone,
+			invitationSent: true,
+			ticketIssued: false,
+		});
+		return res.status(201).json({ success: true, data: { guestId: guest._id } });
+	} catch (error) {
+		return res.status(500).json({ success: false, message: "Lỗi lưu khách mời", error: error.message });
+	}
+};
+
+//[POST] /organizer/events/:eventId/guest-list/import
+export const importGuestList = async (req, res) => {
+	try {
+		const { eventId } = req.params;
+		const { guests, ticketTypeId } = req.body;
+		if (!guests || guests.length === 0) return res.status(400).json({ success: false, message: "Danh sách rỗng." });
+
+		const bulkOps = guests.map((g) => ({
+			insertOne: { document: { eventId, ticketTypeId, name: g.name, email: g.email.trim().toLowerCase(), phone: g.phone, invitationSent: true, ticketIssued: false } },
+		}));
+		await GuestList.bulkWrite(bulkOps, { ordered: false });
+		return res.status(201).json({ success: true, message: `Import khách mời thành công.` });
+	} catch (error) {
+		return res.status(500).json({ success: false, message: "Lỗi import khách mời", error: error.message });
+	}
+};
+
+//[GET] /organizer/events/:eventId/dashboard
+export const getEventDashboard = async (req, res) => {
+	try {
+		const { eventId } = req.params;
+		const totalTickets = await Ticket.countDocuments({ eventId, status: { $in: ["active", "checked_in"] } });
+		const checkedInTickets = await Ticket.countDocuments({ eventId, status: "checked_in" });
+
+		return res.status(200).json({
+			success: true,
+			data: {
+				totalTickets,
+				checkedInTickets,
+				checkInRate: totalTickets > 0 ? ((checkedInTickets / totalTickets) * 100).toFixed(2) : 0,
+				estimatedRevenue: 0,
+			},
+		});
+	} catch (error) {
+		return res.status(500).json({ success: false, message: "Lỗi lấy thông kê", error: error.message });
+	}
+};
+
+//[GET] /organizer/events/:eventId/dashboard
+export const getEventAttendees = async (req, res) => {
+	try {
+		const { eventId } = req.params;
+		const { status, page = 1, limit = 20 } = req.query;
+		const skip = (page - 1) * limit;
+
+		let query = { eventId };
+		if (status) query.status = status;
+
+		const tickets = (await Ticket.find(query).populate("orderItemId").populate("checkedInBy", "full_name").skip(skip).limit(limit)).sort({ issuedAt: -1 });
+		const total = await Ticket.countDocuments(query);
+		return res.status(200).json({ success: true, data: { tickets, total, page, limit } });
+	} catch (error) {
+		return res.status(500).json({ success: false, message: "Lỗi lấy danh sách khách hàng", error: error.message });
+	}
+};
+
+//[GET] /organizer/events/:eventId/tickets/:ticketId/lock
+export const lockTicket = async (req, res) => {
+	try {
+		const { ticketId } = req.params;
+		const { reason } = req.body;
+		if (!reason) return res.status(400).json({ success: false, message: "Cần lý do khóa vé." });
+
+		const ticket = await Ticket.findByIdAndUpdate(ticketId, { status: "locked" });
+		if (!ticket) return res.status(404).json({ success: false, message: "Vé không tồn tại." });
+
+		await AuditLog.create({
+			actor_id: req.userId,
+			action: "lock_ticket",
+			target_type: "Ticket",
+			target_id: ticket._id,
+			reason: reason,
+			severity: "warning",
+		});
+		return res.status(200).json({ success: true, message: "Khóa vé thành công." });
+	} catch (error) {
+		return res.status(500).json({ success: false, message: "Lỗi khoá vé", error: error.message });
+	}
+};
+
+// //[GET] /organizer/events/:eventId/reviews/:reviewId/hide
+// export const hideEventReview = async (req, res) => {
+// 	try {
+// 		const { reviewId } = req.params;
+// 		await Review.findByIdAndUpdate(reviewId, { status: "hidden" });
+// 		return res.status(200).json({ success: true, message: "Đã ẩn đánh giá vi phạm thành công." });
+// 	} catch (error) {
+// 		return res.status(500).json({ success: false, message: "Lỗi ẩn đánh giá", error: error.message });
+// 	}
+// };
+
+//[POST] /organizer/events/:eventId/publish
+export const publishEvent = async (req, res) => {
+	try {
+		const ticketsCount = await TicketType.countDocuments({ eventId: req.params.eventId });
+		if (ticketsCount === 0) return res.status(400).json({ success: false, message: "Cần ít nhất một hạng vé để phát hành." });
+
+		await Event.findByIdAndUpdate(req.params.eventId, { status: "pending", updatedAt: Date.now() });
+		await AuditLog.create({
+			actor_id: req.userId,
+			action: "publish_event",
+			target_type: "Event",
+			target_id: req.params.eventId,
+			severity: "info",
+		});
+		return res.status(200).json({ success: true, message: "Đã phát hành sự kiện." });
+	} catch (error) {
+		return res.status(500).json({ success: false, message: "Lỗi phát hành sự kiện.", error: error.message });
+	}
+};
+
+//[POST] /organizer/events/:eventId/cancel
+export const cancelEventByBTC = async (req, res) => {
+	try {
+		const { reason } = req.body;
+		if (!reason) return res.status(400).json({ success: false, message: "Vui lòng nhập lý do hủy." });
+
+		const event = req.event;
+		if (event.status === "cancelled") return res.status(400).json({ success: false, message: "Sự kiện đã bị hủy." });
+
+		event.status = "cancelled";
+		event.cancellationReason = reason;
+		event.updatedAt = Date.now();
+		await event.save();
+		await AuditLog.create({
+			actor_id: req.userId,
+			action: "cancel_event",
+			target_type: "Event",
+			target_id: event._id,
+			reason: reason,
+			severity: "critical", // Mức độ nghiêm trọng cao vì ảnh hưởng dòng tiền
+		});
+		return res.status(200).json({ success: true, message: "Đã hủy sự kiện và gửi lệnh hoàn tiền." });
+	} catch (error) {
+		return res.status(500).json({ success: false, message: "Lỗi đóng sự kiện.", error: error.message });
 	}
 };

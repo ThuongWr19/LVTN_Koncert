@@ -7,7 +7,7 @@ export const role = (allowedRoles) => {
 			const member = await OrganizerMember.findOne({ userId: req.userId, status: "active" });
 
 			if (!member) {
-				if (allowedRoles.includes("customer")) return next();
+				if (!allowedRoles.includes("customer")) return next();
 				return res.status(403).json({
 					success: false,
 					message: "Bạn không có quyền truy cập vào ban tổ chức.",

@@ -12,7 +12,7 @@ const eventSchema = new mongoose.Schema({
 	endDate: { type: Date, required: true },
 	imageUrl: String,
 	visibility: { type: String, enum: ["public", "unlisted"], default: "public" },
-	status: { type: String, enum: ["draft", "pending_owner", "pending_admin", "published", "locked", "cancelled", "completed", "removed"], default: "draft" },
+	status: { type: String, enum: ["draft", "pending", "published", "locked", "cancelled", "completed", "removed"], default: "draft" },
 	lockedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
 	lockedReason: String,
 	cancellationReason: String,
@@ -95,7 +95,7 @@ const promoSchema = new mongoose.Schema({
 	usedCount: { type: Number, default: 0 },
 	validFrom: { type: Date, required: true },
 	validUntil: { type: Date, required: true },
-	applicableTicketTypes: [mongoose.Schema.Types.ObjectId],
+	applicableTicketTypes: { type: mongoose.Schema.Types.ObjectId, ref: "TicketType" },
 	createdAt: { type: Date, default: Date.now },
 });
 

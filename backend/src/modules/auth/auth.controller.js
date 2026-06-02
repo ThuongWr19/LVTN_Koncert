@@ -234,7 +234,7 @@ export const refreshToken = async (req, res) => {
         message: "Không tìm thấy refresh token.",
       });
 
-    const decoded = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET);
+    const decoded = jwt.verify(refreshToken, process.env.JWT_SECRET);
     const user = await User.findById(decoded.userId);
     if (!user || user.status !== "active")
       return res.status(403).json({

@@ -11,12 +11,18 @@ cloudinary.config({
 	api_secret: process.env.CLOUDINARY_API_SECRET,
 });
 
-const storage = new CloudinaryStorage({
-	cloudinary: cloudinary,
-	params: {
-		folder: "koncert_avatars",
-		allowed_formats: ["jpg", "jpeg", "png", "webp"],
-	},
-});
+const createStorage = (folderName) => {
+	return new CloudinaryStorage({
+		cloudinary: cloudinary,
+		params: {
+			folder: `koncert_${folderName}`,
+			allowed_formats: ["jpg", "jpeg", "png", "webp", "pdf"],
+		},
+	});
+};
 
-export const uploadCloud = multer({ storage });
+export const uploadAvatar = multer({ storage: createStorage("avatars") });
+export const uploadOrg = multer({ storage: createStorage("organizations") });
+export const uploadEvent = multer({ storage: createStorage("events") });
+export const uploadVenue = multer({ storage: createStorage("venues") });
+export const uploadCloud = multer({ storage: createStorage("Users") });

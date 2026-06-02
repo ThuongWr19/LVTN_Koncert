@@ -3,8 +3,12 @@ import dotenv from "dotenv";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import { connectDB } from "./config/database.js";
+import { setupSwagger } from "./config/swagger.js";
 import authRoutes from "./modules/auth/auth.route.js";
-
+import adminRoutes from "./modules/admin/admin.route.js";
+import eventRoutes from "./modules/events/event.route.js";
+import organizerRoutes from "./modules/organizers/organizer.route.js";
+import userRoutes from "./modules/users/user.route.js";
 dotenv.config();
 
 const app = express();
@@ -13,20 +17,26 @@ const PORT = process.env.PORT || 5001;
 app.use(express.json());
 app.use(cookieParser());
 app.use(
-  cors({
-    origin: process.env.CLIENT_URL || "http://localhost:5173",
-    credentials: true,
-  }),
+	cors({
+		origin: true,
+		credentials: true,
+	}),
 );
+setupSwagger(app);
 
 app.use("/api/auth", authRoutes);
+app.use("/api/admin", adminRoutes);
+app.use("/api/events", eventRoutes);
+app.use("/api/organizers", organizerRoutes);
+app.use("/api/users", userRoutes);
 
 app.get("/", (req, res) => {
-  res.json({ message: "API đã chạy" });
+	res.json({ message: "API đã chạy" });
 });
 
 connectDB().then(() => {
-  app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Backend link: http://localhost:${PORT}`);
-  });
+	app.listen(PORT, "0.0.0.0", () => {
+		console.log(`Backend link: http://localhost:${PORT}`);
+		console.log(`Swagger docs: http://localhost:${PORT}/api-docs`);
+	});
 });

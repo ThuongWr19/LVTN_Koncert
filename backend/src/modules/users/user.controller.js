@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import { User } from "./user.model";
+import { User } from "./user.model.js";
 import { transporter } from "../../utils/utils.js";
 
 //[GET] /api/users/me
@@ -23,7 +23,7 @@ export const getMe = async (req, res) => {
 				avatarUrl: user.avatarUrl || "",
 				role: user.role,
 				status: user.status,
-				createdAt: user.createAt,
+				createdAt: user.createdAt,
 			},
 		});
 	} catch (error) {
@@ -121,7 +121,7 @@ export const changePassword = async (req, res) => {
 		}
 
 		const user = await User.findById(userId);
-		const isMatch = await bcrypt.compare(oldPassword, user.pasword);
+		const isMatch = await bcrypt.compare(oldPassword, user.password);
 		if (!isMatch) {
 			return res.status(400).json({
 				success: false,
@@ -131,7 +131,7 @@ export const changePassword = async (req, res) => {
 
 		const salt = await bcrypt.genSalt(10);
 		const hashedPassword = await bcrypt.hash(newPassword, salt);
-		user.password = user.hashedPassword;
+		user.password = hashedPassword;
 		await user.save();
 
 		const mailOptions = {
