@@ -1,0 +1,13 @@
+MONGODB_URL=mongodb+srv://root:Jq2N64XDukyUKw7S@koncert-database.7u5lbnq.mongodb.net/?appName=koncert-database
+PORT=5000
+JWT_SECRET=KONCERT
+JWT_REFRESH_SECRET=KONCERT_REFRESH
+EMAIL_HOST=smtp.gmail.com
+EMAIL_PORT=587
+EMAIL_USER=thuongwr19@gmail.com
+EMAIL_PASS=aery xjtb biir vxby
+
+CLOUDINARY_CLOUD_NAME=dhkul7mju
+CLOUDINARY_API_KEY=183993339633344
+CLOUDINARY_API_SECRET=Eg9W2PgTP3jsK554CKZ5q-BATyI
+CLIENT_URL=http://localhost:5173

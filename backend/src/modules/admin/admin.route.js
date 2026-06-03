@@ -13,6 +13,12 @@ import {
 	updateVenue,
 	deleteVenue,
 	toggleLockEvent,
+	updateSettings,
+	getCategories,
+	createCategory,
+	updateCategory,
+	deleteCategory,
+	getAuditLogs
 } from "./admin.controller.js";
 import { verifyToken, isAdmin } from "../../middleware/middleware.js";
 
@@ -36,5 +42,13 @@ router.get("/venues", getVenues);
 router.post("/venues", createVenue);
 router.put("/venues/:id", updateVenue);
 router.delete("/venues/:id", deleteVenue);
+
+router.get("/categories", getCategories);
+router.post("/categories", createCategory);
+router.put("/categories/:id", updateCategory);
+router.delete("/categories/:id", deleteCategory);
+
+router.get("/audit-logs", getAuditLogs);
+router.put("/settings", updateSettings);
 
 export default router;

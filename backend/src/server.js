@@ -9,6 +9,8 @@ import adminRoutes from "./modules/admin/admin.route.js";
 import eventRoutes from "./modules/events/event.route.js";
 import organizerRoutes from "./modules/organizers/organizer.route.js";
 import userRoutes from "./modules/users/user.route.js";
+import { getSettings } from "./modules/admin/admin.controller.js";
+import { checkMaintenanceMode } from "./middleware/middleware.js";
 dotenv.config();
 
 const app = express();
@@ -22,6 +24,7 @@ app.use(
 		credentials: true,
 	}),
 );
+app.use(checkMaintenanceMode);
 setupSwagger(app);
 
 app.use("/api/auth", authRoutes);
@@ -30,6 +33,8 @@ app.use("/api/events", eventRoutes);
 app.use("/api/organizers", organizerRoutes);
 app.use("/api/users", userRoutes);
 
+
+app.get("/api/settings", getSettings);
 app.get("/", (req, res) => {
 	res.json({ message: "API đã chạy" });
 });
