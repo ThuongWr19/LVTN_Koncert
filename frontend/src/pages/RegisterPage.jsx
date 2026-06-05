@@ -1,12 +1,12 @@
-import { useState } from "react";
-import { Mail, Lock, Eye, EyeOff, User, Phone, ShieldCheck } from "lucide-react";
+import { Mail, Lock, User, Phone, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useRegisterController } from "../controllers/useRegisterController";
 import SocialLogin from "../components/common/SocialLogin";
-
+import Input from "../components/common/Input";
+import PasswordInput from "../components/common/PasswordInput";
+import Button from "../components/common/Button";
 const RegisterPage = () => {
 	const { formData, loading, message, handleChange, handleRegister } = useRegisterController();
-	const [showPassword, setShowPassword] = useState(false);
 
 	return (
 		<div className=" bg-[#d9f8ef] flex items-center justify-center p-2 md:p-3 font-sans">
@@ -61,101 +61,62 @@ const RegisterPage = () => {
 						<form
 							className="space-y-4"
 							onSubmit={handleRegister}>
-							<div>
-								<label className="block text-xs font-bold text-gray-700 mb-1.5">Họ và tên</label>
-								<div className="relative">
-									<User className="absolute left-3.5 top-3 h-5 w-5 text-gray-400" />
-									<input
-										type="text"
-										name="full_name"
-										value={formData.full_name}
-										onChange={handleChange}
-										required
-										placeholder="Nguyễn Văn A"
-										className="w-full pl-11 pr-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none transition-all text-sm"
-									/>
-								</div>
-							</div>
+							<Input
+								label="Họ và tên"
+								icon={User}
+								type="full_name"
+								name="full_name"
+								value={formData.full_name}
+								onChange={handleChange}
+								required
+								placeholder="Nguyễn Văn A"
+							/>
+							<Input
+								label="Địa chỉ Email"
+								icon={Mail}
+								type="email"
+								name="email"
+								value={formData.email}
+								onChange={handleChange}
+								required
+								placeholder="example@koncert.com"
+							/>
+							<Input
+								label="Số điện thoại"
+								icon={Phone}
+								name="phone"
+								value={formData.phone}
+								onChange={handleChange}
+								required
+								placeholder="09xx xxx xxx"
+							/>
 
-							<div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-								<div>
-									<label className="block text-xs font-bold text-gray-700 mb-1.5">Email</label>
-									<div className="relative">
-										<Mail className="absolute left-3.5 top-3 h-5 w-5 text-gray-400" />
-										<input
-											type="email"
-											name="email"
-											value={formData.email}
-											onChange={handleChange}
-											required
-											placeholder="example@gmail.com"
-											className="w-full pl-11 pr-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none transition-all text-sm"
-										/>
-									</div>
-								</div>
-								<div>
-									<label className="block text-xs font-bold text-gray-700 mb-1.5">Số điện thoại</label>
-									<div className="relative">
-										<Phone className="absolute left-3.5 top-3 h-5 w-5 text-gray-400" />
-										<input
-											type="text"
-											name="phone"
-											value={formData.phone}
-											onChange={handleChange}
-											required
-											placeholder="09xx xxx xxx"
-											className="w-full pl-11 pr-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none transition-all text-sm"
-										/>
-									</div>
-								</div>
-							</div>
+							<PasswordInput
+								label="Mật khẩu"
+								icon={Lock}
+								name="password"
+								value={formData.password}
+								onChange={handleChange}
+								required
+								placeholder="***********"
+							/>
 
-							<div>
-								<label className="block text-xs font-bold text-gray-700 mb-1.5">Mật khẩu</label>
-								<div className="relative">
-									<Lock className="absolute left-3.5 top-3 h-5 w-5 text-gray-400" />
-									<input
-										type={showPassword ? "text" : "password"}
-										name="password"
-										value={formData.password}
-										onChange={handleChange}
-										required
-										placeholder="••••••••"
-										className="w-full pl-11 pr-10 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none transition-all text-sm"
-									/>
-									<button
-										type="button"
-										onClick={() => setShowPassword(!showPassword)}
-										className="absolute right-3.5 top-3 text-gray-400 hover:text-gray-600">
-										{showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-									</button>
-								</div>
-							</div>
+							<PasswordInput
+								label="Nhập lại Mật khẩu"
+								icon={ShieldCheck}
+								name="confirmPassword"
+								value={formData.confirmPassword}
+								onChange={handleChange}
+								required
+								placeholder="***********"
+							/>
 
-							{/* Nhập lại mật khẩu */}
-							<div>
-								<label className="block text-xs font-bold text-gray-700 mb-1.5">Nhập lại mật khẩu</label>
-								<div className="relative">
-									<ShieldCheck className="absolute left-3.5 top-3 h-5 w-5 text-gray-400" />
-									<input
-										type={showPassword ? "text" : "password"}
-										name="confirmPassword"
-										value={formData.confirmPassword}
-										onChange={handleChange}
-										required
-										placeholder="••••••••"
-										className="w-full pl-11 pr-10 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none transition-all text-sm"
-									/>
-								</div>
-							</div>
-
-							{/* Điều khoản */}
-							<div className="flex items-start mt-2">
+							<div className="flex justify-center mt-5 text-center">
 								<input
 									type="checkbox"
 									id="terms"
 									required
-									className="mt-1 w-4 h-4 text-[#1F7A54] bg-gray-100 border-gray-300 rounded focus:ring-[#1F7A54] cursor-pointer"
+									className=" w-4 h-4 text-[#1F7A54] bg-gray-100 border-gray-300 rounded focus:ring-[#1F7A54] cursor-pointer"
 								/>
 								<label
 									htmlFor="terms"
@@ -165,16 +126,12 @@ const RegisterPage = () => {
 								</label>
 							</div>
 
-							{/* Nút Submit */}
-							<button
+							<Button
 								type="submit"
-								disabled={loading}
-								className={`w-full text-white font-bold py-3 rounded-xl transition-colors mt-6 text-sm shadow-md ${loading ? "bg-gray-400" : "bg-[#1F7A54] hover:bg-emerald-800"}`}>
-								{loading ? "Đang xử lý..." : "Đăng ký ngay"}
-							</button>
+								disabled={loading}>
+								{loading ? "Đang xử lý." : "Đăng ký ngay"}
+							</Button>
 						</form>
-
-						{/* Chuyển hướng đến Login */}
 						<p className="mt-8 text-center text-xs text-gray-600">
 							Đã có tài khoản?{" "}
 							<Link

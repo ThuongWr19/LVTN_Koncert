@@ -9,6 +9,7 @@ import adminRoutes from "./modules/admin/admin.route.js";
 import eventRoutes from "./modules/events/event.route.js";
 import organizerRoutes from "./modules/organizers/organizer.route.js";
 import userRoutes from "./modules/users/user.route.js";
+import ticketRoutes from "./modules/tickets/ticket.route.js";
 import { getSettings } from "./modules/admin/admin.controller.js";
 import { checkMaintenanceMode } from "./middleware/middleware.js";
 dotenv.config();
@@ -24,7 +25,7 @@ app.use(
 		credentials: true,
 	}),
 );
-app.use(checkMaintenanceMode);
+// app.use(checkMaintenanceMode);
 setupSwagger(app);
 
 app.use("/api/auth", authRoutes);
@@ -32,7 +33,7 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/events", eventRoutes);
 app.use("/api/organizers", organizerRoutes);
 app.use("/api/users", userRoutes);
-
+app.use("/api/tickets", ticketRoutes);
 
 app.get("/api/settings", getSettings);
 app.get("/", (req, res) => {

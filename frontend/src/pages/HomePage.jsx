@@ -48,7 +48,7 @@ const HomePage = () => {
 									<div
 										className="w-full h-full bg-cover bg-center"
 										style={{
-											backgroundImage: "url('../../public/home-1.jpg')",
+											backgroundImage: "url('../home-1.jpg')",
 										}}></div>
 									<div className="absolute inset-0 bg-[#064e3b]/30 mix-blend-multiply"></div>
 								</div>
@@ -57,7 +57,7 @@ const HomePage = () => {
 									<div
 										className="w-full h-full bg-cover bg-center"
 										style={{
-											backgroundImage: "url('../../public/home-3.jpg')",
+											backgroundImage: "url('../home-3.jpg')",
 										}}></div>
 								</div>
 
@@ -65,7 +65,7 @@ const HomePage = () => {
 									<div
 										className="w-full h-full bg-cover bg-center"
 										style={{
-											backgroundImage: "url('../../public/home-2.jpg')",
+											backgroundImage: "url('../home-2.jpg')",
 										}}></div>
 									<div className="absolute inset-0 bg-emerald-900/40 mix-blend-multiply"></div>
 								</div>

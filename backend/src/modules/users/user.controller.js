@@ -74,7 +74,7 @@ export const updateMe = async (req, res) => {
 				user: {
 					userId: updatedUser._id,
 					email: updatedUser.email,
-					fullName: updatedUser.full_name,
+					full_name: updatedUser.full_name,
 					phone: updatedUser.phone || "",
 					avatarUrl: updatedUser.avatarUrl || "",
 					role: updatedUser.role,

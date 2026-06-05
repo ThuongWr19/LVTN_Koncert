@@ -6,18 +6,18 @@ info:
     contact:
         name: Koncert Team
 servers:
-    - url: http://localhost:5000/api
+    - url: http://localhost:5001/api
       description: Local development server
 
 tags:
     - name: Auth
       description: Đăng ký, đăng nhập, xác thực OTP
     - name: Admin
-      description: Quản trị hệ thống (người dùng, tổ chức, sự kiện, địa điểm)
+      description: Quản trị hệ thống (người dùng, tổ chức, sự kiện, địa điểm, cài đặt)
     - name: Organizer
       description: Ban tổ chức – quản lý thông tin, thành viên
     - name: Event
-      description: Quản lý sự kiện, hạng vé, mã giảm giá, danh sách khách mời
+      description: Quản lý sự kiện, hạng vé, mã giảm giá, khách mời
     - name: User
       description: Quản lý thông tin cá nhân người dùng
 
@@ -156,6 +156,8 @@ components:
             properties:
                 name:
                     type: string
+                category:
+                    type: string
                 address:
                     type: string
                 city:
@@ -177,6 +179,8 @@ components:
             properties:
                 name:
                     type: string
+                category:
+                    type: string
                 address:
                     type: string
                 city:
@@ -190,6 +194,79 @@ components:
                 facilities:
                     type: object
                 imageUrl:
+                    type: string
+        CategoryRequest:
+            type: object
+            required: [name]
+            properties:
+                name:
+                    type: string
+        Category:
+            type: object
+            properties:
+                _id:
+                    type: string
+                name:
+                    type: string
+                createdAt:
+                    type: string
+                    format: date-time
+        AuditLog:
+            type: object
+            properties:
+                _id:
+                    type: string
+                actor_id:
+                    $ref: "#/components/schemas/User"
+                action:
+                    type: string
+                target_type:
+                    type: string
+                target_id:
+                    type: string
+                reason:
+                    type: string
+                severity:
+                    type: string
+                    enum: [info, warning, critical]
+                details:
+                    type: object
+                created_at:
+                    type: string
+                    format: date-time
+        SystemSettings:
+            type: object
+            properties:
+                ticketHoldTime:
+                    type: integer
+                    minimum: 5
+                    maximum: 30
+                maintenanceMode:
+                    type: boolean
+                platformFee:
+                    type: number
+                    minimum: 0
+                    maximum: 100
+                minWithdrawalAmount:
+                    type: integer
+                supportEmail:
+                    type: string
+                hotline:
+                    type: string
+        UpdateSettingsRequest:
+            type: object
+            properties:
+                ticketHoldTime:
+                    type: integer
+                maintenanceMode:
+                    type: boolean
+                platformFee:
+                    type: number
+                minWithdrawalAmount:
+                    type: integer
+                supportEmail:
+                    type: string
+                hotline:
                     type: string
 
         # ---------- Organizer ----------
@@ -679,7 +756,7 @@ paths:
     /admin/events/{eventId}/approve:
         post:
             tags: [Admin]
-            summary: Duyệt hoặc từ chối sự kiện (trạng thái pending_admin)
+            summary: Duyệt hoặc từ chối sự kiện (trạng thái pending)
             security:
                 - BearerAuth: []
             parameters:
@@ -796,6 +873,184 @@ paths:
                     description: Xóa thành công
                 "400":
                     description: Địa điểm đang được sử dụng
+
+    /admin/categories:
+        get:
+            tags: [Admin]
+            summary: Lấy danh sách danh mục địa điểm
+            security:
+                - BearerAuth: []
+            responses:
+                "200":
+                    description: Danh sách danh mục
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    success:
+                                        type: boolean
+                                    data:
+                                        type: array
+                                        items:
+                                            $ref: "#/components/schemas/Category"
+        post:
+            tags: [Admin]
+            summary: Tạo danh mục mới
+            security:
+                - BearerAuth: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/CategoryRequest"
+            responses:
+                "201":
+                    description: Tạo thành công
+                "400":
+                    description: Thiếu tên danh mục
+
+    /admin/categories/{id}:
+        put:
+            tags: [Admin]
+            summary: Cập nhật danh mục
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/CategoryRequest"
+            responses:
+                "200":
+                    description: Cập nhật thành công
+                "404":
+                    description: Không tìm thấy danh mục
+        delete:
+            tags: [Admin]
+            summary: Xóa danh mục (chỉ khi chưa có địa điểm sử dụng)
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            responses:
+                "200":
+                    description: Xóa thành công
+                "400":
+                    description: Danh mục đang được sử dụng
+
+    /admin/audit-logs:
+        get:
+            tags: [Admin]
+            summary: Lấy nhật ký hệ thống (phân trang, lọc)
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: targetType
+                  in: query
+                  schema:
+                      type: string
+                - name: actorId
+                  in: query
+                  schema:
+                      type: string
+                - name: severity
+                  in: query
+                  schema:
+                      type: string
+                      enum: [info, warning, critical]
+                - name: from
+                  in: query
+                  schema:
+                      type: string
+                      format: date
+                - name: page
+                  in: query
+                  schema:
+                      type: integer
+                      default: 1
+                - name: limit
+                  in: query
+                  schema:
+                      type: integer
+                      default: 20
+            responses:
+                "200":
+                    description: Danh sách audit logs
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    success:
+                                        type: boolean
+                                    data:
+                                        type: object
+                                        properties:
+                                            logs:
+                                                type: array
+                                                items:
+                                                    $ref: "#/components/schemas/AuditLog"
+                                            pagination:
+                                                type: object
+
+    /admin/settings:
+        put:
+            tags: [Admin]
+            summary: Cập nhật cài đặt hệ thống (chỉ admin)
+            security:
+                - BearerAuth: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/UpdateSettingsRequest"
+            responses:
+                "200":
+                    description: Cập nhật thành công
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    success:
+                                        type: boolean
+                                    message:
+                                        type: string
+                                    data:
+                                        $ref: "#/components/schemas/SystemSettings"
+                "400":
+                    description: Giá trị không hợp lệ (ví dụ platformFee ngoài 0-100)
+
+    /settings:
+        get:
+            tags: [Admin]
+            summary: Lấy cài đặt hệ thống (công khai, không cần token)
+            responses:
+                "200":
+                    description: Cài đặt hệ thống
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    success:
+                                        type: boolean
+                                    data:
+                                        $ref: "#/components/schemas/SystemSettings"
 
     # ==================== ORGANIZER ====================
     /organizers/become:
@@ -1306,7 +1561,7 @@ paths:
     /events/{eventId}/publish:
         post:
             tags: [Event]
-            summary: Gửi yêu cầu phê duyệt sự kiện lên admin (chuyển từ draft sang pending_admin)
+            summary: Gửi yêu cầu phê duyệt sự kiện lên admin (chuyển từ draft sang pending)
             security:
                 - BearerAuth: []
             parameters:

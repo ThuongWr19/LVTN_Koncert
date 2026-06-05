@@ -3,46 +3,46 @@ import { useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import authService from "../services/authService.js";
 import { setCredentials } from "../store/slices/authSlice.js";
+import toaster from "react-hot-toast";
 
 export const useLoginController = () => {
-  const [formData, setFormData] = useState({ email: "", password: "" });
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const navigate = useNavigate();
-  const dispatch = useDispatch();
+	const [formData, setFormData] = useState({ email: "", password: "" });
+	const [loading, setLoading] = useState(false);
+	const [error, setError] = useState("");
+	const navigate = useNavigate();
+	const dispatch = useDispatch();
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-  };
+	const handleChange = (e) => {
+		const { name, value } = e.target;
+		setFormData((prev) => ({ ...prev, [name]: value }));
+	};
 
-  const handleLogin = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setError("");
+	const handleLogin = async (e) => {
+		e.preventDefault();
+		setLoading(true);
+		setError("");
 
-    try {
-      const response = await authService.signin(formData);
+		try {
+			const response = await authService.signin(formData);
 
-      if (response.data.success) {
-        const { accessToken, user } = response.data.data;
-        localStorage.setItem("accessToken", accessToken);
-        localStorage.setItem("user", JSON.stringify(user));
+			if (response.data.success) {
+				const { accessToken, user } = response.data.data;
+				localStorage.setItem("accessToken", accessToken);
+				localStorage.setItem("user", JSON.stringify(user));
 
-        dispatch(setCredentials({ user, accessToken }));
+				dispatch(setCredentials({ user, accessToken }));
 
-        if (user.role === "admin") navigate("/admin");
-        else if (user.role === "organizer") navigate("/organizer");
-        else navigate("/");
-      }
-    } catch (err) {
-      setError(
-        err.response?.data?.message || "Đăng nhập thất bại. Vui lòng thử lại!",
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
+				if (user.role === "admin") navigate("/admin");
+				else if (user.role === "organizer") navigate("/organizer");
+				else navigate("/");
+				toaster.success("Đăng nhập thành công!");
+			}
+		} catch (err) {
+			setError(err.response?.data?.message || "Đăng nhập thất bại. Vui lòng thử lại!");
+		} finally {
+			setLoading(false);
+		}
+	};
 
-  return { formData, loading, error, handleChange, handleLogin };
+	return { formData, loading, error, handleChange, handleLogin };
 };

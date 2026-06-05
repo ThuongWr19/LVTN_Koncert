@@ -2,10 +2,14 @@ import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import { Routes, Route, useLocation } from "react-router-dom";
 import ToastProvider from "./components/common/ToastProvider.jsx";
 import AuthLayout from "./components/layout/AuthLayout.jsx";
+import NotFound from "./pages/NotFoundPage.jsx";
 import HomePage from "./pages/HomePage.jsx";
 import SignInPage from "./pages/LoginPage.jsx";
 import SignUpPage from "./pages/RegisterPage.jsx";
 import VerifyOtpPage from "./pages/VerifyOtpPage.jsx";
+import ForgotPasswordPage from "./pages/ForgotPasswordPage.jsx";
+import ResetPasswordPage from "./pages/ResetPasswordPage.jsx";
+import AccountPage from "./pages/AccountPage.jsx";
 import NavBar from "./components/layout/Navbar.jsx";
 
 function App() {
@@ -22,7 +26,7 @@ function App() {
 				<Route element={<ProtectedRoute />}>
 					<Route
 						path="/account"
-						element={<HomePage />}
+						element={<AccountPage />}
 					/>
 				</Route>
 
@@ -45,13 +49,17 @@ function App() {
 					/>
 					<Route
 						path="/forgot-password"
-						element={<SignUpPage />}
+						element={<ForgotPasswordPage />}
 					/>
 					<Route
 						path="/reset-password"
-						element={<SignUpPage />}
+						element={<ResetPasswordPage />}
 					/>
 				</Route>
+				<Route
+					path="*"
+					element={<NotFound />}
+				/>
 			</Routes>
 		</>
 	);

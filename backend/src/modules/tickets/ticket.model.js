@@ -1,7 +1,11 @@
 import mongoose from "mongoose";
 
 const ticketSchema = new mongoose.Schema({
-	orderItemId: { type: mongoose.Schema.Types.ObjectId, ref: "OrderItem", required: true },
+	userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+	eventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event", required: true },
+	ticketTypeId: { type: mongoose.Schema.Types.ObjectId, ref: "TicketType", required: true },
+	seat: { type: String, default: "Tự do" },
+	orderItemId: { type: mongoose.Schema.Types.ObjectId, ref: "OrderItem" }, //, required: true },
 	ticketCode: { type: String, required: true, unique: true },
 	qrCodeUrl: String,
 	qrCodeEncrypted: String,

@@ -3,6 +3,7 @@ import { useSelector, useDispatch } from "react-redux";
 import { useState, useRef, useEffect } from "react";
 import { logout } from "../../store/slices/authSlice";
 import { User, LogOut, Settings, LayoutDashboard } from "lucide-react";
+import toaster from "react-hot-toast";
 import authService from "../../services/authService";
 
 const Navbar = () => {
@@ -11,6 +12,7 @@ const Navbar = () => {
 	const navigate = useNavigate();
 	const [dropdownOpen, setDropdownOpen] = useState(false);
 	const dropdownRef = useRef(null);
+	const [count, setCount] = useState(0);
 
 	useEffect(() => {
 		const handleClickOutside = (event) => {
@@ -32,6 +34,7 @@ const Navbar = () => {
 			localStorage.removeItem("user");
 			dispatch(logout());
 			navigate("/");
+			toaster.success("Đăng xuất thành công!");
 		}
 	};
 
@@ -76,7 +79,12 @@ const Navbar = () => {
 							<button
 								onClick={() => setDropdownOpen(!dropdownOpen)}
 								className="flex items-center gap-2 text-sm font-bold text-gray-700 hover:text-[#1F7A54] transition-colors focus:outline-none">
-								<div className="w-8 h-8 bg-emerald-100 text-emerald-800 rounded-full flex items-center justify-center border border-emerald-200">{user?.full_name ? user.full_name.charAt(0).toUpperCase() : <User size={18} />}</div>
+								<img
+									src={user?.avatarUrl ? user?.avatarUrl : "../public/user-avatar.png"}
+									alt=""
+									className="w-10 h-10 bg-emerald-100 text-emerald-800 rounded-full flex items-center justify-center border border-emerald-200 object-cover"
+								/>
+
 								<span className="hidden sm:block">{user?.full_name || "User"}</span>
 							</button>
 
@@ -141,7 +149,16 @@ const Navbar = () => {
 						</Link>
 					)}
 
-					<button className="bg-[#1F7A54] hover:bg-emerald-800 text-white text-sm font-bold py-2.5 px-6 rounded-full transition-colors shadow-sm">Mua vé ngay</button>
+					{user?.role !== "organizer" && user?.role !== "admin" && (
+						<button
+							className="bg-[#1F7A54] hover:bg-emerald-800 text-white text-sm font-bold py-2.5 px-6 rounded-full transition-colors shadow-sm"
+							onClick={() => {
+								setCount((count) => count + 1);
+								toaster.success(`Gia tri: ${count}`);
+							}}>
+							Đăng ký BTC
+						</button>
+					)}
 				</div>
 			</div>
 		</nav>
