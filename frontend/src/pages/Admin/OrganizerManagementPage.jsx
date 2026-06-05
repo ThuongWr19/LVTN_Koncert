@@ -1,0 +1,374 @@
+import React, { useState, useEffect } from 'react';
+import { Building2, FileText, CheckCircle, XCircle, Search, Ban, X } from 'lucide-react';
+import { adminService } from '../../services/adminService';
+
+const OrganizerManagementPage = () => {
+    const [activeTab, setActiveTab] = useState('requests'); // 'requests' or 'active'
+    const [requests, setRequests] = useState([]);
+    const [activeOrganizers, setActiveOrganizers] = useState([]);
+    const [searchTerm, setSearchTerm] = useState('');
+    
+    const [rejectModalOpen, setRejectModalOpen] = useState(false);
+    const [suspendModalOpen, setSuspendModalOpen] = useState(false);
+    const [selectedRequest, setSelectedRequest] = useState(null);
+    const [selectedOrg, setSelectedOrg] = useState(null);
+    const [rejectReason, setRejectReason] = useState('');
+    const [suspendReason, setSuspendReason] = useState('');
+
+    useEffect(() => {
+        const fetchRequests = async () => {
+            try {
+                const response = await adminService.getOrganizerRequests();
+                if (response && response.success && response.data) {
+                    const rawRequests = response.data.requests || response.data || [];
+                    const formattedRequests = Array.isArray(rawRequests) ? rawRequests.map(r => ({
+                        id: r._id,
+                        name: r.orgName,
+                        taxId: r.taxCode || 'N/A',
+                        representative: r.userId?.full_name || 'Không xác định',
+                        docs: r.verificationDocument || [],
+                        status: r.status,
+                        raw: r
+                    })).filter(r => r.status === 'pending') : [];
+                    setRequests(formattedRequests);
+                } else {
+                    setRequests([]);
+                }
+            } catch (error) {
+                console.error("Failed to fetch organizer requests", error);
+                setRequests([]);
+            }
+        };
+
+        const fetchOrganizations = async () => {
+            try {
+                const response = await adminService.getAllOrganizations();
+                if (response && response.success && response.data) {
+                    const rawOrgs = response.data.organizers || response.data || [];
+                    const formattedOrgs = Array.isArray(rawOrgs) ? rawOrgs.map(o => ({
+                        id: o.id,
+                        name: o.name,
+                        taxId: o.taxCode || 'N/A',
+                        representative: o.representative,
+                        eventsCount: o.eventsCount,
+                        status: o.status === 'approved' ? 'Active' : o.status === 'locked' ? 'Suspended' : o.status,
+                        raw: o
+                    })) : [];
+                    setActiveOrganizers(formattedOrgs);
+                } else {
+                    setActiveOrganizers([]);
+                }
+            } catch (error) {
+                console.error("Failed to fetch active organizations", error);
+                setActiveOrganizers([]);
+            }
+        };
+
+        fetchRequests();
+        fetchOrganizations();
+    }, []);
+
+    const handleApprove = async (req) => {
+        try {
+            await adminService.approveOrganizerRequest(req.id || req._id);
+            setRequests(requests.filter(r => (r.id || r._id) !== (req.id || req._id)));
+            // Optionally we can re-fetch organizations, but adding manually for now
+            setActiveOrganizers([...activeOrganizers, { 
+                id: req.id, 
+                name: req.name, 
+                taxId: req.taxId, 
+                representative: req.representative, 
+                eventsCount: 0, 
+                status: 'Active' 
+            }]);
+        } catch (error) {
+            console.error("Failed to approve organizer request", error);
+        }
+    };
+
+    const handleRejectClick = (req) => {
+        setSelectedRequest(req);
+        setRejectModalOpen(true);
+        setRejectReason('');
+    };
+
+    const confirmReject = async () => {
+        if (!rejectReason.trim()) return;
+        try {
+            await adminService.rejectOrganizerRequest(selectedRequest.id || selectedRequest._id, rejectReason);
+        } catch (error) {
+            console.warn("Failed to reject organizer request", error);
+        }
+        setRequests(requests.filter(r => (r.id || r._id) !== (selectedRequest.id || selectedRequest._id)));
+        setRejectModalOpen(false);
+        setSelectedRequest(null);
+    };
+
+    const handleSuspendClick = (org) => {
+        setSelectedOrg(org);
+        setSuspendModalOpen(true);
+        setSuspendReason('');
+    };
+
+    const confirmSuspend = async () => {
+        if (!suspendReason.trim()) return;
+        try {
+            await adminService.toggleLockOrganization(selectedOrg.id || selectedOrg._id, true, suspendReason);
+            setActiveOrganizers(activeOrganizers.map(o => (o.id || o._id) === (selectedOrg.id || selectedOrg._id) ? { ...o, status: 'Suspended' } : o));
+        } catch (error) {
+            console.error("Failed to suspend organization", error);
+        }
+        setSuspendModalOpen(false);
+        setSelectedOrg(null);
+    };
+
+    const handleRestore = async (org) => {
+        try {
+            await adminService.toggleLockOrganization(org.id || org._id, false, 'Mở khóa tổ chức');
+            setActiveOrganizers(activeOrganizers.map(o => (o.id || o._id) === (org.id || org._id) ? { ...o, status: 'Active' } : o));
+        } catch (error) {
+            console.error("Failed to restore organization", error);
+        }
+    };
+
+    return (
+        <div className="space-y-6">
+            <div>
+                <h2 className="text-2xl font-bold text-gray-800">🏢 Quản lý Ban tổ chức</h2>
+                <p className="text-sm text-gray-500 mt-1">Quản lý hồ sơ và hoạt động của các đối tác tổ chức sự kiện</p>
+            </div>
+
+            {/* Tabs */}
+            <div className="flex border-b border-gray-200">
+                <button 
+                    onClick={() => setActiveTab('requests')}
+                    className={`px-6 py-3 text-sm font-medium transition-colors border-b-2 ${activeTab === 'requests' ? 'border-[#1F7A54] text-[#1F7A54]' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}
+                >
+                    Yêu cầu xét duyệt
+                    {requests.length > 0 && (
+                        <span className="ml-2 inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold leading-none text-red-100 bg-red-600 rounded-full">
+                            {requests.length}
+                        </span>
+                    )}
+                </button>
+                <button 
+                    onClick={() => setActiveTab('active')}
+                    className={`px-6 py-3 text-sm font-medium transition-colors border-b-2 ${activeTab === 'active' ? 'border-[#1F7A54] text-[#1F7A54]' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}
+                >
+                    Tổ chức hoạt động
+                </button>
+            </div>
+
+            {/* Tab Content: Requests */}
+            {activeTab === 'requests' && (
+                <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-sm text-left">
+                            <thead className="bg-gray-50 text-gray-600 font-medium border-b border-gray-200">
+                                <tr>
+                                    <th className="px-6 py-4">Tên tổ chức</th>
+                                    <th className="px-6 py-4">Mã số thuế</th>
+                                    <th className="px-6 py-4">Người đại diện</th>
+                                    <th className="px-6 py-4">Hồ sơ pháp lý</th>
+                                    <th className="px-6 py-4 text-right">Hành động</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {requests.map((req) => (
+                                    <tr key={req.id || req._id} className="border-b border-gray-100 last:border-0 hover:bg-gray-50 transition-colors">
+                                        <td className="px-6 py-4 font-medium text-gray-800 flex items-center">
+                                            <Building2 className="w-4 h-4 mr-2 text-gray-400" />
+                                            {req.name}
+                                        </td>
+                                        <td className="px-6 py-4 text-gray-600">{req.taxId}</td>
+                                        <td className="px-6 py-4 text-gray-600">{req.representative}</td>
+                                        <td className="px-6 py-4">
+                                            {req.docs && req.docs.length > 0 ? (
+                                                <a href={req.docs[0]} target="_blank" rel="noreferrer" className="inline-flex items-center text-[#1F7A54] hover:underline">
+                                                    <FileText className="w-4 h-4 mr-1" /> Xem file
+                                                </a>
+                                            ) : (
+                                                <span className="text-gray-400">Không có</span>
+                                            )}
+                                        </td>
+                                        <td className="px-6 py-4 text-right space-x-2">
+                                            <button 
+                                                onClick={() => handleApprove(req)}
+                                                className="inline-flex items-center px-3 py-1.5 bg-[#1F7A54] text-white rounded-lg text-xs font-medium hover:bg-[#155d3e] transition-colors"
+                                            >
+                                                <CheckCircle className="w-3.5 h-3.5 mr-1.5" /> Duyệt
+                                            </button>
+                                            <button 
+                                                onClick={() => handleRejectClick(req)}
+                                                className="inline-flex items-center px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-xs font-medium hover:bg-red-100 transition-colors border border-red-200"
+                                            >
+                                                <XCircle className="w-3.5 h-3.5 mr-1.5" /> Từ chối
+                                            </button>
+                                        </td>
+                                    </tr>
+                                ))}
+                                {requests.length === 0 && (
+                                    <tr>
+                                        <td colSpan="5" className="px-6 py-8 text-center text-gray-500">
+                                            Không có yêu cầu xét duyệt nào.
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            )}
+
+            {/* Tab Content: Active */}
+            {activeTab === 'active' && (
+                <div className="space-y-4">
+                    <div className="relative max-w-md">
+                        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                        <input 
+                            type="text" 
+                            placeholder="Tìm kiếm tổ chức..." 
+                            className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1F7A54]"
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                        />
+                    </div>
+                    <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-sm text-left">
+                                <thead className="bg-gray-50 text-gray-600 font-medium border-b border-gray-200">
+                                    <tr>
+                                        <th className="px-6 py-4">Tên tổ chức</th>
+                                        <th className="px-6 py-4">Mã số thuế</th>
+                                        <th className="px-6 py-4">Người đại diện</th>
+                                        <th className="px-6 py-4">Số sự kiện</th>
+                                        <th className="px-6 py-4">Trạng thái</th>
+                                        <th className="px-6 py-4 text-right">Hành động</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {activeOrganizers
+                                        .filter(org => org.name.toLowerCase().includes(searchTerm.toLowerCase()))
+                                        .map((org) => (
+                                        <tr key={org.id || org._id} className="border-b border-gray-100 last:border-0 hover:bg-gray-50 transition-colors">
+                                            <td className="px-6 py-4 font-medium text-gray-800">{org.name}</td>
+                                            <td className="px-6 py-4 text-gray-600">{org.taxId}</td>
+                                            <td className="px-6 py-4 text-gray-600">{org.representative}</td>
+                                            <td className="px-6 py-4 text-gray-600">{org.eventsCount}</td>
+                                            <td className="px-6 py-4">
+                                                <span className={`px-2.5 py-1 rounded-full text-xs font-medium ${org.status === 'Active' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                                                    {org.status}
+                                                </span>
+                                            </td>
+                                            <td className="px-6 py-4 text-right">
+                                                {org.status === 'Active' ? (
+                                                    <button 
+                                                        onClick={() => handleSuspendClick(org)}
+                                                        className="inline-flex items-center px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-xs font-medium hover:bg-red-100 transition-colors"
+                                                    >
+                                                        <Ban className="w-3.5 h-3.5 mr-1.5" /> Đình chỉ
+                                                    </button>
+                                                ) : (
+                                                    <button 
+                                                        onClick={() => handleRestore(org)}
+                                                        className="inline-flex items-center px-3 py-1.5 bg-gray-100 text-gray-700 rounded-lg text-xs font-medium hover:bg-gray-200 transition-colors"
+                                                    >
+                                                        Phục hồi
+                                                    </button>
+                                                )}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Reject Modal */}
+            {rejectModalOpen && (
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+                    <div className="bg-white rounded-xl shadow-xl w-full max-w-md mx-4 overflow-hidden">
+                        <div className="flex justify-between items-center p-4 border-b border-gray-100">
+                            <h3 className="font-semibold text-lg text-gray-800">Từ chối xét duyệt</h3>
+                            <button onClick={() => setRejectModalOpen(false)} className="text-gray-400 hover:text-gray-600">
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+                        <div className="p-6 space-y-4">
+                            <p className="text-sm text-gray-600">
+                                Bạn đang từ chối hồ sơ của <strong>{selectedRequest?.name}</strong>. Vui lòng nhập lý do từ chối (sẽ được gửi qua email):
+                            </p>
+                            <textarea 
+                                className="w-full border border-gray-300 rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
+                                rows="3"
+                                placeholder="Ví dụ: Hồ sơ pháp lý không hợp lệ, mờ, hoặc thiếu thông tin..."
+                                value={rejectReason}
+                                onChange={(e) => setRejectReason(e.target.value)}
+                            ></textarea>
+                        </div>
+                        <div className="p-4 border-t border-gray-100 bg-gray-50 flex justify-end space-x-3">
+                            <button 
+                                onClick={() => setRejectModalOpen(false)}
+                                className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
+                            >
+                                Hủy bỏ
+                            </button>
+                            <button 
+                                onClick={confirmReject}
+                                disabled={!rejectReason.trim()}
+                                className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                                Gửi thông báo từ chối
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Suspend Modal */}
+            {suspendModalOpen && (
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+                    <div className="bg-white rounded-xl shadow-xl w-full max-w-md mx-4 overflow-hidden">
+                        <div className="flex justify-between items-center p-4 border-b border-gray-100">
+                            <h3 className="font-semibold text-lg text-gray-800">Đình chỉ Tổ chức</h3>
+                            <button onClick={() => setSuspendModalOpen(false)} className="text-gray-400 hover:text-gray-600">
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+                        <div className="p-6 space-y-4">
+                            <p className="text-sm text-gray-600">
+                                Bạn đang đình chỉ quyền hoạt động của tổ chức <strong>{selectedOrg?.name}</strong>. Mọi sự kiện thuộc tổ chức này cũng sẽ bị khóa. Vui lòng nhập lý do:
+                            </p>
+                            <textarea 
+                                className="w-full border border-gray-300 rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
+                                rows="3"
+                                placeholder="Nhập lý do đình chỉ..."
+                                value={suspendReason}
+                                onChange={(e) => setSuspendReason(e.target.value)}
+                            ></textarea>
+                        </div>
+                        <div className="p-4 border-t border-gray-100 bg-gray-50 flex justify-end space-x-3">
+                            <button 
+                                onClick={() => setSuspendModalOpen(false)}
+                                className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
+                            >
+                                Hủy bỏ
+                            </button>
+                            <button 
+                                onClick={confirmSuspend}
+                                disabled={!suspendReason.trim()}
+                                className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                                Xác nhận đình chỉ
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+};
+
+export default OrganizerManagementPage;

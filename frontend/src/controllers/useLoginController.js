@@ -31,9 +31,13 @@ export const useLoginController = () => {
 
         dispatch(setCredentials({ user, accessToken }));
 
-        if (user.role === "admin") navigate("/admin");
-        else if (user.role === "organizer") navigate("/organizer");
-        else navigate("/");
+        if (user.role === "admin") {
+          window.location.href = "/admin/users";
+        } else if (user.role === "organizer") {
+          window.location.href = "/organizer";
+        } else {
+          window.location.href = "/";
+        }
       }
     } catch (err) {
       setError(

@@ -35,6 +35,11 @@ axiosInstance.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
+    // Do not intercept 401s from login/register routes to allow components to handle errors
+    if (originalRequest.url?.includes('/auth/signin') || originalRequest.url?.includes('/auth/signup')) {
+      return Promise.reject(error);
+    }
+
     if (error.response?.status === 401 && !originalRequest._retry) {
       if (isRefreshing) {
         return new Promise((resolve, reject) => {
@@ -64,7 +69,7 @@ axiosInstance.interceptors.response.use(
       } catch (refreshError) {
         processQueue(refreshError, null);
         removeAccessToken();
-        window.location.href = "/login";
+        window.location.href = "/signin";
         return Promise.reject(refreshError);
       } finally {
         isRefreshing = false;
