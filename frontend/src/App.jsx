@@ -1,5 +1,5 @@
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
-import { Routes, Route, useLocation } from "react-router-dom";
+import { Routes, Route, useLocation, Navigate } from "react-router-dom";
 import ToastProvider from "./components/common/ToastProvider.jsx";
 import AuthLayout from "./components/layout/AuthLayout.jsx";
 import NotFound from "./pages/NotFoundPage.jsx";
@@ -11,6 +11,15 @@ import ForgotPasswordPage from "./pages/ForgotPasswordPage.jsx";
 import ResetPasswordPage from "./pages/ResetPasswordPage.jsx";
 import AccountPage from "./pages/AccountPage.jsx";
 import NavBar from "./components/layout/Navbar.jsx";
+import AdminLayout from "./components/layout/AdminLayout.jsx";
+import UserManagementPage from "./pages/Admin/UserManagementPage.jsx";
+import EventApprovalPage from "./pages/Admin/EventApprovalPage.jsx";
+import DashboardPage from "./pages/Admin/DashboardPage.jsx";
+import OrganizerManagementPage from "./pages/Admin/OrganizerManagementPage.jsx";
+import VenueCategoryPage from "./pages/Admin/VenueCategoryPage.jsx";
+import PlatformFeesPage from "./pages/Admin/PlatformFeesPage.jsx";
+import SystemSettingsPage from "./pages/Admin/SystemSettingsPage.jsx";
+import AuditLogsPage from "./pages/Admin/AuditLogsPage.jsx";
 
 function App() {
 	const location = useLocation();
@@ -28,6 +37,21 @@ function App() {
 						path="/account"
 						element={<AccountPage />}
 					/>
+				</Route>
+
+				<Route element={<ProtectedRoute />}>
+					<Route path="/admin" element={<AdminLayout />}>
+						<Route index element={<Navigate to="dashboard" replace />} />
+						<Route path="dashboard" element={<DashboardPage />} />
+						<Route path="users" element={<UserManagementPage />} />
+						<Route path="organizers" element={<OrganizerManagementPage />} />
+						<Route path="events" element={<EventApprovalPage />} />
+						<Route path="venues" element={<VenueCategoryPage />} />
+						<Route path="fees" element={<PlatformFeesPage />} />
+						<Route path="settings" element={<SystemSettingsPage />} />
+						<Route path="audit-logs" element={<AuditLogsPage />} />
+						<Route path="*" element={<div className="p-8 text-center text-gray-500">Trang đang được xây dựng</div>} />
+					</Route>
 				</Route>
 
 				<Route element={<AuthLayout />}>

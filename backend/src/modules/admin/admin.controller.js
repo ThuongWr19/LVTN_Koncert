@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import { User } from "../users/user.model.js";
 import { Organization, OrganizerMember, OrganizerRequest } from "../organizers/organizer.model.js";
-import { AuditLog, Venue, SystemSetting } from "./admin.model.js";
+import { AuditLog, Venue, SystemSetting, Category, PlatformFee } from "./admin.model.js";
 import { transporter } from "../../utils/utils.js";
 import { Event } from "../events/event.model.js";
 
@@ -44,6 +44,55 @@ export const getAuditLogs = async (req, res) => {
 	}
 };
 
+// [GET] /api/admin/dashboard/stats - Lấy số liệu thống kê tổng quan
+export const getDashboardStats = async (req, res) => {
+	try {
+		const totalUsers = await User.countDocuments();
+		const customersCount = await User.countDocuments({ role: "customer" });
+		const organizersCount = await User.countDocuments({ role: "organizer" });
+
+		const totalEvents = await Event.countDocuments();
+		const pendingEvents = await Event.countDocuments({ status: "pending" });
+		const publishedEvents = await Event.countDocuments({ status: "published" });
+        const lockedEvents = await Event.countDocuments({ status: "locked" });
+
+		const totalOrganizations = await Organization.countDocuments({ status: "approved" });
+		const pendingOrganizerRequests = await OrganizerRequest.countDocuments({ status: "pending" });
+
+		const totalVenues = await Venue.countDocuments();
+
+		return res.status(200).json({
+			success: true,
+			data: {
+				users: {
+					total: totalUsers,
+					customers: customersCount,
+					organizers: organizersCount,
+				},
+				events: {
+					total: totalEvents,
+					pending: pendingEvents,
+					published: publishedEvents,
+                    locked: lockedEvents
+				},
+				organizations: {
+					totalApproved: totalOrganizations,
+					pendingRequests: pendingOrganizerRequests,
+				},
+				venues: {
+					total: totalVenues,
+				},
+			},
+		});
+	} catch (error) {
+		return res.status(500).json({
+			success: false,
+			message: "Lỗi server:",
+			error: error.message,
+		});
+	}
+};
+
 //[GET] /api/admin/users
 export const getAllUsers = async (req, res) => {
 	try {
@@ -68,6 +117,8 @@ export const getAllUsers = async (req, res) => {
 			role: user.role,
 			status: user.status,
 			createdAt: user.createdAt,
+			avatarUrl: user.avatarUrl,
+			phone: user.phone,
 		}));
 
 		return res.status(200).json({
@@ -116,6 +167,7 @@ export const toggleLockUser = async (req, res) => {
 			target_type: "User",
 			target_id: user._id,
 			reason: reason || "",
+			severity: "warning",
 			details: { lock_status: lock },
 		});
 		return res.status(200).json({
@@ -274,6 +326,7 @@ export const rejectOrganizerRequest = async (req, res) => {
 			target_type: "OrganizerRequest",
 			target_id: request._id,
 			reason: reason,
+			severity: "warning",
 		});
 
 		const mailOptions = {
@@ -312,6 +365,86 @@ export const rejectOrganizerRequest = async (req, res) => {
 	}
 };
 
+// [GET] /api/admin/organizers
+export const getAllOrganizations = async (req, res) => {
+    try {
+        const { status, page = 1, limit = 10 } = req.query;
+        
+        const parsedPage = Math.max(1, parseInt(page) || 1);
+        const parsedLimit = Math.max(1, parseInt(limit) || 10);
+        const skip = (parsedPage - 1) * parsedLimit;
+        
+        const query = {};
+        if (status) query.status = status;
+
+        const orgs = await Organization.find(query)
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(parsedLimit)
+            .lean(); 
+            
+        const totalOrgs = await Organization.countDocuments(query);
+        
+        if (orgs.length === 0) {
+            return res.status(200).json({ success: true, data: { organizers: [], pagination: { total: 0, page: parsedPage, limit: parsedLimit, totalPages: 0 } } });
+        }
+
+        const orgIds = orgs.map(org => org._id);
+
+        const owners = await OrganizerMember.find({
+            orgId: { $in: orgIds },
+            role: 'owner'
+        })
+        .populate('userId', 'full_name email')
+        .lean();
+
+        const ownerMap = owners.reduce((acc, curr) => {
+            acc[curr.orgId.toString()] = curr.userId;
+            return acc;
+        }, {});
+
+        const eventCounts = await Event.aggregate([
+            { $match: { orgId: { $in: orgIds } } },
+            { $group: { _id: '$orgId', count: { $sum: 1 } } }
+        ]);
+
+        const eventCountMap = eventCounts.reduce((acc, curr) => {
+            acc[curr._id.toString()] = curr.count;
+            return acc;
+        }, {});
+        const formattedOrgs = orgs.map(org => {
+            const owner = ownerMap[org._id.toString()];
+            return {
+                id: org._id,
+                name: org.name,
+                taxCode: org.taxCode,
+                representative: owner?.full_name || 'Không xác định',
+                email: owner?.email || 'N/A',
+                eventsCount: eventCountMap[org._id.toString()] || 0,
+                status: org.status
+            };
+        });
+
+        return res.status(200).json({
+            success: true,
+            data: {
+                organizers: formattedOrgs,
+                pagination: {
+                    total: totalOrgs,
+                    page: parsedPage,
+                    limit: parsedLimit,
+                    totalPages: Math.ceil(totalOrgs / parsedLimit),
+                },
+            },
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: "Lỗi server:",
+            error: error.message,
+        });
+    }
+};
 // [PUT] /api/admin/organizers/:orgId/lock
 export const toggleLockOrganization = async (req, res) => {
 	const session = await mongoose.startSession();
@@ -369,6 +502,7 @@ export const toggleLockOrganization = async (req, res) => {
 					target_type: "Organization",
 					target_id: organization._id,
 					reason: reason || "",
+					severity: lock ? "critical" : "warning",
 					details: {
 						lock_status: lock,
 						old_status: oldStatus,
@@ -481,7 +615,9 @@ export const approveEvent = async (req, res) => {
 
         const oldStatus = event.status;
         const targetStatus = approved ? "published" : "draft";
-
+		if(!approved){
+			event.cancellationReason = reason;
+		}
         event.status = targetStatus;
         await event.save({ session });
 
@@ -492,6 +628,7 @@ export const approveEvent = async (req, res) => {
                 target_type: "Event",
                 target_id: event._id,
                 reason: reason || "",
+				severity: approved ? "info" : "warning",
                 details: { approved, old_status: oldStatus, target_status: targetStatus },
             }],
             { session },
@@ -604,6 +741,7 @@ export const toggleLockEvent = async (req, res) => {
                 target_type: "Event",
                 target_id: event._id,
                 reason: reason || "",
+				severity: "warning",
                 details: { lock_status: lock, old_status: oldStatus, target_status: targetStatus },
             }],
             { session },
@@ -948,16 +1086,8 @@ export const updateSettings = async (req, res) => {
 	const session = await mongoose.startSession();
 	session.startTransaction();
 	try {
-		const { ticketHoldTime, maintenanceMode, platformFee, minWithdrawalAmount, supportEmail, hotline } = req.body;
+		const { ticketHoldTime, maintenanceMode, minWithdrawalAmount, supportEmail, hotline } = req.body;
 
-		if (platformFee !== undefined && (platformFee < 0 || platformFee > 100)) {
-			await session.abortTransaction();
-			session.endSession();
-			return res.status(400).json({ 
-				success: false, 
-				message: "Phí nền tảng phải nằm trong khoảng 0% - 100%" 
-			});
-		}
 		if (ticketHoldTime !== undefined && (ticketHoldTime < 5 || ticketHoldTime > 30)) {
 			await session.abortTransaction();
 			session.endSession();
@@ -980,22 +1110,22 @@ export const updateSettings = async (req, res) => {
 
 		trackChange("ticketHoldTime", ticketHoldTime);
 		trackChange("maintenanceMode", maintenanceMode);
-		trackChange("platformFee", platformFee);
 		trackChange("minWithdrawalAmount", minWithdrawalAmount);
 
-		if (supportEmail !== undefined) settings.supportEmail = supportEmail;
-		if (hotline !== undefined) settings.hotline = hotline;
+		trackChange("supportEmail", supportEmail);
+		trackChange("hotline", hotline);
 
 		await settings.save({ session });
 
 	
 		if (Object.keys(changes).length > 0) {
 			await AuditLog.create([{
-				actor_id: req.userId, 
+				actor_id: req.user.userId, 
 				action: "update_system_settings",
 				target_type: "SystemSetting",
 				target_id: settings._id,
 				reason: "Admin cập nhật cấu hình hệ thống",
+				severity: "warning",
 				details: changes,
 			}], { session });
 		}
@@ -1017,3 +1147,170 @@ export const updateSettings = async (req, res) => {
 	}
 };
 
+// [PUT] /api/admin/platform/fees
+export const updatePlatformFee = async (req, res) => {
+	const session = await mongoose.startSession();
+	session.startTransaction();
+
+	try {
+		const { type, value, applyTo = "all" } = req.body;
+		if (!["percentage", "fixed"].includes(type) || typeof value !== "number" || value < 0) {
+			await session.abortTransaction();
+			session.endSession();
+			return res.status(400).json({ 
+				success: false, 
+				message: "Loại phí hoặc giá trị không hợp lệ." 
+			});
+		}
+		
+		if (type === "percentage" && value > 100) {
+			await session.abortTransaction();
+			session.endSession();
+			return res.status(400).json({ 
+				success: false, 
+				message: "Phí phần trăm không được vượt quá 100%." 
+			});
+		}
+		let targetType = "all";
+		let targetOrgId = null;
+		let targetEventId = null;
+
+		if (typeof applyTo === "object") {
+			if (applyTo.orgId) {
+				targetType = "organization";
+				targetOrgId = applyTo.orgId;
+			} else if (applyTo.eventId) {
+				targetType = "event";
+				targetEventId = applyTo.eventId;
+			} else {
+				throw new Error("applyTo object thiếu orgId hoặc eventId");
+			}
+		} else if (applyTo === "all") {
+			targetType = "all";
+		} else {
+			throw new Error("Trường applyTo không hợp lệ.");
+		}
+
+		const query = { targetType };
+		if (targetOrgId) query.orgId = targetOrgId;
+		if (targetEventId) query.eventId = targetEventId;
+
+		let feeConfig = await PlatformFee.findOne(query).session(session);
+		const oldDetails = feeConfig ? { type: feeConfig.type, value: feeConfig.value } : null;
+
+		if (!feeConfig) {
+			feeConfig = new PlatformFee({ targetType, orgId: targetOrgId, eventId: targetEventId });
+		}
+
+		feeConfig.type = type;
+		feeConfig.value = value;
+		await feeConfig.save({ session });
+		await AuditLog.create([{
+			actor_id: req.user.userId, 
+			action: "update_platform_fee",
+			target_type: "PlatformFee",
+			target_id: feeConfig._id,
+			reason: `Cấu hình phí hoa hồng cho đối tượng: ${targetType}`,
+			severity: "critical", 
+			details: { old: oldDetails, new: { type, value, applyTo } }
+		}], { session });
+
+		await session.commitTransaction();
+		session.endSession();
+
+		return res.status(200).json({
+			success: true,
+			message: "Đã cập nhật cấu hình phí",
+			data: feeConfig
+		});
+
+	} catch (error) {
+		if (session.inTransaction()) await session.abortTransaction();
+		session.endSession();
+		
+		const statusCode = error.message.includes("INVALID_VALUE") ? 400 : 500;
+		return res.status(statusCode).json({
+			success: false,
+			message: statusCode === 400 ? error.message : "Lỗi server:",
+			error: error.message,
+		});
+	}
+};
+
+// [GET] /api/admin/platform/fees
+export const getPlatformFees = async (req, res) => {
+	try {
+		const fees = await PlatformFee.find()
+			.populate("orgId", "name") 
+			.populate("eventId", "name") 
+			.sort({ targetType: 1, createdAt: -1 }); 
+
+		return res.status(200).json({
+			success: true,
+			data: fees,
+		});
+	} catch (error) {
+		return res.status(500).json({
+			success: false,
+			message: "Lỗi server:",
+			error: error.message,
+		});
+	}
+};
+
+// [DELETE] /api/admin/platform/fees/:id
+export const deletePlatformFee = async (req, res) => {
+	const session = await mongoose.startSession();
+	session.startTransaction();
+
+	try {
+		const { id } = req.params;
+		const feeConfig = await PlatformFee.findById(id).session(session);
+
+		if (!feeConfig) {
+			await session.abortTransaction();
+			session.endSession();
+			return res.status(404).json({ 
+				success: false, 
+				message: "Không tìm thấy cấu hình phí này." 
+			});
+		}
+
+		if (feeConfig.targetType === "all") {
+			await session.abortTransaction();
+			session.endSession();
+			return res.status(400).json({ 
+                success: false, 
+                message: "Không thể xóa cấu hình phí mặc định của hệ thống." 
+            });
+		}
+
+		await PlatformFee.findByIdAndDelete(id, { session });
+
+		await AuditLog.create([{
+			actor_id: req.user.userId,
+			action: "delete_platform_fee",
+			target_type: "PlatformFee",
+			target_id: feeConfig._id,
+			reason: "Admin xóa quy tắc thu phí ngoại lệ",
+			severity: "warning", 
+			details: { deleted_config: feeConfig }
+		}], { session });
+
+		await session.commitTransaction();
+		session.endSession();
+
+		return res.status(200).json({ 
+            success: true, 
+            message: "Đã xóa quy tắc thu phí ngoại lệ." 
+        });
+
+	} catch (error) {
+		if (session.inTransaction()) await session.abortTransaction();
+		session.endSession();
+		return res.status(500).json({ 
+            success: false, 
+            message: "Lỗi server:", error: error.message 
+        });
+	}
+};

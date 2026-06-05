@@ -38,7 +38,6 @@ const systemSettingSchema = new mongoose.Schema(
   {
     ticketHoldTime: { type: Number, default: 10, min: 5, max: 30 },
     maintenanceMode: { type: Boolean, default: false },
-    platformFee: { type: Number, default: 5, min: 0, max: 100 },
     minWithdrawalAmount: { type: Number, default: 500000 },
     supportEmail: { type: String, default: "support@koncert.com" },
     hotline: { type: String, default: "1900 1234" }
@@ -46,7 +45,19 @@ const systemSettingSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+const platformFeeSchema = new mongoose.Schema(
+	{
+		type: { type: String, enum: ["percentage", "fixed"], required: true },
+		value: { type: Number, required: true },
+		targetType: { type: String, enum: ["all", "organization", "event"], required: true, default: "all" },
+		orgId: { type: mongoose.Schema.Types.ObjectId, ref: "Organization" },
+		eventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event" },
+	},
+	{ timestamps: true }
+);
+
 export const Category = mongoose.model("Category", categorySchema);
 export const Venue = mongoose.model("Venue", venueSchema);
 export const AuditLog = mongoose.model("Auditlog", auditLogSchema);
 export const SystemSetting = mongoose.model("SystemSetting", systemSettingSchema);
+export const PlatformFee = mongoose.model("PlatformFee", platformFeeSchema);

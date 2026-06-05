@@ -5,6 +5,7 @@ import {
 	getOrganizerRequests,
 	approveOrganizerRequest,
 	rejectOrganizerRequest,
+	getAllOrganizations,
 	toggleLockOrganization,
 	getAllEvents,
 	approveEvent,
@@ -13,12 +14,17 @@ import {
 	updateVenue,
 	deleteVenue,
 	toggleLockEvent,
+	getSettings,
 	updateSettings,
 	getCategories,
 	createCategory,
 	updateCategory,
 	deleteCategory,
-	getAuditLogs
+	getAuditLogs,
+	getDashboardStats,
+	updatePlatformFee,
+	getPlatformFees,
+	deletePlatformFee
 } from "./admin.controller.js";
 import { verifyToken, isAdmin } from "../../middleware/middleware.js";
 
@@ -32,6 +38,7 @@ router.put("/users/:userId/lock", toggleLockUser);
 router.get("/organizer/requests", getOrganizerRequests);
 router.post("/organizer/requests/:requestId/approve", approveOrganizerRequest);
 router.post("/organizer/requests/:requestId/reject", rejectOrganizerRequest);
+router.get("/organizers", getAllOrganizations);
 router.put("/organizers/:orgId/lock", toggleLockOrganization);
 
 router.get("/events", getAllEvents);
@@ -49,6 +56,11 @@ router.put("/categories/:id", updateCategory);
 router.delete("/categories/:id", deleteCategory);
 
 router.get("/audit-logs", getAuditLogs);
+router.get("/settings", getSettings);
 router.put("/settings", updateSettings);
+router.get("/dashboard/stats", getDashboardStats);
 
+router.get("/platform/fees", getPlatformFees);
+router.put("/platform/fees", updatePlatformFee);
+router.delete("/platform/fees/:id", deletePlatformFee);
 export default router;
