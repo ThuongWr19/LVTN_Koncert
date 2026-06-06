@@ -24,7 +24,7 @@ const Sidebar = ({ activeTabId, onTabChange }) => {
 		},
 	];
 	return (
-		<nav className="w-screen flex flex-row flex-wrap justify-center lg:justify-start lg:flex-col p-2 gap-2 max-h-fit lg:w-72 border-3 border-gray-300 rounded-2xl m-5 sticky top-20">
+		<nav className="w-screen flex flex-row flex-wrap justify-center lg:justify-start lg:flex-col p-2 gap-2 max-h-fit lg:w-72 border-3 border-gray-300 rounded-2xl m-5 sticky top-20 z-49 bg-white">
 			{tabList.map((tab) => {
 				const Icon = tab.icon;
 				const isActiveTab = activeTabId === tab.id;

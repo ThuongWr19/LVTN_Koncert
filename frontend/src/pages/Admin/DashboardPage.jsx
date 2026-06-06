@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Users, Building, CheckSquare, Clock, XCircle, FileText, PieChart as PieChartIcon } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { adminService } from '../../services/adminService';
+import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 
 const DashboardPage = () => {
     const navigate = useNavigate();
@@ -16,29 +17,59 @@ const DashboardPage = () => {
         const fetchStats = async () => {
             try {
                 const response = await adminService.getDashboardStats();
-                if (response && response.success && response.data) {
-                    setStats(response.data);
+                if (response?.success && response.data) {
+                    const data = response.data;
+
+                    let pendingEventsList = [];
+                    try {
+                        const eventsRes = await adminService.getEvents({ status: 'pending', limit: 5 });
+                        if (eventsRes?.success && eventsRes.data?.events) {
+                            pendingEventsList = eventsRes.data.events.map(event => ({
+                                id: event._id,
+                                name: event.name,
+                                organizer: event.orgId?.name || "N/A",
+                                date: event.startDate ? new Date(event.startDate).toISOString().split("T")[0] : "N/A"
+                            }));
+                        }
+                    } catch (e) {
+                        console.warn("Failed to fetch pending events list", e);
+                    }
+
+                    setStats({
+                        users: {
+                            total: data.users?.total || 0,
+                            clients: data.users?.customers || 0,
+                            organizers: data.users?.organizers || 0
+                        },
+                        events: {
+                            pending: data.events?.pending || 0,
+                            active: data.events?.published || 0,
+                            suspended: data.events?.locked || 0
+                        },
+                        organizerRequests: data.organizations?.pendingRequests || 0,
+                        recentPendingEvents: pendingEventsList
+                    });
                 } else {
                     throw new Error("No data");
                 }
             } catch (error) {
-                console.warn("Failed to fetch real stats, using mock data", error);
+                console.warn("Failed to fetch real stats, setting to zero", error);
                 setStats({
-                    users: { total: 1250, clients: 1100, organizers: 150 },
-                    events: { pending: 12, active: 45, suspended: 3 },
-                    organizerRequests: 5,
-                    recentPendingEvents: [
-                        { id: 1, name: "Lễ hội Âm nhạc Mùa Hè", organizer: "Vibe Nation", date: "2026-07-15" },
-                        { id: 2, name: "Tech Conference 2026", organizer: "TechTalks", date: "2026-08-01" },
-                        { id: 3, name: "Indie Rock Night", organizer: "Indie Space", date: "2026-06-20" },
-                        { id: 4, name: "Gala Dinner Doanh Nghiệp", organizer: "Star Event", date: "2026-09-10" },
-                        { id: 5, name: "Triển lãm Nghệ thuật Đương đại", organizer: "Art Life", date: "2026-07-05" }
-                    ]
+                    users: { total: 0, clients: 0, organizers: 0 },
+                    events: { pending: 0, active: 0, suspended: 0 },
+                    organizerRequests: 0,
+                    recentPendingEvents: []
                 });
             }
         };
         fetchStats();
     }, []);
+
+    const pieData = [
+        { name: 'Khách hàng', value: stats.users.clients },
+        { name: 'Ban tổ chức', value: stats.users.organizers },
+    ];
+    const COLORS = ['#3B82F6', '#A855F7'];
 
     return (
         <div className="space-y-6">
@@ -64,7 +95,7 @@ const DashboardPage = () => {
                 </div>
 
                 {/* Card 2 */}
-                <div 
+                <div
                     onClick={() => navigate('/admin/events?tab=pending')}
                     className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm cursor-pointer hover:border-yellow-400 hover:shadow-md transition-all group"
                 >
@@ -97,7 +128,7 @@ const DashboardPage = () => {
                 </div>
 
                 {/* Card 5 */}
-                <div 
+                <div
                     onClick={() => navigate('/admin/organizers')}
                     className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm cursor-pointer hover:border-purple-400 hover:shadow-md transition-all group"
                 >
@@ -112,10 +143,31 @@ const DashboardPage = () => {
 
             {/* Analysis Area */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="lg:col-span-1 bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col items-center justify-center min-h-[300px]">
-                    <PieChartIcon className="w-16 h-16 text-gray-300 mb-4" />
-                    <p className="text-sm text-gray-500">Biểu đồ Tỷ lệ Người dùng</p>
-                    <p className="text-xs text-gray-400">(Dữ liệu biểu đồ đang tải...)</p>
+                <div className="lg:col-span-1 bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col min-h-[300px]">
+                    <h3 className="text-lg font-semibold text-gray-800 mb-4">Tỷ lệ Người dùng</h3>
+                    <div className="flex-1 w-full min-h-[220px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                            <PieChart>
+                                <Pie
+                                    data={pieData}
+                                    cx="50%"
+                                    cy="50%"
+                                    innerRadius={60}
+                                    outerRadius={80}
+                                    paddingAngle={5}
+                                    dataKey="value"
+                                >
+                                    {pieData.map((entry, index) => (
+                                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                    ))}
+                                </Pie>
+                                <Tooltip
+                                    formatter={(value) => [`${value} người`, 'Số lượng']}
+                                />
+                                <Legend verticalAlign="bottom" height={36}/>
+                            </PieChart>
+                        </ResponsiveContainer>
+                    </div>
                 </div>
                 <div className="lg:col-span-2 bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
                     <div className="flex justify-between items-center mb-4">

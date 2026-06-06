@@ -25,7 +25,7 @@ app.use(
 		credentials: true,
 	}),
 );
-// app.use(checkMaintenanceMode);
+app.use(checkMaintenanceMode);
 setupSwagger(app);
 
 app.use("/api/auth", authRoutes);

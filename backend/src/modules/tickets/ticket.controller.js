@@ -1,21 +1,49 @@
-import { Ticket, TicketHistory } from "./ticket.model.js";
-import { RefundRequest } from "../events/event.model.js";
+import { Ticket, TicketHistory, TicketTransfer } from "./ticket.model.js";
+import { User } from "../users/user.model.js";
+import { Event, RefundRequest, TicketType } from "../events/event.model.js";
 import { sendTicketGiftInvitation, sendTicketGiftConfirmation } from "../../utils/utils.js";
+import mongoose from "mongoose";
 // [GET] /api/tickets/my-tickets
 export const getMyTickets = async (req, res) => {
 	try {
 		const userId = req.userId;
-		const tickets = await Ticket.find({ userId })
-			.populate({
-				path: "eventId",
-				select: "name startDate venueId orgId",
-				populate: [
-					{ path: "venueId", select: "name address" },
-					{ path: "orgId", select: "name logoUrl" },
-				],
-			})
-			.populate("ticketTypeId", "name price")
-			.sort({ issuedAt: -1 });
+		const { search, status, page = 1, limit = 10 } = req.query;
+		let filter = { userId: userId };
+
+		if (status && status !== "all") filter.status = status;
+
+		if (search) {
+			const searchRegex = new RegExp(search, "i");
+
+			const matchedEvent = await Event.find({ name: searchRegex }).select("_id");
+			const eventIds = matchedEvent.map((e) => e._id);
+
+			const matchedTicketTypes = await TicketType.find({ name: searchRegex }).select("_id");
+			const ticketTypeIds = matchedTicketTypes.map((t) => t._id);
+
+			filter.$or = [{ ticketCode: searchRegex }, { seat: searchRegex }, { eventId: { $in: eventIds } }, { ticketTypeId: { $in: ticketTypeIds } }];
+		}
+
+		const pageNumber = parseInt(page, 10);
+		const limitNumber = parseInt(limit, 10);
+		const skip = (pageNumber - 1) * limitNumber;
+
+		const [totalTickets, tickets] = await Promise.all([
+			Ticket.countDocuments(filter),
+			Ticket.find(filter)
+				.skip(skip)
+				.limit(limitNumber)
+				.populate({
+					path: "eventId",
+					select: "name startDate venueId orgId",
+					populate: [
+						{ path: "venueId", select: "name address" },
+						{ path: "orgId", select: "name logoUrl" },
+					],
+				})
+				.populate("ticketTypeId", "name price")
+				.sort({ issuedAt: -1 }),
+		]);
 
 		const formattedTickets = tickets.map((t) => ({
 			_id: t._id,
@@ -35,6 +63,12 @@ export const getMyTickets = async (req, res) => {
 		return res.status(200).json({
 			success: true,
 			data: formattedTickets,
+			pagination: {
+				total: totalTickets,
+				page: pageNumber,
+				limit: limitNumber,
+				totalPages: Math.ceil(totalTickets / limitNumber),
+			},
 		});
 	} catch (error) {
 		return res.status(500).json({ success: false, message: "Lỗi lấy danh sách vé", error: error.message });
@@ -90,7 +124,7 @@ export const requestCancelTicket = async (req, res) => {
 		if (existingRequest) return res.status(400).json({ success: false, message: "Bạn đã gửi yêu cầu hủy vé này rồi." });
 
 		const refundRequest = await RefundRequest.create({
-			ticektId: ticket._id,
+			ticketId: ticket._id,
 			userId,
 			refundAmount: ticket.ticketTypeId?.price || 0,
 			status: "pending",
@@ -124,7 +158,9 @@ export const giftTicket = async (req, res) => {
 		}
 
 		const fromUser = await User.findById(fromUserId);
-
+		if (!fromUser) {
+			return res.status(404).json({ success: false, message: "Không tìm thấy thông tin người dùng hiện tại." });
+		}
 		const toUser = await User.findOne({ email: toEmail.trim().toLowerCase() });
 		if (!toUser) {
 			return res.status(404).json({ success: false, message: "Email người nhận chưa đăng ký tài khoản trên hệ thống." });
@@ -153,8 +189,12 @@ export const giftTicket = async (req, res) => {
 		});
 
 		const eventName = ticket.eventId?.name || "Koncert";
-		sendTicketGiftInvitation(toUser.email, fromUser.full_name, eventName);
-		sendTicketGiftConfirmation(fromUser.email, fromUser.full_name, toUser.email, eventName);
+		try {
+			await sendTicketGiftInvitation(toUser.email, fromUser.full_name, eventName);
+			await sendTicketGiftConfirmation(fromUser.email, fromUser.full_name, toUser.email, eventName);
+		} catch (emailErr) {
+			console.error("Gửi email tặng vé thất bại:", emailErr);
+		}
 
 		return res.status(200).json({
 			success: true,
@@ -162,6 +202,7 @@ export const giftTicket = async (req, res) => {
 			data: { transferId: transfer._id },
 		});
 	} catch (error) {
+		console.log(error);
 		return res.status(500).json({ success: false, message: "Lỗi hệ thống", error: error.message });
 	}
 };
