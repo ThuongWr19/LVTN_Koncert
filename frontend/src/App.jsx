@@ -25,6 +25,7 @@ import OrgDashboardPage from "./pages/Organizer/DashboardPage.jsx";
 import EventsPage from "./pages/Organizer/EventsPage.jsx";
 import StaffPage from "./pages/Organizer/StaffPage.jsx";
 import FinancePage from "./pages/Organizer/FinancePage.jsx";
+import BecomeOrganizerPage from "./pages/Organizer/BecomeOrganizerPage.jsx";
 
 function App() {
 	const location = useLocation();
@@ -42,20 +43,61 @@ function App() {
 						path="/account"
 						element={<AccountPage />}
 					/>
+					<Route
+						path="/become"
+						element={<BecomeOrganizerPage />}
+					/>
 				</Route>
 
 				<Route element={<ProtectedRoute />}>
-					<Route path="/admin" element={<AdminLayout />}>
-						<Route index element={<Navigate to="dashboard" replace />} />
-						<Route path="dashboard" element={<DashboardPage />} />
-						<Route path="users" element={<UserManagementPage />} />
-						<Route path="organizers" element={<OrganizerManagementPage />} />
-						<Route path="events" element={<EventApprovalPage />} />
-						<Route path="venues" element={<VenueCategoryPage />} />
-						<Route path="fees" element={<PlatformFeesPage />} />
-						<Route path="settings" element={<SystemSettingsPage />} />
-						<Route path="audit-logs" element={<AuditLogsPage />} />
-						<Route path="*" element={<div className="p-8 text-center text-gray-500">Trang đang được xây dựng</div>} />
+					<Route
+						path="/admin"
+						element={<AdminLayout />}>
+						<Route
+							index
+							element={
+								<Navigate
+									to="dashboard"
+									replace
+								/>
+							}
+						/>
+						<Route
+							path="dashboard"
+							element={<DashboardPage />}
+						/>
+						<Route
+							path="users"
+							element={<UserManagementPage />}
+						/>
+						<Route
+							path="organizers"
+							element={<OrganizerManagementPage />}
+						/>
+						<Route
+							path="events"
+							element={<EventApprovalPage />}
+						/>
+						<Route
+							path="venues"
+							element={<VenueCategoryPage />}
+						/>
+						<Route
+							path="fees"
+							element={<PlatformFeesPage />}
+						/>
+						<Route
+							path="settings"
+							element={<SystemSettingsPage />}
+						/>
+						<Route
+							path="audit-logs"
+							element={<AuditLogsPage />}
+						/>
+						<Route
+							path="*"
+							element={<div className="p-8 text-center text-gray-500">Trang đang được xây dựng</div>}
+						/>
 					</Route>
 				</Route>
 
