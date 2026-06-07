@@ -20,6 +20,11 @@ import VenueCategoryPage from "./pages/Admin/VenueCategoryPage.jsx";
 import PlatformFeesPage from "./pages/Admin/PlatformFeesPage.jsx";
 import SystemSettingsPage from "./pages/Admin/SystemSettingsPage.jsx";
 import AuditLogsPage from "./pages/Admin/AuditLogsPage.jsx";
+import OrganizerLayout from "./components/layout/OrganizerLayout.jsx";
+import OrgDashboardPage from "./pages/Organizer/DashboardPage.jsx";
+import EventsPage from "./pages/Organizer/EventsPage.jsx";
+import StaffPage from "./pages/Organizer/StaffPage.jsx";
+import FinancePage from "./pages/Organizer/FinancePage.jsx";
 
 function App() {
 	const location = useLocation();
@@ -51,6 +56,16 @@ function App() {
 						<Route path="settings" element={<SystemSettingsPage />} />
 						<Route path="audit-logs" element={<AuditLogsPage />} />
 						<Route path="*" element={<div className="p-8 text-center text-gray-500">Trang đang được xây dựng</div>} />
+					</Route>
+				</Route>
+
+				<Route element={<ProtectedRoute allowedRoles={"organizer"} />}>
+					<Route path="/organizer" element={<OrganizerLayout />}>
+						<Route index element={<Navigate to="dashboard" replace />} />
+						<Route path="dashboard" element={<OrgDashboardPage />} />
+						<Route path="events" element={<EventsPage />} />
+						<Route path="staff" element={<StaffPage />} />
+						<Route path="finance" element={<FinancePage />} />
 					</Route>
 				</Route>
 

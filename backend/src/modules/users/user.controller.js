@@ -52,15 +52,19 @@ export const updateMe = async (req, res) => {
 			updateData.phone = phone;
 		}
 
-		if (req.file && req.file.path) {
-			updateData.avatarUrl = req.file.path;
+		if (req.file) {
+			const cloudinaryUrl = req.file.path;
+			req.file.secure_url = req.file.url;
+			if (cloudinaryUrl) {
+				updateData.avatarUrl = cloudinaryUrl;
+			}
 		}
 
 		if (fullName !== undefined) {
 			updateData.full_name = fullName;
 		}
 
-		const updatedUser = await User.findByIdAndUpdate(userId, { $set: updateData }, { new: true });
+		const updatedUser = await User.findByIdAndUpdate(userId, { $set: updateData }, { returnDocument: "after" });
 
 		if (!updatedUser) {
 			return res.status(404).json({

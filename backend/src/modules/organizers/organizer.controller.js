@@ -73,7 +73,10 @@ export const updateMyOrganization = async (req, res) => {
 		if (name) org.name = name;
 		if (address) org.address = address;
 
-		if (req.file && req.file.path) org.logoUrl = req.file.path;
+		if (req.file) {
+			const cloudinaryUrl = req.file.path || req.file.secure_url || req.file.url;
+			if (cloudinaryUrl) org.logoUrl = cloudinaryUrl;
+		}
 
 		await org.save();
 		return res.status(200).json({ success: true, message: "Cập nhật thông tin tổ chức thành công" });
