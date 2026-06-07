@@ -1,6 +1,6 @@
 import { v2 as cloudinary } from "cloudinary";
-import { default as CloudinaryStorage } from 'multer-storage-cloudinary';
 import multer from "multer";
+import { CloudinaryStorage } from "multer-storage-cloudinary-v2";
 import dotenv from "dotenv";
 
 dotenv.config();
@@ -17,6 +17,7 @@ const createStorage = (folderName) => {
 		params: {
 			folder: `koncert_${folderName}`,
 			allowed_formats: ["jpg", "jpeg", "png", "webp", "pdf"],
+			resource_type: "auto",
 		},
 	});
 };

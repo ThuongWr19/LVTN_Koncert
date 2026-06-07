@@ -8,7 +8,7 @@ import TransactionContent from "../components/layout/Account/TransactionContent"
 import userServices from "../services/userServices";
 
 const AccountPage = () => {
-	const [activeTabId, setActiveTabId] = useState("tickets");
+	const [activeTabId, setActiveTabId] = useState("profile");
 	const [userProfile, setUserProfile] = useState(null);
 	const [loading, setLoading] = useState(true);
 

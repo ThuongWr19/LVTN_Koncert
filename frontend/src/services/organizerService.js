@@ -1,0 +1,19 @@
+import axiosInstance from "../api/axiosInstance";
+
+const organizerService = {
+	becomeOrganizer: (FormData) => axiosInstance.post("/organizers/become", FormData),
+
+	getMyOrgInfo: () => axiosInstance.get("/organizers/my-org"),
+	updateMyOrganization: (formData) =>
+		axiosInstance.put("/organizers/my-org", formData, {
+			headers: { "Content-Type": "multipart/form-data" },
+		}),
+	configBankAccount: (data) => axiosInstance.put("/organizers/my-org/bank-account", data),
+
+	getOrgMembers: () => axiosInstance.get("/organizers/my-org/members"),
+	inviteStaff: (data) => axiosInstance.post("/organizers/my-org/members", data),
+	revokeStaff: (userId) => axiosInstance.delete(`/organizers/my-org/members/${userId}/revoke`),
+	changeStaffRole: (userId, data) => axiosInstance.put(`/organizers/my-org/members/${userId}/role`, data),
+};
+
+export default organizerService;

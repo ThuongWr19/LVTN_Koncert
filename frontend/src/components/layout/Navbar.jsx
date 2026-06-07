@@ -12,7 +12,6 @@ const Navbar = () => {
 	const navigate = useNavigate();
 	const [dropdownOpen, setDropdownOpen] = useState(false);
 	const dropdownRef = useRef(null);
-	const [count, setCount] = useState(0);
 
 	useEffect(() => {
 		const handleClickOutside = (event) => {
@@ -153,8 +152,7 @@ const Navbar = () => {
 						<button
 							className="bg-[#1F7A54] hover:bg-emerald-800 text-white text-sm font-bold py-2.5 px-6 rounded-full transition-colors shadow-sm"
 							onClick={() => {
-								setCount((count) => count + 1);
-								toaster.success(`Gia tri: ${count}`);
+								navigate("/become");
 							}}>
 							Đăng ký BTC
 						</button>

@@ -115,6 +115,7 @@ export const getOrgMembers = async (req, res) => {
 					userId: m.userId?._id,
 					email: m.userId?.email,
 					fullName: m.userId?.full_name,
+					avatarUrl: m.userId?.avatarUrl,
 					role: m.role,
 					status: m.status,
 					invitedAt: m.invitedAt,
