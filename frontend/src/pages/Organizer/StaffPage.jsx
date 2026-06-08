@@ -1,9 +1,362 @@
-const EventsPage = () => {
-  return (
-    <div>
-      <h2 className="text-2xl font-bold">Quản lý nhân sự</h2>
-      
-    </div>
-  );
+import { useState, useEffect } from "react";
+import { Search, UserPlus, Edit, Trash2, Mail, ShieldCheck, ChevronLeft, ChevronRight, User } from "lucide-react";
+import toast from "react-hot-toast";
+import organizerService from "../../services/organizerService";
+import Button from "../../components/common/Button";
+import Input from "../../components/common/Input";
+import Modal from "../../components/common/Modal";
+
+const StaffPage = () => {
+	const [members, setMembers] = useState([]);
+	const [loading, setLoading] = useState(true);
+
+	const [searchTerm, setSearchTerm] = useState("");
+	const [filterRole, setFilterRole] = useState("all");
+
+	const [currentPage, setCurrentPage] = useState(1);
+	const itemsPerPage = 5;
+
+	const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
+	const [inviteForm, setInviteForm] = useState({ email: "", role: "staff" });
+	const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+	const [editForm, setEditForm] = useState({ userId: "", role: "" });
+	const [isSubmitting, setIsSubmitting] = useState(false);
+
+	const fetchMembers = async () => {
+		try {
+			setLoading(true);
+			const response = await organizerService.getOrgMembers();
+			if (response.data.success) {
+				setMembers(response.data.data.members);
+			}
+		} catch (error) {
+			toast.error(error.response?.data?.message || "Không thể tải danh sách nhân sự");
+		} finally {
+			setLoading(false);
+		}
+	};
+
+	useEffect(() => {
+		fetchMembers();
+	}, []);
+
+	const handleInvite = async (e) => {
+		e.preventDefault();
+		if (!inviteForm.email) return toast.error("Vui lòng nhập email");
+		try {
+			setIsSubmitting(true);
+			const response = await organizerService.inviteStaff(inviteForm);
+			if (response.data.success) {
+				toast.success("Đã gửi lời mời thành công");
+				setIsInviteModalOpen(false);
+				setInviteForm({ email: "", role: "staff" });
+				fetchMembers();
+			}
+		} catch (error) {
+			toast.error(error.response?.data?.message || "Lỗi khi mời nhân sự");
+		} finally {
+			setIsSubmitting(false);
+		}
+	};
+
+	const handleEditRole = async (e) => {
+		e.preventDefault();
+		try {
+			setIsSubmitting(true);
+			const response = await organizerService.changeStaffRole(editForm.userId, { role: editForm.role });
+			if (response.data.success) {
+				toast.success("Cập nhật vai trò thành công");
+				setIsEditModalOpen(false);
+				fetchMembers();
+			}
+		} catch (error) {
+			toast.error(error.response?.data?.message || "Lỗi khi cập nhật vai trò");
+		} finally {
+			setIsSubmitting(false);
+		}
+	};
+
+	const handleDelete = async (userId) => {
+		if (window.confirm("Bạn có chắc chắn muốn xóa nhân viên này khỏi tổ chức?")) {
+			try {
+				const response = await organizerService.revokeStaff(userId);
+				if (response.data.success) {
+					toast.success("Xóa nhân viên thành công");
+					fetchMembers();
+				}
+			} catch (error) {
+				toast.error(error.response?.data?.message || "Lỗi khi xóa nhân viên");
+			}
+		}
+	};
+
+	
+	const filteredMembers = members.filter((member) => {
+		const matchesSearch = (member.fullName || "").toLowerCase().includes(searchTerm.toLowerCase()) || (member.email || "").toLowerCase().includes(searchTerm.toLowerCase());
+		const matchesRole = filterRole === "all" || member.role === filterRole;
+		return matchesSearch && matchesRole;
+	});
+
+	const totalPages = Math.ceil(filteredMembers.length / itemsPerPage);
+	const currentMembers = filteredMembers.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+
+	return (
+		<div className="p-6 max-w-7xl mx-auto">
+			<div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+				<div>
+					<h1 className="text-3xl font-black text-gray-900 tracking-tight">Quản lý nhân sự</h1>
+					<p className="text-gray-500 mt-1">Thêm, chỉnh sửa và phân quyền cho đội ngũ vận hành sự kiện của bạn.</p>
+				</div>
+				<Button
+					onClick={() => setIsInviteModalOpen(true)}
+					className="w-fit! px-3 py-1.5 mt-0 bg-[#2EB87E] hover:bg-[#259767] text-white rounded-lg flex items-center justify-center gap-2 shadow-sm font-medium">
+					<UserPlus className="w-4 h-4" />
+					Thêm nhân viên
+				</Button>
+			</div>
+
+			
+			<div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-200 mb-6 flex flex-col md:flex-row gap-4">
+				<div className="flex-1 relative">
+					<Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
+					<input
+						type="text"
+						placeholder="Tìm kiếm theo tên, email..."
+						value={searchTerm}
+						onChange={(e) => {
+							setSearchTerm(e.target.value);
+							setCurrentPage(1);
+						}}
+						className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl outline-none transition-all text-sm focus:border-[#1F7A54]"
+					/>
+				</div>
+				<div className="w-full md:w-48">
+					<select
+						value={filterRole}
+						onChange={(e) => {
+							setFilterRole(e.target.value);
+							setCurrentPage(1);
+						}}
+						className="w-full px-4 py-2.5 bg-white border border-gray-200 rounded-xl outline-none text-sm focus:border-[#1F7A54] cursor-pointer">
+						<option value="all">Tất cả vai trò</option>
+						<option value="manager">Manager</option>
+						<option value="staff">Staff</option>
+					</select>
+				</div>
+			</div>
+
+			
+			<div className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm">
+				<div className="overflow-x-auto">
+					<table className="w-full text-left border-collapse">
+						<thead>
+							<tr className="bg-gray-50 border-b border-gray-200 text-sm text-gray-600 font-bold uppercase">
+								<th className="px-6 py-4 w-5/12">Nhân viên</th>
+								<th className="px-6 py-4 w-3/12">Vai trò</th>
+								<th className="px-6 py-4 w-2/12">Trạng thái</th>
+								<th className="px-6 py-4 text-right w-2/12">Hành động</th>
+							</tr>
+						</thead>
+						<tbody className="divide-y divide-gray-100">
+							{loading ? (
+								<tr>
+									<td
+										colSpan="4"
+										className="px-6 py-8 text-center text-gray-500">
+										Đang tải dữ liệu...
+									</td>
+								</tr>
+							) : currentMembers.length > 0 ? (
+								currentMembers.map((member, index) => (
+									<tr
+										key={index}
+										className="hover:bg-gray-50 transition-colors">
+										<td className="px-6 py-4">
+											<div className="flex items-center gap-4">
+												{member.avatarUrl ? (
+													<img
+														src={member.avatarUrl}
+														alt={member.fullName || "Avatar"}
+														className="w-10 h-10 rounded-full object-cover border border-gray-200 shadow-sm"
+													/>
+												) : (
+													<div className="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-700 font-bold border border-emerald-200 shadow-sm">
+														{(member.fullName || member.email).charAt(0).toUpperCase()}
+													</div>
+												)}
+												<div>
+													<div className="font-bold text-gray-900">{member.fullName || "Chưa cập nhật tên"}</div>
+													<div className="text-sm text-gray-500">{member.email}</div>
+												</div>
+											</div>
+										</td>
+										<td className="px-6 py-4">
+											<div className="inline-flex items-center px-3 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-100 font-medium text-sm">
+												{member.role === "manager" ? "Manager" : "Staff"}
+											</div>
+										</td>
+										<td className="px-6 py-4">
+											<div className="flex items-center gap-2">
+												<span className={`w-2 h-2 rounded-full ${member.status === "pending" ? "bg-amber-400" : "bg-[#2EB87E]"}`}></span>
+												<span className={`text-sm font-medium ${member.status === "pending" ? "text-amber-600" : "text-gray-700"}`}>
+													{member.status === "pending" ? "Chờ xác nhận" : "Hoạt động"}
+												</span>
+											</div>
+										</td>
+										<td className="px-6 py-4 text-right">
+											<div className="flex items-center justify-end gap-3">
+												<button
+													onClick={() => {
+														setEditForm({ userId: member.userId, role: member.role });
+														setIsEditModalOpen(true);
+													}}
+													className="text-gray-400 hover:text-blue-600 transition-colors"
+													title="Chỉnh sửa vai trò">
+													<Edit className="w-4 h-4" />
+												</button>
+												<button
+													onClick={() => handleDelete(member.userId)}
+													className="text-gray-400 hover:text-red-600 transition-colors"
+													title="Xóa nhân viên">
+													<Trash2 className="w-4 h-4" />
+												</button>
+											</div>
+										</td>
+									</tr>
+								))
+							) : (
+								<tr>
+									<td
+										colSpan="4"
+										className="px-6 py-8 text-center text-gray-500">
+										Không tìm thấy nhân viên nào phù hợp.
+									</td>
+								</tr>
+							)}
+						</tbody>
+					</table>
+				</div>
+
+				{/* Pagination */}
+				{!loading && totalPages > 1 && (
+					<div className="flex items-center justify-between px-6 py-4 bg-gray-50 border-t border-gray-200">
+						<span className="text-sm text-gray-500">
+							Hiển thị {(currentPage - 1) * itemsPerPage + 1} - {Math.min(currentPage * itemsPerPage, filteredMembers.length)} của {filteredMembers.length} nhân viên
+						</span>
+						<div className="flex items-center gap-2">
+							<button
+								onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+								disabled={currentPage === 1}
+								className="p-1 rounded-md text-gray-500 hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+								<ChevronLeft className="w-5 h-5" />
+							</button>
+							<button
+								onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
+								disabled={currentPage === totalPages}
+								className="p-1 rounded-md text-gray-500 hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+								<ChevronRight className="w-5 h-5" />
+							</button>
+						</div>
+					</div>
+				)}
+			</div>
+
+			
+			<Modal
+				isOpen={isInviteModalOpen}
+				onClose={() => !isSubmitting && setIsInviteModalOpen(false)}
+				title="Thêm nhân viên mới"
+				icon={UserPlus}
+				iconColor="text-[#1F7A54]"
+				footer={
+					<>
+						<Button
+							type="button"
+							onClick={() => setIsInviteModalOpen(false)}
+							disabled={isSubmitting}
+							className="mt-0! bg-gray-200! text-gray-700 hover:bg-gray-300!">
+							Hủy
+						</Button>
+						<Button
+							onClick={handleInvite}
+							disabled={isSubmitting}
+							className="mt-0!">
+							{isSubmitting ? "Đang gửi..." : "Gửi lời mời"}
+						</Button>
+					</>
+				}>
+				<form
+					className="space-y-4"
+					onSubmit={handleInvite}>
+					<Input
+						label="Địa chỉ Email"
+						icon={Mail}
+						type="email"
+						value={inviteForm.email}
+						onChange={(e) => setInviteForm({ ...inviteForm, email: e.target.value })}
+						placeholder="nhanvien@example.com"
+						required
+					/>
+					<div className="space-y-1.5">
+						<label className="block text-sm font-bold text-gray-700">Vai trò</label>
+						<div className="relative">
+							<ShieldCheck className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+							<select
+								value={inviteForm.role}
+								onChange={(e) => setInviteForm({ ...inviteForm, role: e.target.value })}
+								className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl outline-none transition-all text-sm focus:border-[#1F7A54]">
+								<option value="staff">Staff (Chỉ kiểm duyệt vé)</option>
+								<option value="manager">Manager (Quản lý sự kiện, vé)</option>
+							</select>
+						</div>
+					</div>
+				</form>
+			</Modal>
+
+			
+			<Modal
+				isOpen={isEditModalOpen}
+				onClose={() => !isSubmitting && setIsEditModalOpen(false)}
+				title="Chỉnh sửa vai trò"
+				icon={Edit}
+				iconColor="text-blue-600"
+				footer={
+					<>
+						<Button
+							type="button"
+							onClick={() => setIsEditModalOpen(false)}
+							disabled={isSubmitting}
+							className="mt-0! bg-gray-200! text-gray-700 hover:bg-gray-300!">
+							Hủy
+						</Button>
+						<Button
+							onClick={handleEditRole}
+							disabled={isSubmitting}
+							className="mt-0!">
+							{isSubmitting ? "Đang lưu..." : "Lưu thay đổi"}
+						</Button>
+					</>
+				}>
+				<form
+					className="space-y-4"
+					onSubmit={handleEditRole}>
+					<div className="space-y-1.5">
+						<label className="block text-sm font-bold text-gray-700">Vai trò mới</label>
+						<div className="relative">
+							<ShieldCheck className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+							<select
+								value={editForm.role}
+								onChange={(e) => setEditForm({ ...editForm, role: e.target.value })}
+								className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl outline-none transition-all text-sm focus:border-[#1F7A54]">
+								<option value="staff">Staff (Chỉ kiểm duyệt vé)</option>
+								<option value="manager">Manager (Quản lý sự kiện, vé)</option>
+							</select>
+						</div>
+					</div>
+				</form>
+			</Modal>
+		</div>
+	);
 };
-export default EventsPage;
+
+export default StaffPage;

@@ -17,6 +17,14 @@ const BeComeOrganizerPage = () => {
 
 	const handleFileChange = (e) => {
 		const files = Array.from(e.target.files);
+		
+		const hasOversizedFile = files.some(file => file.size > 10 * 1024 * 1024);
+		if (hasOversizedFile) {
+			toast.error("Kích thước mỗi file không được vượt quá 10MB.");
+			e.target.value = null; 
+			return;
+		}
+
 		if (files.length + documents.length > 5) {
 			setErrors((prev) => ({ ...prev, documents: "Chỉ được upload tối đa 5 tài liệu." }));
 			return;

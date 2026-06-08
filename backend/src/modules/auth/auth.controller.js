@@ -16,6 +16,15 @@ export const signup = async (req, res) => {
 				message: "Email này đã được sử dụng.",
 			});
 		}
+
+		const passwordRegex = /^(?=.*[A-Z])(?=.*[!@#$%^&*(),.?":{}|<>\-_]).{7,}$/;
+		if (!passwordRegex.test(password)) {
+			return res.status(400).json({
+				success: false,
+				message: "Mật khẩu không đủ mạnh (Cần ít nhất 1 chữ hoa, 1 ký tự đặc biệt và tối thiểu 7 ký tự).",
+			});
+		}
+
 		const salt = await bcrypt.genSalt(10);
 		const hashedPassword = await bcrypt.hash(password, salt);
 

@@ -30,6 +30,14 @@ export const useRegisterController = () => {
       });
     }
 
+    const passwordRegex = /^(?=.*[A-Z])(?=.*[!@#$%^&*(),.?":{}|<>\-_]).{7,}$/;
+    if (!passwordRegex.test(formData.password)) {
+      return setMessage({
+        text: "Mật khẩu không đủ mạnh (Cần ít nhất 1 chữ hoa, 1 ký tự đặc biệt và tối thiểu 7 ký tự).",
+        type: "error",
+      });
+    }
+
     setLoading(true);
     try {
       const response = await authService.signup({

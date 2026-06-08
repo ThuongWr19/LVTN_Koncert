@@ -52,6 +52,11 @@ const ProfileContent = ({ user, refreshProfile }) => {
 	const handleImageChange = (e) => {
 		const file = e.target.files[0];
 		if (file) {
+			if (file.size > 10 * 1024 * 1024) {
+				toast.error("Kích thước file không được vượt quá 10MB");
+				e.target.value = null; 
+				return;
+			}
 			setSelectedFile(file);
 			setAvatarPreview(URL.createObjectURL(file));
 		}
