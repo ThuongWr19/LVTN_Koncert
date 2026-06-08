@@ -1,5 +1,5 @@
 import { useState } from "react";
-import authService from "../../../services/authService.js";
+import authService from "../services/authService.js";
 import { useNavigate } from "react-router-dom";
 
 export const useRegisterController = () => {
@@ -26,6 +26,14 @@ export const useRegisterController = () => {
 		if (formData.password !== formData.confirmPassword) {
 			return setMessage({
 				text: "Mật khẩu nhập lại không khớp!",
+				type: "error",
+			});
+		}
+
+		const passwordRegex = /^(?=.*[A-Z])(?=.*[!@#$%^&*(),.?":{}|<>\-_]).{7,}$/;
+		if (!passwordRegex.test(formData.password)) {
+			return setMessage({
+				text: "Mật khẩu không đủ mạnh (Cần ít nhất 1 chữ hoa, 1 ký tự đặc biệt và tối thiểu 7 ký tự).",
 				type: "error",
 			});
 		}

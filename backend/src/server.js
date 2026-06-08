@@ -40,6 +40,17 @@ app.get("/", (req, res) => {
 	res.json({ message: "API đã chạy" });
 });
 
+
+app.use((err, req, res, next) => {
+	if (err.code === "LIMIT_FILE_SIZE") {
+		return res.status(400).json({
+			success: false,
+			message: "Kích thước file quá lớn. Vui lòng tải lên file nhỏ hơn 10MB.",
+		});
+	}
+	next(err);
+});
+
 connectDB().then(() => {
 	app.listen(PORT, "0.0.0.0", () => {
 		console.log(`Backend link: http://localhost:${PORT}`);
