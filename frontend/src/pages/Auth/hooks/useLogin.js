@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
-import authService from "../services/authService.js";
-import { setCredentials } from "../store/slices/authSlice.js";
+import authService from "../../../services/authService.js";
+import { setCredentials } from "../../../store/slices/authSlice.js";
 import toaster from "react-hot-toast";
 
-export const useLoginController = () => {
+export const useLogin = () => {
 	const [formData, setFormData] = useState({ email: "", password: "" });
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState("");

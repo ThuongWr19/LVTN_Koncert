@@ -1,4 +1,4 @@
-import axiosInstance from "../api/axiosInstance";
+import axiosInstance from "./axiosInstance";
 
 const ticketService = {
 	getMyTickets: (params) => axiosInstance.get("/tickets/my-tickets", { params }),

@@ -2,7 +2,9 @@ import { FiSearch, FiMapPin, FiArrowRight } from "react-icons/fi";
 import Footer from "../components/layout/Footer";
 import EventCard from "../components/event/EventCard";
 import Newsletter from "../components/layout/NewsLetter";
-
+import home1 from "../assets/images/home-1.jpg";
+import home2 from "../assets/images/home-2.jpg";
+import home3 from "../assets/images/home-3.jpg";
 const HomePage = () => {
 	return (
 		<div className="min-h-screen bg-[#F9FAFB] bg-[radial-gradient(#d1d5db_1px,transparent_1px)] bg-size-[20px_20px] flex flex-col">
@@ -48,7 +50,7 @@ const HomePage = () => {
 									<div
 										className="w-full h-full bg-cover bg-center"
 										style={{
-											backgroundImage: "url('../home-1.jpg')",
+											backgroundImage: `url(${home1})`,
 										}}></div>
 									<div className="absolute inset-0 bg-[#064e3b]/30 mix-blend-multiply"></div>
 								</div>
@@ -57,7 +59,7 @@ const HomePage = () => {
 									<div
 										className="w-full h-full bg-cover bg-center"
 										style={{
-											backgroundImage: "url('../home-3.jpg')",
+											backgroundImage: `url(${home3})`,
 										}}></div>
 								</div>
 
@@ -65,7 +67,7 @@ const HomePage = () => {
 									<div
 										className="w-full h-full bg-cover bg-center"
 										style={{
-											backgroundImage: "url('../home-2.jpg')",
+											backgroundImage: `url(${home2})`,
 										}}></div>
 									<div className="absolute inset-0 bg-emerald-900/40 mix-blend-multiply"></div>
 								</div>

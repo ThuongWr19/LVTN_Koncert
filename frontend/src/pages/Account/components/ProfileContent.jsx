@@ -4,9 +4,9 @@ import toast from "react-hot-toast";
 import userServices from "../../../services/userServices";
 import { setCredentials } from "../../../store/slices/authSlice";
 import { Edit2, Lock, ShieldCheck } from "lucide-react";
-import Input from "../../common/Input";
-import PasswordInput from "../../common/PasswordInput";
-import Button from "../../common/Button";
+import Input from "../../../components/common/Input";
+import PasswordInput from "../../../components/common/PasswordInput";
+import Button from "../../../components/common/Button";
 import { CaseSensitive, Mail, Phone } from "lucide-react";
 
 const ProfileContent = ({ user, refreshProfile }) => {

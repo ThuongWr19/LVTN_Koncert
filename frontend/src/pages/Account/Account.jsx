@@ -1,11 +1,11 @@
 import { useState, useEffect, useCallback } from "react";
 import toast from "react-hot-toast";
-import Sidebar from "../components/layout/Account/Sidebar";
-import ProfileContent from "../components/layout/Account/ProfileContent";
-import TicketsContent from "../components/layout/Account/TicketsContent";
-import ArtistFollowContent from "../components/layout/Account/ArtistFollowContent";
-import TransactionContent from "../components/layout/Account/TransactionContent";
-import userServices from "../services/userServices";
+import Sidebar from "./components/Sidebar";
+import ProfileContent from "./components/ProfileContent";
+import TicketsContent from "./components/TicketsContent";
+import ArtistFollowContent from "./components/ArtistFollowContent";
+import TransactionContent from "./components/TransactionContent";
+import userServices from "../../services/userServices";
 
 const AccountPage = () => {
 	const [activeTabId, setActiveTabId] = useState("profile");

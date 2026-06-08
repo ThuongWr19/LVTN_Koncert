@@ -1,4 +1,4 @@
-import axiosInstance from "../api/axiosInstance";
+import axiosInstance from "./axiosInstance";
 
 const organizerService = {
 	becomeOrganizer: (FormData) => axiosInstance.post("/organizers/become", FormData),

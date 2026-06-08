@@ -1,4 +1,4 @@
-import axiosInstance from "../api/axiosInstance";
+import axiosInstance from "./axiosInstance";
 
 const authService = {
 	signup: (data) => axiosInstance.post("/auth/signup", data),

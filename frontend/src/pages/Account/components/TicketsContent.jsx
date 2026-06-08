@@ -3,7 +3,8 @@ import { Ticket, CalendarDays, MapPin, QrCode, Send, XCircle, AlertTriangle, Gif
 import ticketService from "../../../services/ticketService";
 import toast from "react-hot-toast";
 import { useSelector } from "react-redux";
-import Modal from "../../common/Modal";
+import Modal from "../../../components/common/Modal";
+import { formatDateTime } from "../../../utils/formatters";
 
 const TicketsContent = () => {
 	const [tickets, setTickets] = useState([]);
@@ -200,15 +201,6 @@ const TicketsContent = () => {
 		}
 	};
 
-	const formatDate = (isoString) => {
-		if (!isoString) return { day: "--/--/----", time: "--:--" };
-		const date = new Date(isoString);
-		return {
-			day: date.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" }),
-			time: date.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
-		};
-	};
-
 	const renderBarcode = () => (
 		<div className="flex h-12 w-full justify-center items-center gap-0.5 opacity-80 overflow-hidden">
 			{Array.from({ length: 45 }).map((_, i) => (
@@ -316,7 +308,7 @@ const TicketsContent = () => {
 			) : (
 				<div className="space-y-10">
 					{Object.entries(groupedTickets).map(([eventName, group]) => {
-						const { day, time } = formatDate(group.eventInfo?.startDate);
+						const { day, time } = formatDateTime(group.eventInfo?.startDate);
 						return (
 							<div
 								key={eventName}

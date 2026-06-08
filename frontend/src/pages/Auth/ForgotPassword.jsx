@@ -1,8 +1,8 @@
 import { Mail, ArrowLeft } from "lucide-react";
 import { Link } from "react-router-dom";
-import { useForgotPasswordController } from "../controllers/useForgotPasswordController";
-import Input from "../components/common/Input";
-import Button from "../components/common/Button";
+import { useForgotPasswordController } from "./hooks/useForgotPassword";
+import Input from "../../components/common/Input";
+import Button from "../../components/common/Button";
 
 const ForgotPasswordPage = () => {
 	const { email, setEmail, loading, message, handleSubmit } = useForgotPasswordController();

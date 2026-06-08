@@ -79,7 +79,7 @@ const Navbar = () => {
 								onClick={() => setDropdownOpen(!dropdownOpen)}
 								className="flex items-center gap-2 text-sm font-bold text-gray-700 hover:text-[#1F7A54] transition-colors focus:outline-none">
 								<img
-									src={user?.avatarUrl ? user?.avatarUrl : "../public/user-avatar.png"}
+									src={user?.avatarUrl ? user?.avatarUrl : "../../assets/images/user-avatar.png"}
 									alt=""
 									className="w-10 h-10 bg-emerald-100 text-emerald-800 rounded-full flex items-center justify-center border border-emerald-200 object-cover"
 								/>

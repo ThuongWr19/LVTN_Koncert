@@ -1,10 +1,10 @@
 import { Mail, Lock, User, Phone, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
-import { useRegisterController } from "../controllers/useRegisterController";
-import SocialLogin from "../components/common/SocialLogin";
-import Input from "../components/common/Input";
-import PasswordInput from "../components/common/PasswordInput";
-import Button from "../components/common/Button";
+import { useRegisterController } from "../../controllers/useRegisterController";
+import SocialLogin from "../../components/common/SocialLogin";
+import Input from "../../components/common/Input";
+import PasswordInput from "../../components/common/PasswordInput";
+import Button from "../../components/common/Button";
 const RegisterPage = () => {
 	const { formData, loading, message, handleChange, handleRegister } = useRegisterController();
 

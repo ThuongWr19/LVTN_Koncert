@@ -1,6 +1,6 @@
 import { ShieldAlert } from "lucide-react";
 import { useLocation, Navigate } from "react-router-dom";
-import { useVerifyOtpController } from "../controllers/useVerifyOtpController";
+import { useVerifyOtpController } from "../../controllers/useVerifyOtpController";
 
 const VerifyOtpPage = () => {
 	const location = useLocation();
@@ -40,7 +40,12 @@ const VerifyOtpPage = () => {
 							<span className="font-semibold text-gray-800">{email}</span>
 						</p>
 
-						{message.text && <div className={`p-3 rounded-lg mb-6 text-sm font-medium border ${message.type === "error" ? "bg-red-50 text-red-600 border-red-100" : "bg-emerald-50 text-emerald-600 border-emerald-100"}`}>{message.text}</div>}
+						{message.text && (
+							<div
+								className={`p-3 rounded-lg mb-6 text-sm font-medium border ${message.type === "error" ? "bg-red-50 text-red-600 border-red-100" : "bg-emerald-50 text-emerald-600 border-emerald-100"}`}>
+								{message.text}
+							</div>
+						)}
 
 						<form
 							className="space-y-5"

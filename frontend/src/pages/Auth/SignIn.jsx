@@ -1,13 +1,13 @@
 import { Mail, Lock } from "lucide-react";
 import { Link } from "react-router-dom";
-import { useLoginController } from "../controllers/useLoginController";
-import SocialLogin from "../components/common/SocialLogin";
-import Input from "../components/common/Input";
-import PasswordInput from "../components/common/PasswordInput";
-import Button from "../components/common/Button";
+import { useLogin } from "./hooks/useLogin";
+import SocialLogin from "../../components/common/SocialLogin";
+import Input from "../../components/common/Input";
+import PasswordInput from "../../components/common/PasswordInput";
+import Button from "../../components/common/Button";
 
 const LoginPage = () => {
-	const { formData, loading, error, handleChange, handleLogin } = useLoginController();
+	const { formData, loading, error, handleChange, handleLogin } = useLogin();
 
 	return (
 		<div className=" bg-[#d9f8ef] flex items-center justify-center md:p-3 font-sans min-h-180">
