@@ -1,132 +1,145 @@
 import mongoose from "mongoose";
 
 const eventSchema = new mongoose.Schema({
-	orgId: { type: mongoose.Schema.Types.ObjectId, ref: "Organization", required: true },
-	name: { type: String, required: true },
-	description: String,
-	categoryId: { type: mongoose.Schema.Types.ObjectId, ref: "Category" },
-	venueId: { type: mongoose.Schema.Types.ObjectId, ref: "Venue" },
-	eventType: { type: String, enum: ["single", "recurring"], default: "single" },
-	isHybrid: { type: Boolean, default: false },
-	startDate: { type: Date, required: true },
-	endDate: { type: Date, required: true },
-	imageUrl: String,
-	visibility: { type: String, enum: ["public", "unlisted"], default: "public" },
-	status: { type: String, enum: ["draft", "pending", "published", "locked", "cancelled", "completed", "removed"], default: "draft" },
-	lockedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
-	lockedReason: String,
-	cancellationReason: String,
-	createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
-	createdAt: { type: Date, default: Date.now },
-	updatedAt: { type: Date, default: Date.now },
+    orgId: { type: mongoose.Schema.Types.ObjectId, ref: "Organization", required: true },
+    name: { type: String, required: true },
+    description: String,
+    categoryId: { type: mongoose.Schema.Types.ObjectId, ref: "Category" },
+    venueId: { type: mongoose.Schema.Types.ObjectId, ref: "Venue" },
+    eventType: { type: String, enum: ["single", "recurring"], default: "single" },
+    // isHybrid: { type: Boolean, default: false },
+    startDate: { type: Date, required: true },
+    endDate: { type: Date, required: true },
+    imageUrl: String,
+    visibility: { type: String, enum: ["public", "unlisted"], default: "public" },
+    status: {
+        type: String,
+        enum: ["draft", "pending", "published", "locked", "cancelled", "completed", "removed"],
+        default: "draft",
+    },
+    lockedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    lockedReason: String,
+    cancellationReason: String,
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    createdAt: { type: Date, default: Date.now },
+    updatedAt: { type: Date, default: Date.now },
+    isFeatured: { type: Boolean, default: false },
 });
 
 const ticketTypeSchema = new mongoose.Schema({
-	eventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event", required: true },
-	name: { type: String, required: true },
-	description: String,
-	price: { type: Number, required: true },
-	quantity: { type: Number, required: true },
-	minPerOrder: { type: Number, default: 1 },
-	maxPerOrder: { type: Number },
-	saleStart: { type: Date, required: true },
-	saleEnd: { type: Date, required: true },
-	status: { type: String, enum: ["available", "hidden", "locked"], default: "available" },
-	isEarlyBird: { type: Boolean, default: false },
-	earlyBirdEnd: Date,
-	createdAt: { type: Date, default: Date.now },
-	updatedAt: { type: Date, default: Date.now },
+    eventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event", required: true },
+    name: { type: String, required: true },
+    description: String,
+    price: { type: Number, required: true },
+    quantity: { type: Number, required: true },
+    minPerOrder: { type: Number, default: 1 },
+    maxPerOrder: { type: Number },
+    saleStart: { type: Date, required: true },
+    saleEnd: { type: Date, required: true },
+    status: { type: String, enum: ["available", "hidden", "locked"], default: "available" },
+    isEarlyBird: { type: Boolean, default: false },
+    earlyBirdEnd: Date,
+    createdAt: { type: Date, default: Date.now },
+    updatedAt: { type: Date, default: Date.now },
 });
 
 const seatingChartSchema = new mongoose.Schema({
-	eventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event", required: true, unique: true },
-	venueId: { type: mongoose.Schema.Types.ObjectId, ref: "Venue" },
-	externalSeatmapId: String,
-	backgroundImage: String,
-	createdAt: { type: Date, default: Date.now },
+    eventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event", required: true, unique: true },
+    venueId: { type: mongoose.Schema.Types.ObjectId, ref: "Venue" },
+    externalSeatmapId: String,
+    backgroundImage: String,
+    createdAt: { type: Date, default: Date.now },
 });
 
 const sectionSchema = new mongoose.Schema({
-	chartId: { type: mongoose.Schema.Types.ObjectId, ref: "SeatingChart", required: true },
-	name: String,
-	color: String,
-	ticketTypeId: { type: mongoose.Schema.Types.ObjectId, ref: "TicketType" },
-	seatingType: { type: String, enum: ["reserved", "general_admission"], default: "reserved" },
-	capacity: Number,
-	positionX: Number,
-	positionY: Number,
-	width: Number,
-	height: Number,
+    chartId: { type: mongoose.Schema.Types.ObjectId, ref: "SeatingChart", required: true },
+    name: String,
+    color: String,
+    ticketTypeId: { type: mongoose.Schema.Types.ObjectId, ref: "TicketType" },
+    seatingType: { type: String, enum: ["reserved", "general_admission"], default: "reserved" },
+    capacity: Number,
+    positionX: Number,
+    positionY: Number,
+    width: Number,
+    height: Number,
 });
 
 const rowSchema = new mongoose.Schema({
-	sectionId: { type: mongoose.Schema.Types.ObjectId, ref: "Section", required: true },
-	label: String,
-	positionYOffset: Number,
+    sectionId: { type: mongoose.Schema.Types.ObjectId, ref: "Section", required: true },
+    label: String,
+    positionYOffset: Number,
 });
 
 const seatSchema = new mongoose.Schema({
-	rowId: { type: mongoose.Schema.Types.ObjectId, ref: "Row", required: true },
-	label: String,
-	status: { type: String, enum: ["available", "reserved", "sold", "unavailable", "held"], default: "available" },
-	positionXOffset: Number,
-	externalSeatId: String,
-	heldBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
-	heldExpiresAt: Date,
+    rowId: { type: mongoose.Schema.Types.ObjectId, ref: "Row", required: true },
+    label: String,
+    status: { type: String, enum: ["available", "reserved", "sold", "unavailable", "held"], default: "available" },
+    positionXOffset: Number,
+    externalSeatId: String,
+    heldBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    heldExpiresAt: Date,
 });
 
 const guestListSchema = new mongoose.Schema({
-	eventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event", required: true },
-	ticketTypeId: { type: mongoose.Schema.Types.ObjectId, ref: "TicketType", required: true },
-	name: { type: String, required: true },
-	email: { type: String, required: true },
-	phone: String,
-	invitationSent: { type: Boolean, default: false },
-	ticketIssued: { type: Boolean, default: false },
-	createdAt: { type: Date, default: Date.now },
+    eventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event", required: true },
+    ticketTypeId: { type: mongoose.Schema.Types.ObjectId, ref: "TicketType", required: true },
+    name: { type: String, required: true },
+    email: { type: String, required: true },
+    phone: String,
+    invitationSent: { type: Boolean, default: false },
+    ticketIssued: { type: Boolean, default: false },
+    createdAt: { type: Date, default: Date.now },
 });
 
 const promoSchema = new mongoose.Schema({
-	eventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event", required: true },
-	code: { type: String, required: true, unique: true },
-	discountType: { type: String, enum: ["percentage", "fixed"], required: true },
-	discountValue: { type: Number, required: true },
-	maxUses: { type: Number, default: 1 },
-	usedCount: { type: Number, default: 0 },
-	validFrom: { type: Date, required: true },
-	validUntil: { type: Date, required: true },
-	applicableTicketTypes: { type: mongoose.Schema.Types.ObjectId, ref: "TicketType" },
-	createdAt: { type: Date, default: Date.now },
+    eventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event", required: true },
+    code: { type: String, required: true, unique: true },
+    discountType: { type: String, enum: ["percentage", "fixed"], required: true },
+    discountValue: { type: Number, required: true },
+    maxUses: { type: Number, default: 1 },
+    usedCount: { type: Number, default: 0 },
+    validFrom: { type: Date, required: true },
+    validUntil: { type: Date, required: true },
+    applicableTicketTypes: { type: mongoose.Schema.Types.ObjectId, ref: "TicketType" },
+    createdAt: { type: Date, default: Date.now },
 });
 
 const refundRequestSchema = new mongoose.Schema({
-	ticketId: { type: mongoose.Schema.Types.ObjectId, ref: "Ticket", required: true },
-	userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
-	refundAmount: { type: Number, required: true },
-	reason: String,
-	status: { type: String, enum: ["pending", "approved", "rejected"], default: "pending" },
-	approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
-	approvedAt: Date,
-	rejectionReason: String,
-	createdAt: { type: Date, default: Date.now },
+    ticketId: { type: mongoose.Schema.Types.ObjectId, ref: "Ticket", required: true },
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    refundAmount: { type: Number, required: true },
+    reason: String,
+    status: { type: String, enum: ["pending", "approved", "rejected"], default: "pending" },
+    approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    approvedAt: Date,
+    rejectionReason: String,
+    createdAt: { type: Date, default: Date.now },
 });
 
 const eventGateSchema = new mongoose.Schema({
-	eventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event", required: true },
-	gateName: { type: String, required: true },
+    eventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event", required: true },
+    gateName: { type: String, required: true },
 });
 
 const gateAssignmentSchema = new mongoose.Schema({
-	gateId: { type: mongoose.Schema.Types.ObjectId, ref: "EventGate", required: true },
-	staffUserId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
-	createdAt: { type: Date, default: Date.now },
+    gateId: { type: mongoose.Schema.Types.ObjectId, ref: "EventGate", required: true },
+    staffUserId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    createdAt: { type: Date, default: Date.now },
 });
 
 const eventAssignmentSchema = new mongoose.Schema({
-	eventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event", required: true },
-	managerId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
-	assignedAt: { type: Date, default: Date.now },
+    eventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event", required: true },
+    managerId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    assignedAt: { type: Date, default: Date.now },
 });
+
+const eventArtistSchema = new mongoose.Schema(
+    {
+        eventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event", required: true },
+        artistId: { type: mongoose.Schema.Types.ObjectId, ref: "Artist", required: true },
+    },
+    { timestamps: true },
+);
 
 export const Event = mongoose.model("Event", eventSchema);
 export const TicketType = mongoose.model("TicketType", ticketTypeSchema);
@@ -140,3 +153,4 @@ export const RefundRequest = mongoose.model("RefundRequest", refundRequestSchema
 export const EventGate = mongoose.model("EventGate", eventGateSchema);
 export const GateAssignment = mongoose.model("GateAssignment", gateAssignmentSchema);
 export const EventAssignment = mongoose.model("EventAssignment", eventAssignmentSchema);
+export const EventArtist = mongoose.model("EventArtist", eventArtistSchema);

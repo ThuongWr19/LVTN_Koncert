@@ -1,6 +1,6 @@
 import { ShieldAlert, Lock, ShieldCheck, ArrowLeft } from "lucide-react";
 import { Link, useLocation, Navigate } from "react-router-dom";
-import { useResetPasswordController } from "../../controllers/useResetPasswordController";
+import { useResetPassword } from "./hooks/useResetPassword";
 import Input from "../../components/common/Input";
 import PasswordInput from "../../components/common/PasswordInput";
 import Button from "../../components/common/Button";
@@ -9,7 +9,7 @@ const ResetPasswordPage = () => {
 	const location = useLocation();
 	const email = location.state?.email;
 
-	const { formData, loading, message, handleChange, handleSubmit } = useResetPasswordController(email || "");
+	const { formData, loading, message, handleChange, handleSubmit } = useResetPassword(email || "");
 
 	if (!email)
 		return (

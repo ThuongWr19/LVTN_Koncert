@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { adminService } from "../../../services/adminService";
+import { adminService } from "../../../services/adminService.js";
 
 export const useEventApproval = (defaultTab) => {
 	// 1. Quản lý State dữ liệu
@@ -31,7 +31,7 @@ export const useEventApproval = (defaultTab) => {
 								name: e.name,
 								organizer: e.orgId?.name || "Không xác định",
 								creator: e.createdBy?.email || "Không xác định",
-								startDate: e.startDate ? new Date(e.startDate).toLocaleDateString("vi-VN") : "N/A",
+								startDate: e.startDate,
 								status: e.status || "unknown",
 								raw: e,
 							}))

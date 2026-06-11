@@ -55,14 +55,24 @@ const EventApprovalPage = () => {
 					/>
 				</div>
 				<div className="flex gap-2 bg-gray-100 p-1 rounded-lg">
-					{["All", "pending", "published", "locked", "cancelled"].map((status) => (
+					{["All", "pending", "published", "locked", "cancelled", "draft"].map((status) => (
 						<button
 							key={status}
 							onClick={() => setStatusFilter(status)}
 							className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${
 								statusFilter.toLowerCase() === status.toLowerCase() ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700 hover:bg-gray-200"
 							}`}>
-							{status === "All" ? "Tất cả" : status === "pending" ? "Chờ duyệt" : status === "published" ? "Đang diễn ra" : status === "locked" ? "Bị khóa" : "Đã hủy"}
+							{status === "All"
+								? "Tất cả"
+								: status === "pending"
+									? "Chờ duyệt"
+									: status === "published"
+										? "Đang diễn ra"
+										: status === "locked"
+											? "Bị khóa"
+											: status === "draft"
+												? "Bản nháp"
+												: "Đã hủy"}
 						</button>
 					))}
 				</div>
@@ -118,9 +128,19 @@ const EventApprovalPage = () => {
 														? "bg-green-100 text-green-700"
 														: event.status === "locked"
 															? "bg-red-100 text-red-700"
-															: "bg-gray-100 text-gray-700"
+															: event.status === "draft"
+																? "bg-gray-200 text-gray-800"
+																: "bg-gray-100 text-gray-700"
 											}`}>
-											{event.status === "pending" ? "Chờ duyệt" : event.status === "published" ? "Đang diễn ra" : event.status === "locked" ? "Bị khóa" : "Đã hủy"}
+											{event.status === "pending"
+												? "Chờ duyệt"
+												: event.status === "published"
+													? "Đang diễn ra"
+													: event.status === "locked"
+														? "Bị khóa"
+														: event.status === "draft"
+															? "Bản nháp"
+															: "Đã hủy"}
 										</span>
 									</td>
 									<td className="px-6 py-4 text-right space-x-2">
@@ -295,13 +315,16 @@ const EventApprovalPage = () => {
 											{selectedEvent.status === "pending" && <span className="w-1.5 h-1.5 rounded-full bg-yellow-500 mr-1.5"></span>}
 											{selectedEvent.status === "published" && <span className="w-1.5 h-1.5 rounded-full bg-green-500 mr-1.5"></span>}
 											{selectedEvent.status === "locked" && <span className="w-1.5 h-1.5 rounded-full bg-red-500 mr-1.5"></span>}
+											{selectedEvent.status === "draft" && <span className="w-1.5 h-1.5 rounded-full bg-gray-500 mr-1.5"></span>}
 											{selectedEvent.status === "pending"
 												? "Chờ duyệt"
 												: selectedEvent.status === "published"
 													? "Đang diễn ra"
 													: selectedEvent.status === "locked"
 														? "Bị khóa"
-														: "Đã hủy"}
+														: selectedEvent.status === "draft"
+															? "Bản nháp"
+															: "Đã hủy"}
 										</span>
 									</div>
 									<div className="mt-3 w-full space-y-2">

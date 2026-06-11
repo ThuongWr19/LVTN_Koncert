@@ -1,7 +1,9 @@
-import { Event, TicketType, SeatingChart, PromoCode, GuestList } from "./event.model.js";
+import { Event, TicketType, SeatingChart, PromoCode, GuestList, EventArtist } from "./event.model.js";
 import { Ticket } from "../tickets/ticket.model.js";
 import { EventAssignment } from "./event.model.js";
-import { AuditLog } from "../admin/admin.model.js";
+import { AuditLog, Venue } from "../admin/admin.model.js";
+import { Artist } from "../artists/artist.model.js";
+import mongoose from "mongoose";
 
 //[GET] /organizer/events/
 export const getOrgEvents = async (req, res) => {
@@ -18,7 +20,7 @@ export const getOrgEvents = async (req, res) => {
 			query._id = { $in: eventIds };
 		}
 		if (req.query.status) query.status = req.query.status;
-		const events = await Event.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit);
+		const events = await Event.find(query).populate("venueId", "name").sort({ createdAt: -1 }).skip(skip).limit(limit);
 		const total = await Event.countDocuments(query);
 		return res.status(200).json({ success: true, data: { events, total, page, limit } });
 	} catch (error) {
@@ -44,9 +46,11 @@ export const getEventDetail = async (req, res) => {
 
 //[POST] /organizer/events/
 export const createEvent = async (req, res) => {
+	const session = await mongoose.startSession();
+	session.startTransaction();
 	try {
 		const { orgId } = req.organizer;
-		const { name, description, categoryId, venueId, eventType, isHybrid, startDate, endDate, visibility } = req.body;
+		const { name, description, categoryId, venueId, eventType, isHybrid, startDate, endDate, visibility, artists } = req.body;
 
 		if (!name || !startDate || !endDate) return res.status(400).json({ success: false, message: "Tên và ngày bắt đầu/kết thúc là bắt buộc." });
 
@@ -54,40 +58,76 @@ export const createEvent = async (req, res) => {
 
 		const imageUrl = req.file ? req.file.path : "";
 
-		const event = await Event.create({
-			orgId,
-			name,
-			description,
-			categoryId,
-			venueId,
-			eventType: eventType || "single",
-			isHybrid: isHybrid || false,
-			startDate,
-			endDate,
-			imageUrl,
-			visibility: visibility || "public",
-			status: "draft",
-			createdBy: req.userId,
-		});
+		const event = await Event.create(
+			[
+				{
+					orgId,
+					name,
+					description,
+					categoryId,
+					venueId,
+					eventType: eventType || "single",
+					isHybrid: isHybrid || false,
+					startDate,
+					endDate,
+					imageUrl,
+					visibility: visibility || "public",
+					status: "draft",
+					createdBy: req.userId,
+				},
+			],
+			{ session },
+		);
+		const createdEvent = event[0];
 
-		return res.status(201).json({ success: true, data: { eventId: event._id } });
+		if (artists && Array.isArray(artists) && artists.length > 0) {
+			for (const art of artists) {
+				let artist;
+				if (art._id) {
+					artist = await Artist.findById(art._id).session(session);
+					if (!artist) continue;
+				} else if (art.name) {
+					artist = await Artist.findOne({ name: { $regex: `^${art.name.trim()}$`, $options: "1" } }).session(session);
+					if (!artist) {
+						const [newArtist] = await Artist.create([{ name: art.name.trim(), description: art.description || "", imageUrl: art.imageUrl || "" }], { session });
+						artist = newArtist;
+					}
+				}
+				if (artist) await EventArtist.create([{ eventId: createdEvent._id, artistId: artist._id }], { session });
+			}
+		}
+
+		await session.commitTransaction();
+		session.endSession();
+
+		return res.status(201).json({ success: true, data: { eventId: createdEvent._id } });
 	} catch (error) {
+		await session.abortTransaction();
+		session.endSession();
 		return res.status(500).json({ success: false, message: "Lỗi khởi tạo sự kiện.", error: error.message });
 	}
 };
 
 //[PUT] /organizer/events/:eventId
 export const updateEvent = async (req, res) => {
+	const session = await mongoose.startSession();
+	session.startTransaction();
 	try {
 		const event = req.event;
 		const { role } = req.organizer;
+		const { artists, ...updateData } = req.body;
 
 		const ticketsSold = await Ticket.countDocuments({
+			eventId: event._id,
 			orderItemId: { $exists: true },
 			status: { $in: ["active", "checked_in"] },
-		});
+		}).session(session);
 
-		if (ticketsSold > 0 && role !== "owner") return res.status(403).json({ success: false, message: "Sự kiện đã mở bán. Chỉ Owner mới được quyền điều chỉnh." });
+		if (ticketsSold > 0 && role !== "owner") {
+			await session.abortTransaction();
+			session.endSession();
+			return res.status(403).json({ success: false, message: "Sự kiện đã mở bán. Chỉ Owner mới được quyền điều chỉnh." });
+		}
 
 		const protectedFields = ["_id", "orgId", "createdBy", "createdAt"];
 		Object.keys(req.body).forEach((key) => {
@@ -99,8 +139,35 @@ export const updateEvent = async (req, res) => {
 		event.updatedAt = Date.now();
 		await event.save();
 
+		if (artists !== undefined) {
+			await EventArtist.deleteMany({ eventId: event._id }, { session });
+
+			if (Array.isArray(artists) && artists.length > 0) {
+				for (const art of artists) {
+					let artist;
+					if (art._id) artist = await Artist.findById(art._id).session(session);
+					else if (art.name) {
+						artist = await Artist.findOne({ name: { $regex: `^${art.name.trim()}$`, $options: "1" } }).session(session);
+						if (!artist) {
+							if (!artist) {
+								const [newArtist] = await Artist.create([{ name: art.name.trim(), description: art.description || "", imageUrl: art.imageUrl || "" }], { session });
+								artist = newArtist;
+							}
+						}
+						if (artist) {
+							await EventArtist.create([{ eventId: event._id, artistId: artist._id }], { session });
+						}
+					}
+				}
+			}
+		}
+
+		await session.commitTransaction();
+		session.endSession();
 		return res.status(200).json({ success: true, message: "Cập nhật sự kiện thành công." });
 	} catch (error) {
+		await session.abortTransaction();
+		session.endSession();
 		return res.status(500).json({ success: false, message: "Lỗi cập nhật sự kiện.", error: error.message });
 	}
 };

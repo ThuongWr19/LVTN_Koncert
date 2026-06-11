@@ -2,9 +2,11 @@ import { Link, useNavigate } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
 import { useState, useRef, useEffect } from "react";
 import { logout } from "../../store/slices/authSlice";
-import { User, LogOut, Settings, LayoutDashboard } from "lucide-react";
+import { User, LogOut, Settings, LayoutDashboard, Bell } from "lucide-react";
 import toaster from "react-hot-toast";
 import authService from "../../services/authService";
+import { USER_ROLES, DEFAULT_AVATAR } from "../../utils/constants";
+import notificationService from "../../services/notificationService";
 
 const Navbar = () => {
 	const { isAuthenticated, user } = useSelector((state) => state.auth);
@@ -12,6 +14,40 @@ const Navbar = () => {
 	const navigate = useNavigate();
 	const [dropdownOpen, setDropdownOpen] = useState(false);
 	const dropdownRef = useRef(null);
+	const [unreadCount, setUnreadCount] = useState(0);
+
+	useEffect(() => {
+		let isMounted = true;
+
+		const fetchUnreadCount = async () => {
+			if (!isAuthenticated) return;
+			try {
+				const response = await notificationService.getNotifications({ limit: 1, unreadOnly: true });
+				if (isMounted && response.data.success) {
+					setUnreadCount(response.data.data.unreadCount);
+				}
+			} catch (error) {
+				console.error("Lỗi lấy số thông báo chưa đọc:", error);
+			}
+		};
+
+		fetchUnreadCount();
+
+		const interval = setInterval(() => {
+			if (isMounted) fetchUnreadCount();
+		}, 30000);
+
+		const handleNotificationRead = () => {
+			if (isMounted) fetchUnreadCount();
+		};
+		window.addEventListener("notification-read", handleNotificationRead);
+
+		return () => {
+			isMounted = false;
+			clearInterval(interval);
+			window.removeEventListener("notification-read", handleNotificationRead);
+		};
+	}, [isAuthenticated]);
 
 	useEffect(() => {
 		const handleClickOutside = (event) => {
@@ -72,74 +108,87 @@ const Navbar = () => {
 
 				<div className="flex items-center gap-6">
 					{isAuthenticated ? (
-						<div
-							className="relative"
-							ref={dropdownRef}>
-							<button
-								onClick={() => setDropdownOpen(!dropdownOpen)}
-								className="flex items-center gap-2 text-sm font-bold text-gray-700 hover:text-[#1F7A54] transition-colors focus:outline-none">
-								<img
-									src={user?.avatarUrl ? user?.avatarUrl : "../../assets/images/user-avatar.png"}
-									alt=""
-									className="w-10 h-10 bg-emerald-100 text-emerald-800 rounded-full flex items-center justify-center border border-emerald-200 object-cover"
-								/>
+						<>
+							<Link
+								to="/account?tab=notifications"
+								className="relative text-gray-500 hover:text-white hover:bg-emerald-500 rounded-full p-2 transition-colors ">
+								<Bell className="w-5 h-5" />
+								{unreadCount > 0 && (
+									<span className="absolute top-1 right-0 bg-red-500 text-white text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center ">
+										{unreadCount > 9 ? "9+" : unreadCount}
+									</span>
+								)}
+							</Link>
 
-								<span className="hidden sm:block">{user?.full_name || "User"}</span>
-							</button>
+							<div
+								className="relative"
+								ref={dropdownRef}>
+								<button
+									onClick={() => setDropdownOpen(!dropdownOpen)}
+									className="flex items-center gap-2 text-sm font-bold text-gray-700 hover:text-[#1F7A54] transition-colors focus:outline-none">
+									<img
+										src={user?.avatarUrl || DEFAULT_AVATAR}
+										alt=""
+										className="w-10 h-10 bg-emerald-100 text-emerald-800 rounded-full flex items-center justify-center border border-emerald-200 object-cover"
+									/>
 
-							{dropdownOpen && (
-								<div className="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-lg border border-gray-100 py-2 z-50 animate-in fade-in slide-in-from-top-2">
-									<div className="px-4 py-2 border-b border-gray-100 mb-1">
-										<p className="text-xs text-gray-500 font-medium">Đăng nhập dưới tên</p>
-										<p className="text-sm font-bold text-gray-800 truncate">{user?.email}</p>
-									</div>
+									<span className="hidden sm:block">{user?.full_name || "User"}</span>
+								</button>
 
-									{user?.role === "admin" && (
+								{dropdownOpen && (
+									<div className="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-lg border border-gray-100 py-2 z-50 animate-in fade-in slide-in-from-top-2">
+										<div className="px-4 py-2 border-b border-gray-100 mb-1">
+											<p className="text-xs text-gray-500 font-medium">Đăng nhập dưới tên</p>
+											<p className="text-sm font-bold text-gray-800 truncate">{user?.email}</p>
+										</div>
+
+										{user?.role === USER_ROLES.ADMIN && (
+											<Link
+												to="/admin"
+												className="flex items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 hover:text-[#1F7A54] transition-colors"
+												onClick={() => setDropdownOpen(false)}>
+												<LayoutDashboard size={16} />
+												Dashboard Admin
+											</Link>
+										)}
+										{user?.role === USER_ROLES.ORGANIZER && (
+											<Link
+												to="/organizer"
+												className="flex items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 hover:text-[#1F7A54] transition-colors"
+												onClick={() => setDropdownOpen(false)}>
+												<LayoutDashboard size={16} />
+												Dashboard Organizer
+											</Link>
+										)}
+
 										<Link
-											to="/admin"
+											to="/account"
 											className="flex items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 hover:text-[#1F7A54] transition-colors"
 											onClick={() => setDropdownOpen(false)}>
-											<LayoutDashboard size={16} />
-											Dashboard Admin
+											<User size={16} />
+											Hồ sơ cá nhân
 										</Link>
-									)}
-									{user?.role === "organizer" && (
+
 										<Link
-											to="/organizer"
+											to="/settings"
 											className="flex items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 hover:text-[#1F7A54] transition-colors"
 											onClick={() => setDropdownOpen(false)}>
-											<LayoutDashboard size={16} />
-											Dashboard Organizer
+											<Settings size={16} />
+											Cài đặt
 										</Link>
-									)}
 
-									<Link
-										to="/account"
-										className="flex items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 hover:text-[#1F7A54] transition-colors"
-										onClick={() => setDropdownOpen(false)}>
-										<User size={16} />
-										Hồ sơ cá nhân
-									</Link>
-
-									<Link
-										to="/settings"
-										className="flex items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 hover:text-[#1F7A54] transition-colors"
-										onClick={() => setDropdownOpen(false)}>
-										<Settings size={16} />
-										Cài đặt
-									</Link>
-
-									<div className="border-t border-gray-100 mt-1 pt-1">
-										<button
-											onClick={handleLogout}
-											className="flex items-center gap-3 px-4 py-2 text-sm text-red-600 hover:bg-red-50 w-full text-left transition-colors">
-											<LogOut size={16} />
-											Đăng xuất
-										</button>
+										<div className="border-t border-gray-100 mt-1 pt-1">
+											<button
+												onClick={handleLogout}
+												className="flex items-center gap-3 px-4 py-2 text-sm text-red-600 hover:bg-red-50 w-full text-left transition-colors">
+												<LogOut size={16} />
+												Đăng xuất
+											</button>
+										</div>
 									</div>
-								</div>
-							)}
-						</div>
+								)}
+							</div>
+						</>
 					) : (
 						<Link
 							to="/signin"

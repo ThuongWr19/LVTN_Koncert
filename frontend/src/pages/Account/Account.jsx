@@ -1,16 +1,28 @@
 import { useState, useEffect, useCallback } from "react";
+import { useLocation } from "react-router-dom";
 import toast from "react-hot-toast";
 import Sidebar from "./components/Sidebar";
 import ProfileContent from "./components/ProfileContent";
 import TicketsContent from "./components/TicketsContent";
 import ArtistFollowContent from "./components/ArtistFollowContent";
 import TransactionContent from "./components/TransactionContent";
+import NotificationsContent from "./components/NotificationsContent";
 import userServices from "../../services/userServices";
 
 const AccountPage = () => {
+	const location = useLocation();
 	const [activeTabId, setActiveTabId] = useState("profile");
 	const [userProfile, setUserProfile] = useState(null);
 	const [loading, setLoading] = useState(true);
+
+	useEffect(() => {
+		const params = new URLSearchParams(location.search);
+		const tab = params.get("tab");
+		const validTabs = ["profile", "tickets", "artists-follow", "transactions", "notifications"];
+
+		// eslint-disable-next-line react-hooks/set-state-in-effect
+		if (tab && validTabs.includes(tab)) setActiveTabId(tab);
+	}, [location.search]);
 
 	const fetchProfile = useCallback(async (isRefresh = false) => {
 		if (isRefresh) setLoading(false);
@@ -37,7 +49,9 @@ const AccountPage = () => {
 				const response = await userServices.getMe();
 				if (isMounted && response.data.success) setUserProfile(response.data.data);
 			} catch (error) {
-				toast.error("Không thể tải dữ liệu người dùng.");
+				if (error.response?.status !== 401) {
+					toast.error("Không thể tải dữ liệu người dùng.");
+				}
 				console.log("Lỗi lấy thông tin người dùng", error);
 			} finally {
 				if (isMounted) setLoading(false);
@@ -88,6 +102,8 @@ const AccountPage = () => {
 				return <ArtistFollowContent />;
 			case "transactions":
 				return <TransactionContent />;
+			case "notifications":
+				return <NotificationsContent />;
 			default:
 				return (
 					<ProfileContent

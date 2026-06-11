@@ -3,6 +3,7 @@ import { Users, CheckSquare, Clock, XCircle, FileText } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { adminService } from "../../services/adminService";
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from "recharts";
+import { formatDate } from "../../utils/formatters";
 
 const DashboardPage = () => {
 	const navigate = useNavigate();
@@ -202,7 +203,7 @@ const DashboardPage = () => {
 										className="border-b last:border-0 hover:bg-gray-50 transition-colors">
 										<td className="px-4 py-3 font-medium text-gray-800">{event.name}</td>
 										<td className="px-4 py-3 text-gray-600">{event.organizer}</td>
-										<td className="px-4 py-3 text-gray-600">{event.date}</td>
+										<td className="px-4 py-3 text-gray-600">{formatDate(event.date)}</td>
 										<td className="px-4 py-3 text-right">
 											<button
 												onClick={() => navigate("/admin/events")}

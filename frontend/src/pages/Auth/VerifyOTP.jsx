@@ -1,12 +1,12 @@
 import { ShieldAlert } from "lucide-react";
 import { useLocation, Navigate } from "react-router-dom";
-import { useVerifyOtpController } from "../../controllers/useVerifyOtpController";
+import { useVerifyOTP } from "./hooks/useVerifyOtp";
 
 const VerifyOtpPage = () => {
 	const location = useLocation();
 	const email = location.state?.email;
 
-	const { otpCode, setOtpCode, loading, message, handleVerify, handleResend } = useVerifyOtpController(email || "");
+	const { otpCode, setOtpCode, loading, message, handleVerify, handleResend } = useVerifyOTP(email || "");
 
 	if (!email) {
 		return (

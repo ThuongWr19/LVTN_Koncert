@@ -9,6 +9,7 @@ import {
 	toggleLockOrganization,
 	getAllEvents,
 	approveEvent,
+	toggleEventFeatured,
 	getVenues,
 	createVenue,
 	updateVenue,
@@ -24,7 +25,7 @@ import {
 	getDashboardStats,
 	updatePlatformFee,
 	getPlatformFees,
-	deletePlatformFee
+	deletePlatformFee,
 } from "./admin.controller.js";
 import { verifyToken, isAdmin } from "../../middleware/middleware.js";
 
@@ -44,6 +45,7 @@ router.put("/organizers/:orgId/lock", toggleLockOrganization);
 router.get("/events", getAllEvents);
 router.post("/events/:eventId/approve", approveEvent);
 router.put("/events/:eventId/lock", toggleLockEvent);
+router.put("/events/:eventId/featured", toggleEventFeatured);
 
 router.get("/venues", getVenues);
 router.post("/venues", createVenue);

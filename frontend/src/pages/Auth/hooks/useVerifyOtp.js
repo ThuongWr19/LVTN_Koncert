@@ -2,7 +2,7 @@ import { useState } from "react";
 import authService from "../../../services/authService";
 import { useNavigate } from "react-router-dom";
 
-export const useVerifyOtpController = (email) => {
+export const useVerifyOTP = (email) => {
 	const [otpCode, setOtpCode] = useState("");
 	const [loading, setLoading] = useState(false);
 	const [message, setMessage] = useState({ text: "", type: "" });

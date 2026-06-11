@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import authService from "../../../services/authService.js";
+import { isStrongPassword, doPasswordsMatch } from "../../../utils/validators";
 
-export const useResetPasswordController = (email) => {
+export const useResetPassword = (email) => {
 	const [formData, setFormData] = useState({
 		otpCode: "",
 		newPassword: "",
@@ -25,7 +26,9 @@ export const useResetPasswordController = (email) => {
 		const { otpCode, newPassword, confirmPassword } = formData;
 		if (!otpCode || !newPassword || !confirmPassword) return setMessage({ text: "Vui lòng nhập đủ thông tin!", type: "error" });
 
-		if (newPassword !== confirmPassword) return setMessage({ text: "Mật khẩu nhập lại không trùng khớp!", type: "error" });
+		if (!doPasswordsMatch(newPassword, confirmPassword)) return setMessage({ text: "Mật khẩu nhập lại không trùng khớp!", type: "error" });
+
+		if (!isStrongPassword(newPassword)) return setMessage({ text: "Mật khẩu mới không đủ mạnh (Cần 1 chữ hoa, 1 ký tự đặc biệt, tối thiểu 7 ký tự)!", type: "error" });
 		setLoading(true);
 		setMessage({ text: "", type: "" });
 

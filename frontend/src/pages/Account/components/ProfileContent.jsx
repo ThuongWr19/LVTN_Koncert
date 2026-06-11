@@ -8,6 +8,8 @@ import Input from "../../../components/common/Input";
 import PasswordInput from "../../../components/common/PasswordInput";
 import Button from "../../../components/common/Button";
 import { CaseSensitive, Mail, Phone } from "lucide-react";
+import { isValidPhone } from "../../../utils/validators";
+import { DEFAULT_AVATAR } from "../../../utils/constants";
 
 const ProfileContent = ({ user, refreshProfile }) => {
 	const fileInputRef = useRef(null);
@@ -16,7 +18,7 @@ const ProfileContent = ({ user, refreshProfile }) => {
 	const [isUpdatingProfile, setIsUpdatingProfile] = useState(false);
 	const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
 	const [selectedFile, setSelectedFile] = useState(null);
-	const [avatarPreview, setAvatarPreview] = useState(user?.avatarUrl || "https://www.nu.edu.eg/themes/custom/nu/assets/images/dummy-avatar.jpeg");
+	const [avatarPreview, setAvatarPreview] = useState(user?.avatarUrl || DEFAULT_AVATAR);
 
 	const getNames = (fullName) => {
 		if (!fullName) return { firstName: "", lastName: "" };
@@ -54,7 +56,7 @@ const ProfileContent = ({ user, refreshProfile }) => {
 		if (file) {
 			if (file.size > 10 * 1024 * 1024) {
 				toast.error("Kích thước file không được vượt quá 10MB");
-				e.target.value = null; 
+				e.target.value = null;
 				return;
 			}
 			setSelectedFile(file);
@@ -65,10 +67,14 @@ const ProfileContent = ({ user, refreshProfile }) => {
 	const handleSaveProfile = async (e) => {
 		e.preventDefault();
 		setIsUpdatingProfile(true);
-
+		if (formData.phone && !isValidPhone(formData.phone)) {
+			toast.error("Số điện thoại không hợp lệ!");
+			return;
+		}
 		try {
 			const submitData = new FormData();
 			const fullName = `${formData.lastName} ${formData.firstName}`.trim();
+
 			submitData.append("fullName", fullName);
 			submitData.append("phone", formData.phone);
 			if (selectedFile) submitData.append("avatar", selectedFile);

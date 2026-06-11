@@ -1,11 +1,11 @@
 import { Mail, ArrowLeft } from "lucide-react";
 import { Link } from "react-router-dom";
-import { useForgotPasswordController } from "./hooks/useForgotPassword";
+import { useForgotPassword } from "./hooks/useForgotPassword";
 import Input from "../../components/common/Input";
 import Button from "../../components/common/Button";
 
 const ForgotPasswordPage = () => {
-	const { email, setEmail, loading, message, handleSubmit } = useForgotPasswordController();
+	const { email, setEmail, loading, message, handleSubmit } = useForgotPassword();
 
 	return (
 		<div className="bg-[#d9f8ef] flex items-center justify-center p-2 md:p-3 font-sans h-180">

@@ -2,6 +2,7 @@ import axios from "axios";
 
 import { getAccessToken, setAccessToken, removeAccessToken } from "../utils/localStorage";
 import { API_BASE_URL } from "../utils/constants";
+
 const axiosInstance = axios.create({
 	baseURL: API_BASE_URL,
 	withCredentials: true,

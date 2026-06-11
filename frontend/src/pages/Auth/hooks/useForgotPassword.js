@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import authService from "../../../services/authService.js";
 
-export const useForgotPasswordController = () => {
+export const useForgotPassword = () => {
 	const [email, setEmail] = useState("");
 	const [loading, setLoading] = useState(false);
 	const [message, setMessage] = useState({ text: "", type: "" });

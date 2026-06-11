@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from "react";
-import { Search, Filter, Lock, Unlock, X, Eye } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Search, Lock, Unlock, X, Eye } from "lucide-react";
 import { adminService } from "../../services/adminService";
 import { formatDate } from "../../utils/formatters";
 import { USER_ROLES } from "../../utils/constants";

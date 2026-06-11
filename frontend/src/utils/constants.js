@@ -1,32 +1,32 @@
 export const USER_ROLES = {
-	CUSTOMER: "customer",
-	ORGANIZER: "organizer",
-	ADMIN: "admin",
+    CUSTOMER: "customer",
+    ORGANIZER: "organizer",
+    ADMIN: "admin",
 };
 
 export const TICKET_STATUS = {
-	ACTIVE: "active",
-	CHECKED_IN: "checked_in",
-	CANCELLED: "cancelled",
-	TRANSFERRED: "transferred",
-	LISTED: "listed",
+    ACTIVE: "active",
+    CHECKED_IN: "checked_in",
+    CANCELLED: "cancelled",
+    TRANSFERRED: "transferred",
+    LISTED: "listed",
 };
 
 export const EVENT_STATUS = {
-	DRAFT: "draft",
-	PENDING: "pending",
-	PUBLISHED: "published",
-	LOCKED: "locked",
-	CANCELLED: "cancelled",
-	COMPLETED: "completed",
-	REMOVED: "removed",
+    DRAFT: "draft",
+    PENDING: "pending",
+    PUBLISHED: "published",
+    LOCKED: "locked",
+    CANCELLED: "cancelled",
+    COMPLETED: "completed",
+    REMOVED: "removed",
 };
 
 export const ORGANIZATION_STATUS = {
-	PENDING: "pending",
-	APPROVED: "approved",
-	REJECTED: "rejected",
-	LOCKED: "locked",
+    PENDING: "pending",
+    APPROVED: "approved",
+    REJECTED: "rejected",
+    LOCKED: "locked",
 };
 
 export const DEFAULT_AVATAR = "/src/assets/images/user-avatar.png";

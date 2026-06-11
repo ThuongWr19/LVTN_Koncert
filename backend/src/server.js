@@ -10,7 +10,10 @@ import eventRoutes from "./modules/events/event.route.js";
 import organizerRoutes from "./modules/organizers/organizer.route.js";
 import userRoutes from "./modules/users/user.route.js";
 import ticketRoutes from "./modules/tickets/ticket.route.js";
-import { getSettings } from "./modules/admin/admin.controller.js";
+import notificationRoutes from "./modules/notifications/notification.route.js";
+import publicRoutes from "./modules/public/public.route.js";
+import artistRoutes from "./modules/artists/artist.route.js";
+import { getSettings, getCategories, getVenues } from "./modules/admin/admin.controller.js";
 import { checkMaintenanceMode } from "./middleware/middleware.js";
 dotenv.config();
 
@@ -34,12 +37,16 @@ app.use("/api/events", eventRoutes);
 app.use("/api/organizers", organizerRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/tickets", ticketRoutes);
+app.use("/api/notifications", notificationRoutes);
+app.use("/api/public", publicRoutes);
+app.use("/api/artists", artistRoutes);
 
 app.get("/api/settings", getSettings);
+app.get("/api/categories", getCategories);
+app.get("/api/venues", getVenues);
 app.get("/", (req, res) => {
 	res.json({ message: "API đã chạy" });
 });
-
 
 app.use((err, req, res, next) => {
 	if (err.code === "LIMIT_FILE_SIZE") {

@@ -5,6 +5,7 @@ import SocialLogin from "../../components/common/SocialLogin";
 import Input from "../../components/common/Input";
 import PasswordInput from "../../components/common/PasswordInput";
 import Button from "../../components/common/Button";
+import home3 from "../../assets/images/home-3.jpg";
 
 const LoginPage = () => {
 	const { formData, loading, error, handleChange, handleLogin } = useLogin();
@@ -16,7 +17,7 @@ const LoginPage = () => {
 					<div
 						className="absolute inset-0 bg-cover bg-center"
 						style={{
-							backgroundImage: "url('../../home-3.jpg')",
+							backgroundImage: `url(${home3})`,
 						}}></div>
 					<div className="absolute inset-0 bg-linear-to-t from-[#064e3b] to-transparent"></div>
 

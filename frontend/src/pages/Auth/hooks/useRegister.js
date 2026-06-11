@@ -1,8 +1,8 @@
 import { useState } from "react";
-import authService from "../services/authService.js";
+import authService from "../../../services/authService.js";
 import { useNavigate } from "react-router-dom";
-
-export const useRegisterController = () => {
+import { isValidPhone, isStrongPassword, doPasswordsMatch } from "../../../utils/validators.js";
+export const useRegister = () => {
 	const [formData, setFormData] = useState({
 		full_name: "",
 		email: "",
@@ -23,19 +23,16 @@ export const useRegisterController = () => {
 		e.preventDefault();
 		setMessage({ text: "", type: "" });
 
-		if (formData.password !== formData.confirmPassword) {
-			return setMessage({
-				text: "Mật khẩu nhập lại không khớp!",
-				type: "error",
-			});
+		if (!doPasswordsMatch(formData.password, formData.confirmPassword)) {
+			return setMessage({ text: "Mật khẩu nhập lại không khớp!", type: "error" });
 		}
 
-		const passwordRegex = /^(?=.*[A-Z])(?=.*[!@#$%^&*(),.?":{}|<>\-_]).{7,}$/;
-		if (!passwordRegex.test(formData.password)) {
-			return setMessage({
-				text: "Mật khẩu không đủ mạnh (Cần ít nhất 1 chữ hoa, 1 ký tự đặc biệt và tối thiểu 7 ký tự).",
-				type: "error",
-			});
+		if (!isStrongPassword(formData.password)) {
+			return setMessage({ text: "Mật khẩu phải có ít nhất 1 chữ hoa, 1 ký tự đặc biệt và tối thiểu 7 ký tự!", type: "error" });
+		}
+
+		if (!isValidPhone(formData.phone)) {
+			return setMessage({ text: "Số điện thoại không hợp lệ!", type: "error" });
 		}
 
 		setLoading(true);

@@ -1,7 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { DollarSign, Percent, Plus, Trash2, Shield, UserCircle, Calendar } from "lucide-react";
 import { adminService } from "../../../services/adminService";
-import { formatFeeValue, formatCurrency } from "../../../utils/formatters";
+import { formatFeeValue } from "../../../utils/formatters";
 
 const PlatformFeesPage = () => {
 	const [rules, setRules] = useState([]);
@@ -15,7 +15,7 @@ const PlatformFeesPage = () => {
 	const [organizations, setOrganizations] = useState([]);
 	const [events, setEvents] = useState([]);
 
-	const fetchFees = async () => {
+	const fetchFees = useCallback(async () => {
 		try {
 			const response = await adminService.getPlatformFees();
 			if (response && response.success && response.data) {
@@ -35,28 +35,35 @@ const PlatformFeesPage = () => {
 			console.error("Failed to fetch platform fees", error);
 			setRules([]);
 		}
-	};
+	}, []);
 
 	useEffect(() => {
-		fetchFees();
-		// Fetch orgs and events for dropdowns
-		const fetchDropdownData = async () => {
+		let isMounted = true;
+		const fetchData = async () => {
+			if (!isMounted) return;
+			await fetchFees();
 			try {
 				const [orgRes, eventRes] = await Promise.all([adminService.getAllOrganizations({ limit: 1000 }).catch(() => null), adminService.getEvents({ limit: 1000 }).catch(() => null)]);
 
-				if (orgRes?.success && orgRes.data?.organizers) {
-					setOrganizations(orgRes.data.organizers);
-				}
+				if (isMounted) {
+					if (orgRes?.success && orgRes.data?.organizers) {
+						setOrganizations(orgRes.data.organizers);
+					}
 
-				if (eventRes?.success && eventRes.data?.events) {
-					setEvents(eventRes.data.events);
+					if (eventRes?.success && eventRes.data?.events) {
+						setEvents(eventRes.data.events);
+					}
 				}
 			} catch (error) {
 				console.warn("Failed to load orgs or events", error);
 			}
 		};
-		fetchDropdownData();
-	}, []);
+		fetchData();
+
+		return () => {
+			isMounted = false;
+		};
+	}, [fetchFees]);
 
 	const handleCreateRule = async (e) => {
 		e.preventDefault();

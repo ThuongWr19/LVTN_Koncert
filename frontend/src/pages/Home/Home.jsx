@@ -1,11 +1,40 @@
+import { useState, useEffect } from "react";
 import { FiSearch, FiMapPin, FiArrowRight } from "react-icons/fi";
-import Footer from "../components/layout/Footer";
-import EventCard from "../components/event/EventCard";
-import Newsletter from "../components/layout/NewsLetter";
-import home1 from "../assets/images/home-1.jpg";
-import home2 from "../assets/images/home-2.jpg";
-import home3 from "../assets/images/home-3.jpg";
+import Footer from "../../components/layout/Footer";
+import EventCard from "./components/EventCard";
+import Newsletter from "./components/NewsLetter";
+import publicService from "../../services/publicService";
+import LoadingSpinner from "../../components/common/LoadingSpinner";
+import { formatDate } from "../../utils/formatters";
+
+import home1 from "../../assets/images/home-1.jpg";
+import home2 from "../../assets/images/home-2.jpg";
+import home3 from "../../assets/images/home-3.jpg";
+
 const HomePage = () => {
+	const [featuredEvents, setFeaturedEvents] = useState([]);
+	const [upcommingEvents, setUpcommingEvents] = useState([]);
+	const [loading, setLoading] = useState(true);
+
+	useEffect(() => {
+		const fetchEvents = async () => {
+			try {
+				setLoading(true);
+
+				const featuredResponse = await publicService.getEvents({ limit: 3, featured: true });
+				if (featuredResponse.data.success) setFeaturedEvents(featuredResponse.data.data.events);
+
+				const upcommingResponse = await publicService.getEvents({ limit: 4, upcomming: true });
+				if (upcommingResponse.data.success) setUpcommingEvents(upcommingResponse.data.data.events);
+			} catch (error) {
+				console.error("Lỗi tải sự kiện:", error);
+			} finally {
+				setLoading(false);
+			}
+		};
+		fetchEvents();
+	}, []);
+
 	return (
 		<div className="min-h-screen bg-[#F9FAFB] bg-[radial-gradient(#d1d5db_1px,transparent_1px)] bg-size-[20px_20px] flex flex-col">
 			<main className="grow">
@@ -82,30 +111,44 @@ const HomePage = () => {
 						<p className="text-gray-500 mb-10 text-sm max-w-xl">Những trải nghiệm được săn đón nhất trong tuần này. Cơ hội sở hữu những tấm vé cuối cùng.</p>
 
 						<div className="grid grid-cols-1 lg:grid-cols-2 grid-rows-1 gap-6">
-							<EventCard
-								image="https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?q=80&w=800"
-								tag="Âm nhạc"
-								title="Pop Wave festival"
-								venue="SVD ABC"
-								date="15 th 6"
-								className="lg:row-span-2 h-100 lg:h-full"
-							/>
-							<EventCard
-								image="https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?q=80&w=800"
-								tag="Âm nhạc"
-								title="Pop Wave festival"
-								venue="SVD ABC"
-								date="15 th 6"
-								className="h-72"
-							/>
-							<EventCard
-								image="https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?q=80&w=800"
-								tag="Âm nhạc"
-								title="Pop Wave festival"
-								venue="SVD ABC"
-								date="15 th 6"
-								className="h-72"
-							/>
+							{loading ? (
+								<div>
+									<LoadingSpinner />
+								</div>
+							) : (
+								<div>
+									{featuredEvents[0] && (
+										<EventCard
+											image={featuredEvents[0].imageUrl || "https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?q=80&w=800"}
+											tag="Âm nhạc"
+											title={featuredEvents[0].name}
+											venue={featuredEvents[0].venue}
+											date={formatDate(featuredEvents[0].startDate)}
+											className="lg:row-span-2 h-100 lg:h-full"
+										/>
+									)}
+									{featuredEvents[1] && (
+										<EventCard
+											image={featuredEvents[1].imageUrl || "https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?q=80&w=800"}
+											tag="Âm nhạc"
+											title={featuredEvents[1].name}
+											venue={featuredEvents[1].venue}
+											date={formatDate(featuredEvents[1].startDate)}
+											className="h-72"
+										/>
+									)}
+									{featuredEvents[2] && (
+										<EventCard
+											image={featuredEvents[2].imageUrl || "https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?q=80&w=800"}
+											tag="Âm nhạc"
+											title={featuredEvents[2].name}
+											venue={featuredEvents[2].venue}
+											date={formatDate(featuredEvents[2].startDate)}
+											className="h-72"
+										/>
+									)}
+								</div>
+							)}
 						</div>
 					</div>
 				</section>
@@ -156,43 +199,25 @@ const HomePage = () => {
 							</button>
 						</div>
 
-						<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-							<EventCard
-								image="https://images.unsplash.com/photo-1540039155733-d7696d4eb98b?q=80&w=500"
-								tag="Live Music"
-								title="The Eras Tour"
-								venue="Phố đi bộ Nguyễn Huệ"
-								date="Cuối tuần này"
-								className="h-64"
-							/>
-							<EventCard
-								image="https://images.unsplash.com/photo-1561489396-888724a1543d?q=80&w=500"
-								tag="Workshop"
-								tagColor="bg-blue-500/80"
-								title="AI & Tương lai"
-								venue="Trung tâm SECC"
-								date="25 Th6"
-								className="h-64"
-							/>
-							<EventCard
-								image="https://images.unsplash.com/photo-1514525253161-7a46d19cd819?q=80&w=500"
-								tag="Party"
-								tagColor="bg-fuchsia-500/80"
-								title="Neon Night"
-								venue="1900 Club"
-								date="30 Th6"
-								className="h-64"
-							/>
-							<EventCard
-								image="https://images.unsplash.com/photo-1461896836934-ffe607ba8211?q=80&w=500"
-								tag="Thể thao"
-								tagColor="bg-orange-500/80"
-								title="Marathon 2024"
-								venue="Hồ Gươm"
-								date="02 Th7"
-								className="h-64"
-							/>
-						</div>
+						{loading ? (
+							<div className="flex justify-center py-12">
+								<LoadingSpinner size="lg" />
+							</div>
+						) : (
+							<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+								{upcommingEvents.map((event) => (
+									<EventCard
+										key={event._id}
+										image={event.imageUrl || "https://images.unsplash.com/photo-1540039155733-d7696d4eb98b?q=80&w=500"}
+										tag="Sắp diễn ra"
+										title={event.name}
+										venue={event.venue}
+										date={formatDate(event.startDate)}
+										className="h-64"
+									/>
+								))}
+							</div>
+						)}
 					</div>
 				</section>
 

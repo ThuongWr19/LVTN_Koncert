@@ -1,12 +1,14 @@
 import { Mail, Lock, User, Phone, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
-import { useRegisterController } from "../../controllers/useRegisterController";
+import { useRegister } from "./hooks/useRegister";
 import SocialLogin from "../../components/common/SocialLogin";
 import Input from "../../components/common/Input";
 import PasswordInput from "../../components/common/PasswordInput";
 import Button from "../../components/common/Button";
+import home3 from "../../assets/images/home-3.jpg";
+
 const RegisterPage = () => {
-	const { formData, loading, message, handleChange, handleRegister } = useRegisterController();
+	const { formData, loading, message, handleChange, handleRegister } = useRegister();
 
 	return (
 		<div className=" bg-[#d9f8ef] flex items-center justify-center p-2 md:p-3 font-sans">
@@ -15,11 +17,11 @@ const RegisterPage = () => {
 					<div
 						className="absolute inset-0 bg-cover bg-center"
 						style={{
-							backgroundImage: "url('/home-3.jpg')",
+							backgroundImage: `url(${home3})`,
 						}}></div>
 					<div className="absolute inset-0 bg-linear-to-t from-[#064e3b] via-[#064e3b]/40 to-transparent"></div>
 
-					<div className="absolute bottom-0 left-0 p-12 text-white">
+					<div className="absolute bottom-0 left-0 p-8 text-white">
 						<span className="bg-[#1F7A54] text-white px-3 py-1.5 rounded-full text-[10px] font-bold tracking-widest mb-4 inline-block">TRẢI NGHIỆM ĐỈNH CAO</span>
 						<h1 className="text-4xl font-extrabold mb-4 leading-tight">
 							Săn vé cực chill, quẩy

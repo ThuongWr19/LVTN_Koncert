@@ -18,8 +18,12 @@ tags:
       description: Ban tổ chức – quản lý thông tin, thành viên
     - name: Event
       description: Quản lý sự kiện, hạng vé, mã giảm giá, khách mời
+    - name: Ticket
+      description: Vé và chuyển nhượng vé
     - name: User
       description: Quản lý thông tin cá nhân người dùng
+    - name: Notification
+      description: Thông báo hệ thống
 
 components:
     securitySchemes:
@@ -313,6 +317,23 @@ components:
                 role:
                     type: string
                     enum: [manager, staff]
+        OrganizationInfo:
+            type: object
+            properties:
+                orgId:
+                    type: string
+                name:
+                    type: string
+                taxCode:
+                    type: string
+                address:
+                    type: string
+                logoUrl:
+                    type: string
+                status:
+                    type: string
+                bankAccount:
+                    type: object
 
         # ---------- Event ----------
         CreateEventRequest:
@@ -440,6 +461,29 @@ components:
                 reason:
                     type: string
 
+        # ---------- Ticket ----------
+        GiftTicketRequest:
+            type: object
+            required: [toEmail]
+            properties:
+                toEmail:
+                    type: string
+        CancelTicketRequest:
+            type: object
+            properties:
+                reason:
+                    type: string
+        MockBuyTicketRequest:
+            type: object
+            required: [eventId, ticketTypeId]
+            properties:
+                eventId:
+                    type: string
+                ticketTypeId:
+                    type: string
+                seat:
+                    type: string
+
         # ---------- User ----------
         UpdateMeRequest:
             type: object
@@ -459,7 +503,29 @@ components:
                 confirmNewPassword:
                     type: string
 
-# ======================== PATHS ========================
+        # ---------- Notification ----------
+        Notification:
+            type: object
+            properties:
+                _id:
+                    type: string
+                userId:
+                    type: string
+                title:
+                    type: string
+                content:
+                    type: string
+                type:
+                    type: string
+                    enum: [system, event, ticket, organizer]
+                isRead:
+                    type: boolean
+                metadata:
+                    type: object
+                createdAt:
+                    type: string
+                    format: date-time
+
 paths:
     # ==================== AUTH ====================
     /auth/signup:
@@ -589,6 +655,16 @@ paths:
                     description: Đặt lại mật khẩu thành công
 
     # ==================== ADMIN ====================
+    /admin/dashboard/stats:
+        get:
+            tags: [Admin]
+            summary: Lấy số liệu thống kê tổng quan
+            security:
+                - BearerAuth: []
+            responses:
+                "200":
+                    description: Thành công
+
     /admin/users:
         get:
             tags: [Admin]
@@ -703,6 +779,29 @@ paths:
             responses:
                 "200":
                     description: Từ chối thành công
+
+    /admin/organizers:
+        get:
+            tags: [Admin]
+            summary: Lấy danh sách tổ chức đã được phê duyệt
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: status
+                  in: query
+                  schema:
+                      type: string
+                - name: page
+                  in: query
+                  schema:
+                      type: integer
+                - name: limit
+                  in: query
+                  schema:
+                      type: integer
+            responses:
+                "200":
+                    description: Danh sách tổ chức
 
     /admin/organizers/{orgId}/lock:
         put:
@@ -819,7 +918,6 @@ paths:
             responses:
                 "200":
                     description: Danh sách địa điểm
-
         post:
             tags: [Admin]
             summary: Tạo địa điểm mới
@@ -856,7 +954,6 @@ paths:
             responses:
                 "200":
                     description: Cập nhật thành công
-
         delete:
             tags: [Admin]
             summary: Xóa địa điểm (chỉ khi chưa có sự kiện nào dùng)
@@ -1007,35 +1104,6 @@ paths:
                                                 type: object
 
     /admin/settings:
-        put:
-            tags: [Admin]
-            summary: Cập nhật cài đặt hệ thống (chỉ admin)
-            security:
-                - BearerAuth: []
-            requestBody:
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            $ref: "#/components/schemas/UpdateSettingsRequest"
-            responses:
-                "200":
-                    description: Cập nhật thành công
-                    content:
-                        application/json:
-                            schema:
-                                type: object
-                                properties:
-                                    success:
-                                        type: boolean
-                                    message:
-                                        type: string
-                                    data:
-                                        $ref: "#/components/schemas/SystemSettings"
-                "400":
-                    description: Giá trị không hợp lệ (ví dụ platformFee ngoài 0-100)
-
-    /settings:
         get:
             tags: [Admin]
             summary: Lấy cài đặt hệ thống (công khai, không cần token)
@@ -1051,6 +1119,78 @@ paths:
                                         type: boolean
                                     data:
                                         $ref: "#/components/schemas/SystemSettings"
+        put:
+            tags: [Admin]
+            summary: Cập nhật cài đặt hệ thống (chỉ admin)
+            security:
+                - BearerAuth: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/UpdateSettingsRequest"
+            responses:
+                "200":
+                    description: Cập nhật thành công
+                "400":
+                    description: Giá trị không hợp lệ
+
+    /admin/platform/fees:
+        get:
+            tags: [Admin]
+            summary: Lấy danh sách cấu hình phí nền tảng
+            security:
+                - BearerAuth: []
+            responses:
+                "200":
+                    description: Danh sách cấu hình phí
+        put:
+            tags: [Admin]
+            summary: Cập nhật cấu hình phí nền tảng
+            security:
+                - BearerAuth: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            properties:
+                                type:
+                                    type: string
+                                    enum: [percentage, fixed]
+                                value:
+                                    type: number
+                                applyTo:
+                                    oneOf:
+                                        - type: string
+                                          enum: [all]
+                                        - type: object
+                                          properties:
+                                              orgId:
+                                                  type: string
+                                              eventId:
+                                                  type: string
+            responses:
+                "200":
+                    description: Cập nhật thành công
+
+    /admin/platform/fees/{id}:
+        delete:
+            tags: [Admin]
+            summary: Xóa quy tắc phí ngoại lệ
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            responses:
+                "200":
+                    description: Xóa thành công
 
     # ==================== ORGANIZER ====================
     /organizers/become:
@@ -1091,7 +1231,15 @@ paths:
             responses:
                 "200":
                     description: Thông tin tổ chức
-
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    success:
+                                        type: boolean
+                                    data:
+                                        $ref: "#/components/schemas/OrganizationInfo"
         put:
             tags: [Organizer]
             summary: Cập nhật thông tin tổ chức (chỉ owner)
@@ -1139,7 +1287,6 @@ paths:
             responses:
                 "200":
                     description: Danh sách thành viên
-
         post:
             tags: [Organizer]
             summary: Mời nhân viên/manager vào tổ chức (owner)
@@ -1216,7 +1363,6 @@ paths:
             responses:
                 "200":
                     description: Danh sách sự kiện
-
         post:
             tags: [Event]
             summary: Tạo sự kiện mới (draft)
@@ -1272,7 +1418,6 @@ paths:
             responses:
                 "200":
                     description: Chi tiết sự kiện
-
         put:
             tags: [Event]
             summary: Cập nhật sự kiện (chỉ manager/owner)
@@ -1357,7 +1502,6 @@ paths:
             responses:
                 "200":
                     description: Cập nhật thành công
-
         delete:
             tags: [Event]
             summary: Xóa hạng vé (nếu chưa có giao dịch thì xóa hẳn, nếu có thì chuyển sang locked)
@@ -1422,7 +1566,6 @@ paths:
             responses:
                 "200":
                     description: Danh sách promo
-
         post:
             tags: [Event]
             summary: Tạo mã giảm giá mới
@@ -1470,7 +1613,6 @@ paths:
             responses:
                 "200":
                     description: Cập nhật thành công
-
         delete:
             tags: [Event]
             summary: Xóa mã giảm giá
@@ -1609,7 +1751,7 @@ paths:
                   schema:
                       type: string
                 - name: ticketId
-                  in: path
+                  in: path route
                   required: true
                   schema:
                       type: string
@@ -1622,6 +1764,112 @@ paths:
             responses:
                 "200":
                     description: Khóa vé thành công
+
+    # ==================== TICKET ====================
+    /tickets/my-tickets:
+        get:
+            tags: [Ticket]
+            summary: Lấy danh sách vé của tôi (phân trang, lọc)
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: search
+                  in: query
+                  schema:
+                      type: string
+                - name: status
+                  in: query
+                  schema:
+                      type: string
+                      enum: [all, active, checked_in, cancelled, transferred]
+                - name: page
+                  in: query
+                  schema:
+                      type: integer
+                - name: limit
+                  in: query
+                  schema:
+                      type: integer
+            responses:
+                "200":
+                    description: Danh sách vé
+
+    /tickets/mock-buy:
+        post:
+            tags: [Ticket]
+            summary: [TEST]
+            security:
+                - BearerAuth: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/MockBuyTicketRequest"
+            responses:
+                "201":
+                    description: Tạo vé thành công
+
+    /tickets/{ticketId}:
+        get:
+            tags: [Ticket]
+            summary: Xem chi tiết vé (mã QR)
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: ticketId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            responses:
+                "200":
+                    description: Chi tiết vé
+                "403":
+                    description: Không phải chủ vé
+
+    /tickets/{ticketId}/cancel-request:
+        post:
+            tags: [Ticket]
+            summary: Gửi yêu cầu hủy vé (hoàn tiền)
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: ticketId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/CancelTicketRequest"
+            responses:
+                "200":
+                    description: Đã gửi yêu cầu
+
+    /tickets/{ticketId}/transfer/gift:
+        post:
+            tags: [Ticket]
+            summary: Tặng vé cho người khác
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: ticketId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/GiftTicketRequest"
+            responses:
+                "200":
+                    description: Đã gửi lời mời tặng vé
 
     # ==================== USER ====================
     /users/me:
@@ -1642,7 +1890,6 @@ paths:
                                         type: boolean
                                     data:
                                         $ref: "#/components/schemas/User"
-
         put:
             tags: [User]
             summary: Cập nhật thông tin cá nhân
@@ -1682,3 +1929,123 @@ paths:
                     description: Đổi mật khẩu thành công
                 "400":
                     description: Mật khẩu cũ sai hoặc mật khẩu mới không hợp lệ
+
+    # ==================== NOTIFICATION ====================
+    /notifications:
+        get:
+            tags: [Notification]
+            summary: Lấy danh sách thông báo của người dùng
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: page
+                  in: query
+                  schema:
+                      type: integer
+                      default: 1
+                - name: limit
+                  in: query
+                  schema:
+                      type: integer
+                      default: 20
+                - name: unreadOnly
+                  in: query
+                  schema:
+                      type: boolean
+                      default: false
+            responses:
+                "200":
+                    description: Danh sách thông báo
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    success:
+                                        type: boolean
+                                    data:
+                                        type: object
+                                        properties:
+                                            notifications:
+                                                type: array
+                                                items:
+                                                    $ref: "#/components/schemas/Notification"
+                                            total:
+                                                type: integer
+                                            page:
+                                                type: integer
+                                            limit:
+                                                type: integer
+                                            unreadCount:
+                                                type: integer
+
+    /notifications/{id}/read:
+        put:
+            tags: [Notification]
+            summary: Đánh dấu thông báo đã đọc
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            responses:
+                "200":
+                    description: Đánh dấu thành công
+
+    /notifications/read-all:
+        put:
+            tags: [Notification]
+            summary: Đánh dấu tất cả thông báo đã đọc
+            security:
+                - BearerAuth: []
+            responses:
+                "200":
+                    description: Đánh dấu thành công
+    /notifications/test:
+        post:
+            tags: [Notification]
+            summary: [TEST]
+            description: Endpoint chỉ dùng để test, tạo thông báo mẫu cho người dùng hiện tại
+            security:
+                - BearerAuth: []
+            requestBody:
+                required: false
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            properties:
+                                title:
+                                    type: string
+                                    description: Tiêu đề thông báo (tuỳ chọn)
+                                    example: "Test notification"
+                                content:
+                                    type: string
+                                    description: Nội dung thông báo (tuỳ chọn)
+                                    example: "This is a test notification from Koncert system."
+                                type:
+                                    type: string
+                                    enum: [system, event, ticket, organizer]
+                                    default: system
+                                    description: Loại thông báo
+            responses:
+                "201":
+                    description: Tạo thông báo test thành công
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    success:
+                                        type: boolean
+                                    message:
+                                        type: string
+                                    data:
+                                        $ref: "#/components/schemas/Notification"
+                "401":
+                    description: Chưa đăng nhập
+                "500":
+                    description: Lỗi server
