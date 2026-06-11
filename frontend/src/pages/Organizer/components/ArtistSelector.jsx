@@ -24,7 +24,7 @@ const ArtistSelector = ({ selectedArtists = [], onChange }) => {
     }, [combinedArtist, debouncedSearchTerm]);
 
     const handleToggle = (artist) => {
-        const isSelected = selectedArtists.some((a) => a._id === artist._id);
+        const isSelected = selectedArtists.some((a) => (a._id || a) === artist._id);
         if (isSelected) onChange(selectedArtists.filter((a) => a._id !== artist._id));
         else {
             onChange([
@@ -36,7 +36,7 @@ const ArtistSelector = ({ selectedArtists = [], onChange }) => {
 
     const handleRemove = (artistId, e) => {
         e.stopPropagation();
-        onChange(selectedArtists.filter((a) => a._id !== artistId));
+        onChange(selectedArtists.filter((a) => (a._id || a) !== artistId));
     };
 
     const handleAddNewArtist = async () => {
@@ -67,17 +67,21 @@ const ArtistSelector = ({ selectedArtists = [], onChange }) => {
 
     return (
         <div className="space-y-4">
-            {selectedArtists.length > 0 && (
-                <div className="flex flex-wrap gap-2 mb-3">
-                    {selectedArtists.map((artist) => (
+            <div className="flex flex-wrap gap-4">
+                {selectedArtists.map((artist) => {
+                    const artistId = artist._id || artist;
+                    const fullArtist = combinedArtist.find((a) => a._id === artistId) || artist;
+                    const artistImg = fullArtist.imageUrl || fullArtist.avatar;
+
+                    return (
                         <div
-                            key={`selected-${artist._id}`}
+                            key={`selected-${artistId}`}
                             className="flex items-center gap-1.5 px-3 py-1.5 bg-[#2EB87E]/10 border border-[#2EB87E]/20 rounded-lg text-sm font-medium text-[#1F7A54] transition-all"
                         >
-                            {artist.imageUrl ? (
+                            {artistImg ? (
                                 <img
-                                    src={artist.imageUrl}
-                                    alt={artist.name}
+                                    src={artistImg}
+                                    alt={fullArtist.name}
                                     className="w-5 h-5 rounded-full object-cover"
                                 />
                             ) : (
@@ -85,18 +89,18 @@ const ArtistSelector = ({ selectedArtists = [], onChange }) => {
                                     <User className="w-3 h-3 text-[#1F7A54]" />
                                 </div>
                             )}
-                            <span>{artist.name}</span>
+                            <span>{fullArtist.name || "Đang tải..."}</span>
                             <button
                                 type="button"
-                                onClick={(e) => handleRemove(artist._id, e)}
+                                onClick={(e) => handleRemove(artistId, e)}
                                 className="p-0.5 hover:bg-[#2EB87E]/20 rounded-md transition-colors"
                             >
                                 <X className="w-3.5 h-3.5" />
                             </button>
                         </div>
-                    ))}
-                </div>
-            )}
+                    );
+                })}
+            </div>
 
             <div className="relative">
                 <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />

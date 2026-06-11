@@ -71,7 +71,9 @@ const CreateEventPage = () => {
                     const eventRes = await eventService.getEventById(id);
 
                     if (eventRes.data?.success) {
-                        const eventData = eventRes.data.data?.event || eventRes.data.data || eventRes.data;
+                        const responseData = eventRes.data.data;
+                        const eventData = responseData.event || responseData;
+                        const eventArtists = responseData.artists || [];
                         console.log("Dữ liệu sự kiện sau khi bóc tách:", eventData);
 
                         const formatDateTimeLocal = (dateString) => {
@@ -108,7 +110,11 @@ const CreateEventPage = () => {
                             startDate: formatDateTimeLocal(eventData.startDate),
                             endDate: formatDateTimeLocal(eventData.endDate),
                             visibility: eventData.visibility || "public",
-                            artists: eventData.artists || [],
+                            artists: eventArtists.map((a) => ({
+                                _id: a._id,
+                                name: a.name,
+                                imageUrl: a.imageUrl || a.avatar,
+                            })),
                         });
 
                         if (eventData.imageUrl) {
@@ -165,13 +171,7 @@ const CreateEventPage = () => {
 
             Object.keys(formData).forEach((key) => {
                 if (key === "artists") {
-                    if (formData.artists.length === 0 && isEditMode) data.append("artists", JSON.stringify([]));
-                    else {
-                        formData.artists.forEach((artist, index) => {
-                            data.append(`artists[${index}][_id]`, artist._id);
-                            data.append(`artists[${index}][name]`, artist.name);
-                        });
-                    }
+                    data.append("artists", JSON.stringify(formData.artists));
                 } else if (formData[key] !== "") {
                     data.append(key, formData[key]);
                 }

@@ -10,6 +10,7 @@ import {
     ChevronLeft,
     ChevronRight,
     Loader2,
+    Send,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
@@ -62,6 +63,19 @@ const EventsPage = () => {
     useEffect(() => {
         fetchEvents();
     }, []);
+
+    const handlePublishEvent = async (eventId) => {
+        if (!window.confirm("Bạn có chắc chắn muốn xuất bản sự kiện này không? (Cần có ít nhất 1 hạng vé)")) return;
+        try {
+            const response = await eventService.publishEvent(eventId);
+            if (response.data.success) {
+                toast.success("Đã xuất bản sự kiện thành công!");
+                fetchEvents();
+            }
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Không thể xuất bản sự kiện");
+        }
+    };
 
     const filteredEvents = events.filter((event) => {
         const matchesSearch = (event.name || "").toLowerCase().includes(searchTerm.toLowerCase());
@@ -215,6 +229,15 @@ const EventsPage = () => {
                                         </div>
 
                                         <div className="flex items-center gap-2 mt-4">
+                                            {event.status === "draft" && (
+                                                <button
+                                                    onClick={() => handlePublishEvent(event._id)}
+                                                    className="flex-1 py-1.5 border border-gray-200 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-900 transition-colors"
+                                                    title="Xuất bản sự kiện"
+                                                >
+                                                    Xuất bản
+                                                </button>
+                                            )}
                                             <button
                                                 onClick={() => navigate(`/organizer/events/${event._id}/tickets`)}
                                                 className="flex-1 py-1.5 border border-gray-200 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-900 transition-colors"
