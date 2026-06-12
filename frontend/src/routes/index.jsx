@@ -29,6 +29,8 @@ import NotFound from "../pages/NotFound/NotFound";
 import EventFormPage from "../pages/Organizer/EventFormPage.jsx";
 import EventTicketsPage from "../pages/Organizer/EventTicketsPage.jsx";
 import SeatmapDesigner from "../pages/Admin/SeatmapDesigner";
+import EventDetailPage from "../pages/Event/EventDetailPage.jsx";
+import SeatingChartPage from "../pages/Event/SeatingChartPage.jsx";
 
 export default function AppRoutes() {
     return (
@@ -82,6 +84,8 @@ export default function AppRoutes() {
 
             {/* Public home */}
             <Route path="/" element={<HomePage />} />
+            <Route path="/events/:id" element={<EventDetailPage />} />
+            <Route path="/events/:id/seating-chart" element={<SeatingChartPage />} />
 
             {/* 404 */}
             <Route path="*" element={<NotFound />} />

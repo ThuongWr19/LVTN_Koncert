@@ -1,15 +1,13 @@
 import { useState, useEffect } from "react";
-import { FiSearch, FiMapPin, FiArrowRight } from "react-icons/fi";
+import { ArrowRight } from "lucide-react";
 import Footer from "../../components/layout/Footer";
 import EventCard from "./components/EventCard";
 import Newsletter from "./components/NewsLetter";
+import FeaturedCarousel from "./components/FeaturedCarousel";
 import publicService from "../../services/publicService";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
-import { formatDate } from "../../utils/formatters";
 
-import home1 from "../../assets/images/home-1.jpg";
-import home2 from "../../assets/images/home-2.jpg";
-import home3 from "../../assets/images/home-3.jpg";
+import { formatDate } from "../../utils/formatters";
 
 const HomePage = () => {
     const [featuredEvents, setFeaturedEvents] = useState([]);
@@ -35,14 +33,16 @@ const HomePage = () => {
         fetchEvents();
     }, []);
 
+    console.log(featuredEvents);
+
     return (
-        <div className="min-h-screen bg-[#F9FAFB] bg-[radial-gradient(#d1d5db_1px,transparent_1px)] bg-size-[20px_20px] flex flex-col">
+        <div className="min-h-screen flex flex-col">
             <main className="grow">
-                <section className="relative w-full pt-16 pb-24 md:pt-24 md:pb-32 overflow-hidden bg-linear-to-br from-white/80 to-[#E8F5F1]/90 backdrop-blur-sm">
+                {/* <section className="relative w-full pt-16 pb-24 md:pt-24 md:pb-32 overflow-hidden backdrop-blur-sm">
                     <div className="max-w-6xl mx-auto px-4 md:px-8 relative z-10">
                         <div className="flex flex-col lg:flex-row items-center gap-12 lg:gap-8">
                             <div className="w-full lg:w-1/2 flex flex-col items-start">
-                                <h1 className="text-center md:text-left text-5xl md:text-6xl font-extrabold text-gray-900 leading-[1.1] mb-6 tracking-tight">
+                                <h1 className="text-center md:text-left text-4xl md:text-5xl font-extrabold text-gray-900 uppercase leading-[1.1] mb-6 tracking-tight">
                                     Sống trọn <br />
                                     <span className="text-[#1F7A54]">từng khoảnh khắc</span> <br />
                                     đỉnh cao.
@@ -101,64 +101,17 @@ const HomePage = () => {
                             </div>
                         </div>
                     </div>
-                </section>
+                </section> */}
 
-                <section className="py-20 bg-white/90 backdrop-blur-sm border-t border-gray-100">
-                    <div className="max-w-7xl mx-auto px-4 md:px-8">
-                        <h2 className="text-3xl font-black text-gray-900 mb-2 tracking-tight">Sự kiện nổi bật</h2>
-                        <p className="text-gray-500 mb-10 text-sm max-w-xl">
-                            Những trải nghiệm được săn đón nhất trong tuần này. Cơ hội sở hữu những tấm vé cuối cùng.
-                        </p>
-
-                        <div className="grid grid-cols-1 lg:grid-cols-2 grid-rows-1 gap-6">
-                            {loading ? (
-                                <div>
-                                    <LoadingSpinner />
-                                </div>
-                            ) : (
-                                <div>
-                                    {featuredEvents[0] && (
-                                        <EventCard
-                                            image={
-                                                featuredEvents[0].imageUrl ||
-                                                "https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?q=80&w=800"
-                                            }
-                                            tag="Âm nhạc"
-                                            title={featuredEvents[0].name}
-                                            venue={featuredEvents[0].venue}
-                                            date={formatDate(featuredEvents[0].startDate)}
-                                            className="lg:row-span-2 h-100 lg:h-full"
-                                        />
-                                    )}
-                                    {featuredEvents[1] && (
-                                        <EventCard
-                                            image={
-                                                featuredEvents[1].imageUrl ||
-                                                "https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?q=80&w=800"
-                                            }
-                                            tag="Âm nhạc"
-                                            title={featuredEvents[1].name}
-                                            venue={featuredEvents[1].venue}
-                                            date={formatDate(featuredEvents[1].startDate)}
-                                            className="h-72"
-                                        />
-                                    )}
-                                    {featuredEvents[2] && (
-                                        <EventCard
-                                            image={
-                                                featuredEvents[2].imageUrl ||
-                                                "https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?q=80&w=800"
-                                            }
-                                            tag="Âm nhạc"
-                                            title={featuredEvents[2].name}
-                                            venue={featuredEvents[2].venue}
-                                            date={formatDate(featuredEvents[2].startDate)}
-                                            className="h-72"
-                                        />
-                                    )}
-                                </div>
-                            )}
-                        </div>
+                <section className="mt-5 backdrop-blur-sm ">
+                    <div className="max-w-6xl mx-auto px-4">
+                        {loading ? (
+                            <div className="flex justify-center items-center">
+                                <LoadingSpinner />
+                            </div>
+                        ) : (
+                            <FeaturedCarousel events={featuredEvents} />
+                        )}
                     </div>
                 </section>
 
@@ -174,7 +127,7 @@ const HomePage = () => {
                                 </p>
                             </div>
                             <button className="text-[#1F7A54] font-bold text-sm hover:underline hidden md:flex items-center gap-1">
-                                Xem tất cả <FiArrowRight />
+                                Xem tất cả <ArrowRight />
                             </button>
                         </div>
 
@@ -244,7 +197,7 @@ const HomePage = () => {
                                 </p>
                             </div>
                             <button className="text-[#1F7A54] font-bold text-sm hover:underline hidden md:flex items-center gap-1">
-                                Khám phá thêm <FiArrowRight />
+                                Khám phá thêm <ArrowRight />
                             </button>
                         </div>
 
