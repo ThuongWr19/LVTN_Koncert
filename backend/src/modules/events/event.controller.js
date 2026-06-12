@@ -1,6 +1,6 @@
 import { Event, TicketType, SeatingChart, PromoCode, GuestList, EventArtist } from "./event.model.js";
 import { Ticket } from "../tickets/ticket.model.js";
-import { EventAssignment } from "./event.model.js";
+import { EventAssignment,Section } from "./event.model.js";
 import { AuditLog, Venue } from "../admin/admin.model.js";
 import { Artist } from "../artists/artist.model.js";
 import mongoose from "mongoose";
@@ -36,16 +36,21 @@ export const getOrgEvents = async (req, res) => {
 export const getEventDetail = async (req, res) => {
     try {
         const { eventId } = req.params;
-        const event = req.event;
+        const event = await Event.findById(eventId).populate("venueId");
 
         const ticketTypes = await TicketType.find({ eventId, status: { $ne: "hidden" } });
         const seatingChart = await SeatingChart.findOne({ eventId });
         const promos = await PromoCode.find({ eventId });
 
+        let sections = [];
+        if (seatingChart) {
+            sections = await Section.find({ chartId: seatingChart._id });
+        }
+
         const eventArtists = await EventArtist.find({ eventId }).populate("artistId");
         const artists = eventArtists.map((ea) => ea.artistId).filter(Boolean);
 
-        return res.status(200).json({ success: true, data: { event, ticketTypes, seatingChart, promos, artists } });
+        return res.status(200).json({ success: true, data: { event, ticketTypes, seatingChart,sections, promos, artists } });
     } catch (error) {
         return res.status(500).json({ success: false, message: "Lỗi lấy chi tiết sự kiện.", error: error.message });
     }
@@ -546,3 +551,32 @@ export const cancelEventByBTC = async (req, res) => {
         return res.status(500).json({ success: false, message: "Lỗi đóng sự kiện.", error: error.message });
     }
 };
+
+//[POST] /organizer/events/:eventId/seating/mapping
+export const mapTicketsToSections = async(req,res) => {
+    try {
+        const {eventId} = req.params;
+        const {mappings} = req.body;
+
+        let chart = await SeatingChart.findOne({ eventId });
+        if (!chart) {
+            chart = await SeatingChart.create({ eventId });
+        }
+
+        await Section.deleteMany({ chartId: chart._id });
+
+          if (mappings && mappings.length > 0) {
+            const sectionsToInsert = mappings.map(m => ({
+                chartId: chart._id,
+                name: m.sectionName,
+                ticketTypeId: m.ticketTypeId,
+                capacity: m.capacity || 0,
+                color: m.color || "#cccccc"
+            }));
+            await Section.insertMany(sectionsToInsert);
+        }
+            return res.status(200).json({ success: true, message: "Đã lưu map vé thành công." });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi lưu cấu hình map vé", error: error.message });
+    }
+}

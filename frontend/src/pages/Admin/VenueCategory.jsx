@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { MapPin, Tags, Plus, Edit2, Trash2, Search } from 'lucide-react';
 import { adminService } from '../../services/adminService';
+import { useNavigate } from 'react-router-dom';
 
 const VenueCategoryPage = () => {
+    const navigate = useNavigate();
     const [activeTab, setActiveTab] = useState('venues'); // 'venues' or 'categories'
     
     // Venues state
@@ -260,6 +262,13 @@ const VenueCategoryPage = () => {
                                                     <Edit2 className="w-4 h-4" />
                                                 </button>
                                                 <button 
+                                                    onClick={() => navigate(`/admin/venues/${venue.id || venue._id}/seatmap`)}
+                                                    className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors"
+                                                    title="Thiết kế sơ đồ rạp"
+                                                >
+                                                    <MapPin className="w-4 h-4" />
+                                                </button>
+                                                <button 
                                                     onClick={() => handleDeleteVenue(venue.id)}
                                                     className={`p-1.5 rounded-lg transition-colors text-red-600 hover:bg-red-50`}
                                                     title={"Xóa địa điểm"}
@@ -323,6 +332,7 @@ const VenueCategoryPage = () => {
                                                 <button className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors">
                                                     <Edit2 className="w-4 h-4" />
                                                 </button>
+                                                
                                                 <button 
                                                     onClick={() => handleDeleteCategory(cat.id || cat._id)}
                                                     className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors"

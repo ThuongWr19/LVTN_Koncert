@@ -23,6 +23,7 @@ const venueSchema = new mongoose.Schema(
 		capacity: { type: Number },
 		facilities: { type: mongoose.Schema.Types.Mixed },
 		imageUrl: { type: String },
+		seatingLayout: { type: mongoose.Schema.Types.Mixed },
 	},
 	{ timestamps: true },
 );

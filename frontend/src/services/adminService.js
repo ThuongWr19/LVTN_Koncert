@@ -61,8 +61,8 @@ export const adminService = {
 	},
 
 	// Venues
-	getVenues: async () => {
-		const response = await axiosInstance.get("/admin/venues");
+	getVenues: async (params = {}) => {
+		const response = await axiosInstance.get("/admin/venues", { params });
 		return response.data;
 	},
 

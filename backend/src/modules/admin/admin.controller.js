@@ -1007,7 +1007,7 @@ export const createVenue = async (req, res) => {
 export const updateVenue = async (req, res) => {
 	try {
 		const { id } = req.params;
-		const { name, category, address, city, latitude, longitude, capacity, facilities, imageUrl } = req.body;
+		const { name, category, address, city, latitude, longitude, capacity, facilities, imageUrl, seatingLayout } = req.body;
 
 		const venue = await Venue.findById(id);
 		if (!venue) {
@@ -1043,6 +1043,10 @@ export const updateVenue = async (req, res) => {
 			venue.imageUrl = req.file.path;
 		} else if (imageUrl !== undefined) {
 			venue.imageUrl = imageUrl;
+		}
+
+		if (seatingLayout !== undefined) {
+			venue.seatingLayout = seatingLayout;
 		}
 
 		await venue.save();

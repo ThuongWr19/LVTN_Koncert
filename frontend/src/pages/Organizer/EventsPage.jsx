@@ -13,287 +13,265 @@ import {
     Send,
 } from "lucide-react";
 import toast from "react-hot-toast";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from 'react-router-dom';
 import eventService from "../../services/eventService";
 import Button from "../../components/common/Button";
 import { formatDate } from "../../utils/formatters";
 
 const TABS = [
-    { id: "all", label: "Tất cả" },
-    { id: "published", label: "Đang bán" },
-    { id: "pending", label: "Sắp diễn ra" },
-    { id: "completed", label: "Đã kết thúc" },
-    { id: "draft", label: "Bản nháp" },
+	{ id: "all", label: "Tất cả" },
+	{ id: "published", label: "Đang bán" },
+	{ id: "pending", label: "Sắp diễn ra" },
+	{ id: "completed", label: "Đã kết thúc" },
+	{ id: "draft", label: "Bản nháp" },
 ];
 
 const mapStatusToLabel = {
-    published: "Đang bán",
-    pending: "Sắp diễn ra",
-    completed: "Đã kết thúc",
-    draft: "Bản nháp",
-    locked: "Đã khóa",
-    cancelled: "Đã hủy",
-    removed: "Đã xóa",
+	published: "Đang bán",
+	pending: "Sắp diễn ra",
+	completed: "Đã kết thúc",
+	draft: "Bản nháp",
+	locked: "Đã khóa",
+	cancelled: "Đã hủy",
+	removed: "Đã xóa",
 };
 
 const EventsPage = () => {
-    const navigate = useNavigate();
-    const [events, setEvents] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [searchTerm, setSearchTerm] = useState("");
-    const [activeTab, setActiveTab] = useState("all");
+	const navigate = useNavigate();
+	const [events, setEvents] = useState([]);
+	const [loading, setLoading] = useState(true);
+	const [searchTerm, setSearchTerm] = useState("");
+	const [activeTab, setActiveTab] = useState("all");
 
-    const [currentPage, setCurrentPage] = useState(1);
-    const itemsPerPage = 5;
+	const [currentPage, setCurrentPage] = useState(1);
+	const itemsPerPage = 5;
 
-    const fetchEvents = async () => {
-        try {
-            setLoading(true);
-            const response = await eventService.getOrgEvents({ limit: 1000 });
-            if (response.data.success) {
-                setEvents(response.data.data.events);
-            }
-        } catch (error) {
-            toast.error(error.response?.data?.message || "Không thể tải danh sách sự kiện");
-        } finally {
-            setLoading(false);
-        }
-    };
+	const fetchEvents = async () => {
+		try {
+			setLoading(true);
+			const response = await eventService.getOrgEvents({ limit: 1000 });
+			if (response.data.success) {
+				setEvents(response.data.data.events);
+			}
+		} catch (error) {
+			toast.error(error.response?.data?.message || "Không thể tải danh sách sự kiện");
+		} finally {
+			setLoading(false);
+		}
+	};
 
-    useEffect(() => {
-        fetchEvents();
-    }, []);
+	useEffect(() => {
+		fetchEvents();
+	}, []);
 
-    const handlePublishEvent = async (eventId) => {
-        if (!window.confirm("Bạn có chắc chắn muốn xuất bản sự kiện này không? (Cần có ít nhất 1 hạng vé)")) return;
-        try {
-            const response = await eventService.publishEvent(eventId);
-            if (response.data.success) {
-                toast.success("Đã xuất bản sự kiện thành công!");
-                fetchEvents();
-            }
-        } catch (error) {
-            toast.error(error.response?.data?.message || "Không thể xuất bản sự kiện");
-        }
-    };
+	const handlePublishEvent = async (eventId) => {
+		if (!window.confirm("Bạn có chắc chắn muốn xuất bản sự kiện này không? (Cần có ít nhất 1 hạng vé)")) return;
+		try {
+			const response = await eventService.publishEvent(eventId);
+			if (response.data.success) {
+				toast.success("Đã xuất bản sự kiện thành công!");
+				fetchEvents();
+			}
+		} catch (error) {
+			toast.error(error.response?.data?.message || "Không thể xuất bản sự kiện");
+		}
+	};
 
-    const filteredEvents = events.filter((event) => {
-        const matchesSearch = (event.name || "").toLowerCase().includes(searchTerm.toLowerCase());
-        const matchesTab = activeTab === "all" || event.status === activeTab;
-        return matchesSearch && matchesTab;
-    });
+	const filteredEvents = events.filter((event) => {
+		const matchesSearch = (event.name || "").toLowerCase().includes(searchTerm.toLowerCase());
+		const matchesTab = activeTab === "all" || event.status === activeTab;
+		return matchesSearch && matchesTab;
+	});
 
-    const totalPages = Math.ceil(filteredEvents.length / itemsPerPage);
-    const currentEvents = filteredEvents.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+	const totalPages = Math.ceil(filteredEvents.length / itemsPerPage);
+	const currentEvents = filteredEvents.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
-    return (
-        <div className="p-6 max-w-7xl mx-auto">
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
-                <div>
-                    <h1 className="text-3xl font-black text-gray-900 tracking-tight">Quản lý sự kiện</h1>
-                    <p className="text-gray-500 mt-1">Quản lý và theo dõi hiệu suất tất cả các sự kiện của bạn.</p>
-                </div>
-                <Button
-                    onClick={() => navigate("/organizer/events/create")}
-                    className="w-fit! px-3 py-1.5 mt-0 bg-[#2EB87E] hover:bg-[#259767] text-white rounded-lg flex items-center justify-center gap-2 shadow-sm font-medium"
-                >
-                    <Plus className="w-4 h-4" />
-                    Tạo sự kiện mới
-                </Button>
-            </div>
+	return (
+		<div className="p-6 max-w-7xl mx-auto">
+			<div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+				<div>
+					<h1 className="text-3xl font-black text-gray-900 tracking-tight">Quản lý sự kiện</h1>
+					<p className="text-gray-500 mt-1">Quản lý và theo dõi hiệu suất tất cả các sự kiện của bạn.</p>
+				</div>
+				<Button
+					onClick={() => navigate('/organizer/events/create')}
+					className="w-fit! px-3 py-1.5 mt-0 bg-[#2EB87E] hover:bg-[#259767] text-white rounded-lg flex items-center justify-center gap-2 shadow-sm font-medium"
+					>
+					<Plus className="w-4 h-4" />
+					Tạo sự kiện mới
+        		</Button>
+			</div>
 
-            <div className="flex items-center gap-6 mb-6 border-b border-gray-200">
-                {TABS.map((tab) => (
-                    <button
-                        key={tab.id}
-                        onClick={() => {
-                            setActiveTab(tab.id);
-                            setCurrentPage(1);
-                        }}
-                        className={`py-3 text-sm font-medium border-b-2 transition-colors relative ${
-                            activeTab === tab.id
-                                ? "border-[#2EB87E] text-[#2EB87E]"
-                                : "border-transparent text-gray-500 hover:text-gray-700"
-                        }`}
-                    >
-                        {tab.label}
-                    </button>
-                ))}
-            </div>
+			<div className="flex items-center gap-6 mb-6 border-b border-gray-200">
+				{TABS.map((tab) => (
+					<button
+						key={tab.id}
+						onClick={() => {
+							setActiveTab(tab.id);
+							setCurrentPage(1);
+						}}
+						className={`py-3 text-sm font-medium border-b-2 transition-colors relative ${
+							activeTab === tab.id ? "border-[#2EB87E] text-[#2EB87E]" : "border-transparent text-gray-500 hover:text-gray-700"
+						}`}>
+						{tab.label}
+					</button>
+				))}
+			</div>
 
-            <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-200 mb-6 flex flex-col md:flex-row gap-4">
-                <div className="flex-1 relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
-                    <input
-                        type="text"
-                        placeholder="Tìm kiếm theo tên sự kiên..."
-                        value={searchTerm}
-                        onChange={(e) => {
-                            setSearchTerm(e.target.value);
-                            setCurrentPage(1);
-                        }}
-                        className="w-full pl-10 py-2.5 bg-gray-50 border border-gray-200 rounded-xl outline-none transiction-all text-sm focus:border-[#1F7A54]"
-                    />
-                </div>
+			<div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-200 mb-6 flex flex-col md:flex-row gap-4">
+				<div className="flex-1 relative">
+					<Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
+					<input
+						type="text"
+						placeholder="Tìm kiếm theo tên sự kiên..."
+						value={searchTerm}
+						onChange={(e) => {
+							setSearchTerm(e.target.value);
+							setCurrentPage(1);
+						}}
+						className="w-full pl-10 py-2.5 bg-gray-50 border border-gray-200 rounded-xl outline-none transiction-all text-sm focus:border-[#1F7A54]"
+					/>
+				</div>
 
-                <div className="flex gap-2">
-                    <button className="flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 rounded-xl outline-none text-sm focus:border-[#1F7A54] cursor-pointer hover:bg-gray-50 transition-colors text-gray-600">
-                        <Calendar size={16} />
-                        Tháng này
-                    </button>
-                    <button className="flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 rounded-xl outline-none text-sm focus:border-[#1F7A54] cursor-pointer hover:bg-gray-50 transition-colors text-gray-600">
-                        <Filter size={16} />
-                        Bộ lọc
-                    </button>
-                </div>
-            </div>
+				<div className="flex gap-2">
+					<button className="flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 rounded-xl outline-none text-sm focus:border-[#1F7A54] cursor-pointer hover:bg-gray-50 transition-colors text-gray-600">
+						<Calendar size={16} />
+						Tháng này
+					</button>
+					<button className="flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 rounded-xl outline-none text-sm focus:border-[#1F7A54] cursor-pointer hover:bg-gray-50 transition-colors text-gray-600">
+						<Filter size={16} />
+						Bộ lọc
+					</button>
+				</div>
+			</div>
 
-            <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm">
-                <div className="p-6 space-y-4 min-h-75 relative bg-gray-50/30">
-                    {loading ? (
-                        <div>
-                            <Loader2 className="w-8 h-8 animate-spin text-[#2EB87E]" />
-                        </div>
-                    ) : currentEvents.length === 0 ? (
-                        <div>Không tìm thấy sự kiện nào phù hợp.</div>
-                    ) : (
-                        currentEvents.map((event) => {
-                            const displayStatus = mapStatusToLabel[event.status] || event.status;
-                            const isPending = event.status === "pending";
-                            const isPublished = event.status === "published";
+			<div className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm">
+				<div className="p-6 space-y-4 min-h-75 relative bg-gray-50/30">
+					{loading ? (
+						<div>
+							<Loader2 className="w-8 h-8 animate-spin text-[#2EB87E]" />
+						</div>
+					) : currentEvents.length === 0 ? (
+						<div>Không tìm thấy sự kiện nào phù hợp.</div>
+					) : (
+						currentEvents.map((event) => {
+							const displayStatus = mapStatusToLabel[event.status] || event.status;
+							const isPending = event.status === "pending";
+							const isPublished = event.status === "published";
 
-                            return (
-                                <div
-                                    key={event._id}
-                                    className="flex flex-col md:flex-row gap-6 p-4 border border-gray-200 rounded-xl hover:border-[#2EB87E]/30 hover:shadow-sm transition-all bg-white group"
-                                >
-                                    <div className="relative w-full md:w-64 h-40 md:h-36 shrink-0 bg-gray-100 rounded-lg overflow-hidden border border-gray-100">
-                                        {event.imageUrl ? (
-                                            <img
-                                                src={event.imageUrl}
-                                                alt={event.name}
-                                                className="w-full h-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-500"
-                                            />
-                                        ) : (
-                                            <div className="w-full h-full flex items-center justify-center text-gray-400">
-                                                {" "}
-                                                Không có ảnh
-                                            </div>
-                                        )}
-                                        <div className="absolute top-2 left-2 bg-white/90 backdrop-blur-sm px-2.5 py-1.5 rounded-md flex items-center gap-1.5 text-xs font-semibold shadow-sm text-gray-700">
-                                            <div
-                                                className={`w-2 h-2 rounded-full ${isPublished ? "bg-[#2EB87E]" : isPending ? "bg-amber-400" : "bg-blue-500"}`}
-                                            ></div>
-                                            {displayStatus}
-                                        </div>
-                                    </div>
+							return (
+								<div
+									key={event._id}
+									className="flex flex-col md:flex-row gap-6 p-4 border border-gray-200 rounded-xl hover:border-[#2EB87E]/30 hover:shadow-sm transition-all bg-white group">
+									<div className="relative w-full md:w-64 h-40 md:h-36 shrink-0 bg-gray-100 rounded-lg overflow-hidden border border-gray-100">
+										{event.imageUrl ? (
+											<img
+												src={event.imageUrl}
+												alt={event.name}
+												className="w-full h-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-500"
+											/>
+										) : (
+											<div className="w-full h-full flex items-center justify-center text-gray-400"> Không có ảnh</div>
+										)}
+										<div className="absolute top-2 left-2 bg-white/90 backdrop-blur-sm px-2.5 py-1.5 rounded-md flex items-center gap-1.5 text-xs font-semibold shadow-sm text-gray-700">
+											<div className={`w-2 h-2 rounded-full ${isPublished ? "bg-[#2EB87E]" : isPending ? "bg-amber-400" : "bg-blue-500"}`}></div>
+											{displayStatus}
+										</div>
+									</div>
 
-                                    <div className="flex-1 py-1 flex flex-col justify-between">
-                                        <div>
-                                            <h3 className="text-lg font-bold text-gray-900 group-hover:text-[#1F7A54] transition-colors line-clamp-1">
-                                                {event.name}
-                                            </h3>
-                                            <div className="mt-3 space-y-2">
-                                                <div className="flex items-center gap-2 text-sm text-gray-600">
-                                                    <Calendar size={15} className="text-gray-400" />
-                                                    {formatDate(event.startDate)}
-                                                </div>
-                                                <div className="flex items-center gap-2 text-sm text-gray-600">
-                                                    <MapPin size={15} className="text-gray-400 shrink-0" />
-                                                    <span className="truncate">
-                                                        {event.venueId?.name || "Chưa cập nhật địa điểm"}
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
+									<div className="flex-1 py-1 flex flex-col justify-between">
+										<div>
+											<h3 className="text-lg font-bold text-gray-900 group-hover:text-[#1F7A54] transition-colors line-clamp-1">{event.name}</h3>
+											<div className="mt-3 space-y-2">
+												<div className="flex items-center gap-2 text-sm text-gray-600">
+													<Calendar
+														size={15}
+														className="text-gray-400"
+													/>
+													{formatDate(event.startDate)}
+												</div>
+												<div className="flex items-center gap-2 text-sm text-gray-600">
+													<MapPin
+														size={15}
+														className="text-gray-400 shrink-0"
+													/>
+													<span className="truncate">{event.venueId?.name || "Chưa cập nhật địa điểm"}</span>
+												</div>
+											</div>
+										</div>
+									</div>
 
-                                    <div className="w-full md:w-72 md:border-l border-gray-100 md:pl-6 py-1 flex flex-col justify-between mt-4 md:mt-0 pt-4 md:pt-0 border-t md:border-t-0">
-                                        <div>
-                                            <div className="flex justify-between items-center text-xs text-gray-500 mb-1.5">
-                                                <span>Tiến độ bán vé</span>
-                                                <span className="font-medium text-gray-900">
-                                                    - <span className="text-gray-400">/ -</span>
-                                                </span>
-                                            </div>
-                                            <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden mb-3">
-                                                <div
-                                                    className="h-full bg-[#2EB87E] rounded-full"
-                                                    style={{ width: `0%` }}
-                                                ></div>
-                                            </div>
-                                            <div className="text-xs text-gray-500 mt-2">Trạng thái</div>
-                                            <div className={`font-bold text-base mt-0.5 text-gray-900`}>
-                                                {displayStatus}
-                                            </div>
-                                        </div>
+									<div className="w-full md:w-72 md:border-l border-gray-100 md:pl-6 py-1 flex flex-col justify-between mt-4 md:mt-0 pt-4 md:pt-0 border-t md:border-t-0">
+										<div>
+											<div className="flex justify-between items-center text-xs text-gray-500 mb-1.5">
+												<span>Tiến độ bán vé</span>
+												<span className="font-medium text-gray-900">
+													- <span className="text-gray-400">/ -</span>
+												</span>
+											</div>
+											<div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden mb-3">
+												<div
+													className="h-full bg-[#2EB87E] rounded-full"
+													style={{ width: `0%` }}></div>
+											</div>
+											<div className="text-xs text-gray-500 mt-2">Trạng thái</div>
+											<div className={`font-bold text-base mt-0.5 text-gray-900`}>{displayStatus}</div>
+										</div>
 
-                                        <div className="flex items-center gap-2 mt-4">
-                                            {event.status === "draft" && (
-                                                <button
-                                                    onClick={() => handlePublishEvent(event._id)}
-                                                    className="flex-1 py-1.5 border border-gray-200 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-900 transition-colors"
-                                                    title="Xuất bản sự kiện"
-                                                >
-                                                    Xuất bản
-                                                </button>
-                                            )}
-                                            <button
-                                                onClick={() => navigate(`/organizer/events/${event._id}/tickets`)}
-                                                className="flex-1 py-1.5 border border-gray-200 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-900 transition-colors"
-                                            >
-                                                Quản lý vé
-                                            </button>
-                                            <button
-                                                onClick={() => navigate(`/organizer/events/${event._id}/stats`)}
-                                                className="p-1.5 border border-gray-200 rounded-md text-gray-500 hover:text-[#2EB87E] hover:bg-emerald-50 hover:border-emerald-200 transition-colors"
-                                                title="Thống kê"
-                                            >
-                                                <BarChart2 size={16} />
-                                            </button>
-                                            <button
-                                                onClick={() => navigate(`/organizer/events/edit/${event._id}`)}
-                                                className="p-1.5 border border-gray-200 rounded-md text-gray-500 hover:text-blue-600 hover:bg-blue-50 hover:border-blue-200 transition-colors"
-                                                title="Chỉnh sửa"
-                                            >
-                                                <Edit2 size={16} />
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
-                            );
-                        })
-                    )}
-                </div>
+										<div className="flex items-center gap-2 mt-4">
+											{event.status === "draft" && (
+												<button
+													onClick={() => handlePublishEvent(event._id)}
+													className="flex-1 py-1.5 border border-gray-200 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-900 transition-colors"
+													title="Xuất bản sự kiện">
+													Xuất bản
+												</button>
+											)}
+											<button onClick={() => navigate(`/organizer/events/${event._id}/tickets`)} className="flex-1 py-1.5 border border-gray-200 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-900 transition-colors">
+												Quản lý vé
+											</button>
+											<button onClick={() => navigate(`/organizer/events/${event._id}/stats`)} className="p-1.5 border border-gray-200 rounded-md text-gray-500 hover:text-[#2EB87E] hover:bg-emerald-50 hover:border-emerald-200 transition-colors"
+												title="Thống kê">
+												<BarChart2 size={16} />
+											</button>
+											<button
+												onClick={() => navigate(`/organizer/events/${event._id}/edit`)}
+												className="p-1.5 border border-gray-200 rounded-md text-gray-500 hover:text-blue-600 hover:bg-blue-50 hover:border-blue-200 transition-colors"
+												title="Chỉnh sửa">
+												<Edit2 size={16} />
+											</button>
+										</div>
+									</div>
+								</div>
+							);
+						})
+					)}
+				</div>
 
-                {!loading && totalPages > 1 && (
-                    <div className="flex items-center justify-between px-6 py-4 bg-gray-50 border-t border-gray-200">
-                        <span className="text-sm text-gray-500">
-                            Hiển thị {(currentPage - 1) * itemsPerPage + 1} -{" "}
-                            {Math.min(currentPage * itemsPerPage, filteredEvents.length)} của {filteredEvents.length} sự
-                            kiện
-                        </span>
-                        <div className="flex items-center gap-2">
-                            <button
-                                onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
-                                disabled={currentPage === 1}
-                                className="p-1 rounded-md text-gray-500 hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                            >
-                                <ChevronLeft className="w-5 h-5" />
-                            </button>
-                            <button
-                                onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
-                                disabled={currentPage === totalPages}
-                                className="p-1 rounded-md text-gray-500 hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                            >
-                                <ChevronRight className="w-5 h-5" />
-                            </button>
-                        </div>
-                    </div>
-                )}
-            </div>
-        </div>
-    );
+				{!loading && totalPages > 1 && (
+					<div className="flex items-center justify-between px-6 py-4 bg-gray-50 border-t border-gray-200">
+						<span className="text-sm text-gray-500">
+							Hiển thị {(currentPage - 1) * itemsPerPage + 1} - {Math.min(currentPage * itemsPerPage, filteredEvents.length)} của {filteredEvents.length} sự kiện
+						</span>
+						<div className="flex items-center gap-2">
+							<button
+								onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+								disabled={currentPage === 1}
+								className="p-1 rounded-md text-gray-500 hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+								<ChevronLeft className="w-5 h-5" />
+							</button>
+							<button
+								onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
+								disabled={currentPage === totalPages}
+								className="p-1 rounded-md text-gray-500 hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+								<ChevronRight className="w-5 h-5" />
+							</button>
+						</div>
+					</div>
+				)}
+			</div>
+		</div>
+	);
 };
 
 export default EventsPage;
