@@ -38,7 +38,12 @@ export const getArtists = async (req, res) => {
 //[POST] /api/artists
 export const createArtists = async (req, res) => {
 	try {
-		const { name, description, imageUrl } = req.body;
+		const { name, description } = req.body;
+		let { imageUrl } = req.body;
+
+		if (req.file) {
+			imageUrl = req.file.path;
+		}
 
 		if (!name || name.trim() === "")
 			return res.status(400).json({
@@ -79,7 +84,12 @@ export const createArtists = async (req, res) => {
 export const updateArtist = async (req, res) => {
 	try {
 		const { id } = req.params;
-		const { name, description, imageUrl } = req.body;
+		const { name, description } = req.body;
+		let { imageUrl } = req.body;
+
+		if (req.file) {
+			imageUrl = req.file.path;
+		}
 
 		const artist = await Artist.findById(id);
 		if (!artist) {

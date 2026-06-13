@@ -11,9 +11,8 @@ export const useArtist = () => {
             try {
                 setLoading(true);
                 const response = await artistService.getArtists();
-                if (response && response.data.success) {
-                    const artistData =
-                        response.data?.data?.artists || response.data?.artists || response.data?.data || [];
+                if (response && response.success) {
+                    const artistData = response.data?.artists || response.data || [];
                     setArtists(Array.isArray(artistData) ? artistData : []);
                 }
             } catch (error) {

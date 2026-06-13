@@ -1,293 +1,419 @@
-import { useState, useEffect } from "react";
-import { ArrowRight } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { useNavigate, createSearchParams, Link } from "react-router-dom";
+import { FiArrowRight, FiCalendar, FiMapPin } from "react-icons/fi";
+import { Music, Drama, BookOpen, Trophy, MapPin, ChevronLeft, ChevronRight, Users } from "lucide-react";
 import Footer from "../../components/layout/Footer";
-import EventCard from "./components/EventCard";
 import Newsletter from "./components/NewsLetter";
 import FeaturedCarousel from "./components/FeaturedCarousel";
 import publicService from "../../services/publicService";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
+import EventCard from "../../components/common/EventCard";
 
-import { formatDate } from "../../utils/formatters";
+const CATEGORY_META = {
+    music: { icon: Music },
+    theatersandart: { icon: Drama },
+    education: { icon: BookOpen },
+    sports: { icon: Trophy },
+};
+
+const getWeekendRange = () => {
+    const now = new Date();
+    const day = now.getDay();
+    const toSat = (6 - day + 7) % 7 || 7;
+    const sat = new Date(now); sat.setDate(now.getDate() + toSat); sat.setHours(0, 0, 0, 0);
+    const sun = new Date(sat); sun.setDate(sat.getDate() + 1); sun.setHours(23, 59, 59, 999);
+    return { dateFrom: sat.toISOString(), dateTo: sun.toISOString() };
+};
+
+const getMonthRange = () => {
+    const now = new Date();
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const end = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
+    return { dateFrom: start.toISOString(), dateTo: end.toISOString() };
+};
+
+const PLACEHOLDER = "https://placehold.co/400x220/1a1a2e/ffffff?text=Koncert";
+const VENUE_PLACEHOLDER = "https://placehold.co/320x200/e8f5e9/1F7A54?text=Venue";
+
+const SectionHeader = ({ title, subtitle, onViewAll }) => (
+    <div className="flex justify-between items-end mb-10">
+        <div>
+            <h2 className="text-2xl font-black text-gray-900 tracking-tight">{title}</h2>
+            {subtitle && <p className="text-gray-500 mt-1.5 text-sm">{subtitle}</p>}
+        </div>
+        {onViewAll && (
+            <button
+                onClick={onViewAll}
+                className="hidden md:flex items-center gap-1.5 text-gray-900 font-bold hover:text-[#1F7A54] transition-colors text-sm bg-white px-5 py-2.5 rounded-full shadow-sm border border-gray-200 hover:shadow-md"
+            >
+                Xem tất cả <FiArrowRight className="w-4 h-4" />
+            </button>
+        )}
+    </div>
+);
+
+
 
 const HomePage = () => {
-    const [featuredEvents, setFeaturedEvents] = useState([]);
-    const [upcommingEvents, setUpcommingEvents] = useState([]);
+    const navigate = useNavigate();
+
     const [loading, setLoading] = useState(true);
+    const [featuredEvents, setFeaturedEvents] = useState([]);
+    const [newEvents, setNewEvents] = useState([]);
+    const [upcomingEvents, setUpcomingEvents] = useState([]);
+    const [weekendEvents, setWeekendEvents] = useState([]);
+    const [monthEvents, setMonthEvents] = useState([]);
+    const [artists, setArtists] = useState([]);
+    const [categories, setCategories] = useState([]);
+    const [venues, setVenues] = useState([]);
+    const [categoryEvents, setCategoryEvents] = useState({});
+    const [selectedCatTab, setSelectedCatTab] = useState(null);
+    const [catLoading, setCatLoading] = useState(false);
 
     useEffect(() => {
-        const fetchEvents = async () => {
+        const fetchAll = async () => {
             try {
-                setLoading(true);
+                const weekend = getWeekendRange();
+                const month = getMonthRange();
 
-                const featuredResponse = await publicService.getEvents({ limit: 3, featured: true });
-                if (featuredResponse.data.success) setFeaturedEvents(featuredResponse.data.data.events);
+                const [featuredRes, newRes, upcomingRes, weekendRes, monthRes, artistsRes, categoriesRes, venuesRes] =
+                    await Promise.all([
+                        publicService.getEvents({ limit: 5, featured: "true", upcomming: "false" }),
+                        publicService.getEvents({ limit: 12, upcomming: "false" }),
+                        publicService.getEvents({ limit: 8, upcomming: "true" }),
+                        publicService.getEvents({ limit: 8, upcomming: "false", dateFrom: weekend.dateFrom, dateTo: weekend.dateTo }),
+                        publicService.getEvents({ limit: 8, upcomming: "false", dateFrom: month.dateFrom, dateTo: month.dateTo }),
+                        publicService.getArtists({ limit: 12 }),
+                        publicService.getCategories(),
+                        publicService.getVenues(),
+                    ]);
 
-                const upcommingResponse = await publicService.getEvents({ limit: 4, upcomming: true });
-                if (upcommingResponse.data.success) setUpcommingEvents(upcommingResponse.data.data.events);
+                const ev = (res) => res.data?.data?.events || res.data?.data || [];
+                setFeaturedEvents(ev(featuredRes));
+                setNewEvents(ev(newRes));
+                setUpcomingEvents(ev(upcomingRes));
+                setWeekendEvents(ev(weekendRes));
+                setMonthEvents(ev(monthRes));
+
+                const cats = categoriesRes.data?.data || [];
+                setCategories(cats);
+                setArtists(artistsRes.data?.data || []);
+                setVenues(venuesRes.data?.data || []);
+
+                if (cats.length > 0) {
+                    setSelectedCatTab(cats[0]._id);
+                    const firstCatRes = await publicService.getEvents({ limit: 8, upcomming: "false", categoryId: cats[0]._id });
+                    setCategoryEvents({ [cats[0]._id]: ev(firstCatRes) });
+                }
             } catch (error) {
-                console.error("Lỗi tải sự kiện:", error);
+                console.error("Lỗi tải dữ liệu trang chủ:", error);
             } finally {
                 setLoading(false);
             }
         };
-        fetchEvents();
+        fetchAll();
     }, []);
 
-    console.log(featuredEvents);
+    const handleCatTabClick = async (catId) => {
+        setSelectedCatTab(catId);
+        if (categoryEvents[catId]) return;
+        setCatLoading(true);
+        try {
+            const res = await publicService.getEvents({ limit: 8, upcomming: "false", categoryId: catId });
+            setCategoryEvents((prev) => ({ ...prev, [catId]: res.data?.data?.events || res.data?.data || [] }));
+        } finally {
+            setCatLoading(false);
+        }
+    };
+
+    if (loading) {
+        return (
+            <div className="min-h-screen flex justify-center items-center bg-transparent">
+                <LoadingSpinner />
+            </div>
+        );
+    }
+
+    const currentCatEvents = selectedCatTab ? (categoryEvents[selectedCatTab] || []) : [];
 
     return (
-        <div className="min-h-screen flex flex-col">
-            <main className="grow">
-                {/* <section className="relative w-full pt-16 pb-24 md:pt-24 md:pb-32 overflow-hidden backdrop-blur-sm">
-                    <div className="max-w-6xl mx-auto px-4 md:px-8 relative z-10">
-                        <div className="flex flex-col lg:flex-row items-center gap-12 lg:gap-8">
-                            <div className="w-full lg:w-1/2 flex flex-col items-start">
-                                <h1 className="text-center md:text-left text-4xl md:text-5xl font-extrabold text-gray-900 uppercase leading-[1.1] mb-6 tracking-tight">
-                                    Sống trọn <br />
-                                    <span className="text-[#1F7A54]">từng khoảnh khắc</span> <br />
-                                    đỉnh cao.
-                                </h1>
+        <div className="min-h-screen bg-transparent font-sans selection:bg-[#1F7A54] selection:text-white flex flex-col">
+            <main className="flex-1">
 
-                                <p className="text-lg text-gray-600 mb-10 max-w-md leading-relaxed">
-                                    Khám phá hàng ngàn sự kiện âm nhạc, hội thảo và giải trí. Đặt vé nhanh chóng, an
-                                    toàn và chuyên nghiệp cùng Koncert.
-                                </p>
-
-                                <div className="bg-white p-3 rounded-2xl shadow-xl flex flex-col md:flex-row items-center w-full max-w-xl gap-3 border border-gray-100">
-                                    <div className="grow flex items-center px-4 w-full border-b md:border-b-0 md:border-r border-gray-200 py-2 md:py-0">
-                                        <FiSearch className="w-5 h-5 text-gray-400 mr-3" />
-                                        <input
-                                            type="text"
-                                            placeholder="Tìm sự kiện, nghệ sĩ..."
-                                            className="w-full bg-transparent border-none outline-none text-sm text-gray-700 placeholder-gray-400"
-                                        />
-                                    </div>
-                                    <div className="flex items-center px-4 w-full md:w-auto py-2 md:py-0">
-                                        <FiMapPin className="w-5 h-5 text-gray-400 mr-2" />
-                                        <select className="bg-transparent border-none outline-none text-sm font-bold text-gray-700 cursor-pointer appearance-none">
-                                            <option>Hà Nội</option>
-                                            <option>TP.HCM</option>
-                                        </select>
-                                    </div>
-                                    <button className="w-full md:w-auto bg-[#1F7A54] hover:bg-emerald-800 text-white font-bold py-3 px-8 rounded-xl transition-colors whitespace-nowrap">
-                                        Tìm kiếm
-                                    </button>
-                                </div>
-                            </div>
-
-                            <div className="w-full lg:w-1/2 relative h-125 hidden md:block">
-                                <div className="absolute top-0 right-0 w-[60%] h-[80%] rounded-3xl overflow-hidden shadow-2xl z-10 border-4 border-white">
-                                    <div
-                                        className="w-full h-full bg-cover bg-center"
-                                        style={{ backgroundImage: `url(${home1})` }}
-                                    ></div>
-                                    <div className="absolute inset-0 bg-[#064e3b]/30 mix-blend-multiply"></div>
-                                </div>
-
-                                <div className="absolute bottom-0 left-[10%] w-[50%] h-[60%] rounded-3xl overflow-hidden shadow-2xl z-20 border-4 border-white">
-                                    <div
-                                        className="w-full h-full bg-cover bg-center"
-                                        style={{ backgroundImage: `url(${home3})` }}
-                                    ></div>
-                                </div>
-
-                                <div className="absolute top-[20%] left-0 w-[40%] h-[30%] rounded-2xl overflow-hidden shadow-lg z-0 border-4 border-white">
-                                    <div
-                                        className="w-full h-full bg-cover bg-center"
-                                        style={{ backgroundImage: `url(${home2})` }}
-                                    ></div>
-                                    <div className="absolute inset-0 bg-emerald-900/40 mix-blend-multiply"></div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </section> */}
-
-                <section className="mt-5 backdrop-blur-sm ">
-                    <div className="max-w-6xl mx-auto px-4">
-                        {loading ? (
-                            <div className="flex justify-center items-center">
-                                <LoadingSpinner />
-                            </div>
-                        ) : (
+                <section className="pt-6 pb-12 bg-transparent relative">
+                    <div className="absolute top-0 left-0 w-full h-96 bg-transparent z-0" />
+                    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+                        <SectionHeader
+                            title="Sự kiện nổi bật"
+                            subtitle="Những sự kiện được quan tâm nhất hiện nay"
+                            onViewAll={() => navigate({ pathname: "/search", search: createSearchParams({ featured: "true" }).toString() })}
+                        />
+                        {featuredEvents.length > 0 ? (
                             <FeaturedCarousel events={featuredEvents} />
+                        ) : (
+                            <div className="text-center py-20 text-gray-400 bg-white rounded-3xl border border-dashed border-gray-200">
+                                Chưa có sự kiện nổi bật.
+                            </div>
                         )}
                     </div>
                 </section>
 
-                <section className="py-20 bg-transparent">
-                    <div className="max-w-7xl mx-auto px-4 md:px-8">
-                        <div className="flex justify-between items-end mb-10">
-                            <div>
-                                <h2 className="text-3xl font-black text-gray-900 tracking-tight mb-2">
-                                    Khám phá theo Thể loại
-                                </h2>
-                                <p className="text-gray-500 text-sm">
-                                    Tìm kiếm trải nghiệm phù hợp với sở thích của bạn.
-                                </p>
-                            </div>
-                            <button className="text-[#1F7A54] font-bold text-sm hover:underline hidden md:flex items-center gap-1">
-                                Xem tất cả <ArrowRight />
-                            </button>
-                        </div>
-
-                        <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
-                            {[
-                                {
-                                    name: "Âm nhạc & Lễ hội",
-                                    count: "24 sự kiện",
-                                    icon: "🎵",
-                                    bg: "bg-purple-100",
-                                    text: "text-purple-600",
-                                    border: "hover:border-purple-200",
-                                },
-                                {
-                                    name: "Hội thảo & Khóa học",
-                                    count: "12 sự kiện",
-                                    icon: "🎤",
-                                    bg: "bg-blue-100",
-                                    text: "text-blue-600",
-                                    border: "hover:border-blue-200",
-                                },
-                                {
-                                    name: "Thể thao & E-Sports",
-                                    count: "8 sự kiện",
-                                    icon: "⚽",
-                                    bg: "bg-orange-100",
-                                    text: "text-orange-600",
-                                    border: "hover:border-orange-200",
-                                },
-                                {
-                                    name: "Sân khấu & Nghệ thuật",
-                                    count: "15 sự kiện",
-                                    icon: "🎭",
-                                    bg: "bg-rose-100",
-                                    text: "text-rose-600",
-                                    border: "hover:border-rose-200",
-                                },
-                            ].map((category, i) => (
-                                <div
-                                    key={i}
-                                    className={`bg-white/90 backdrop-blur-md rounded-3xl p-6 md:p-8 border border-gray-100 shadow-sm hover:shadow-xl transition-all duration-300 cursor-pointer group flex flex-col items-center text-center ${category.border}`}
-                                >
-                                    <div
-                                        className={`w-20 h-20 rounded-2xl ${category.bg} ${category.text} flex items-center justify-center text-4xl mb-6 group-hover:scale-110 group-hover:rotate-3 transition-transform duration-300`}
-                                    >
-                                        {category.icon}
-                                    </div>
-                                    <h4 className="text-lg font-bold text-gray-900 mb-2">{category.name}</h4>
-                                    <p className="text-sm font-medium text-gray-500 bg-gray-50 px-3 py-1 rounded-full">
-                                        {category.count}
-                                    </p>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                </section>
-
-                <section className="py-20 bg-white/90 backdrop-blur-sm border-y border-gray-100">
-                    <div className="max-w-7xl mx-auto px-4 md:px-8">
-                        <div className="flex justify-between items-end mb-10">
-                            <div>
-                                <h2 className="text-3xl font-black text-gray-900 tracking-tight mb-2">
-                                    Sự kiện sắp diễn ra
-                                </h2>
-                                <p className="text-gray-500 text-sm">
-                                    Đừng bỏ lỡ những sự kiện hấp dẫn chuẩn bị bùng nổ.
-                                </p>
-                            </div>
-                            <button className="text-[#1F7A54] font-bold text-sm hover:underline hidden md:flex items-center gap-1">
-                                Khám phá thêm <ArrowRight />
-                            </button>
-                        </div>
-
-                        {loading ? (
-                            <div className="flex justify-center py-12">
-                                <LoadingSpinner size="lg" />
-                            </div>
+                <section className="py-16 bg-[#F8FAFC]">
+                    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                        <SectionHeader
+                            title="Sự kiện mới nhất"
+                            subtitle="Vừa được mở bán vé trên hệ thống"
+                            onViewAll={() => navigate("/search")}
+                        />
+                        {newEvents.length === 0 ? (
+                            <p className="text-gray-400 text-center py-8">Chưa có sự kiện.</p>
                         ) : (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                                {upcommingEvents.map((event) => (
-                                    <EventCard
-                                        key={event._id}
-                                        image={
-                                            event.imageUrl ||
-                                            "https://images.unsplash.com/photo-1540039155733-d7696d4eb98b?q=80&w=500"
-                                        }
-                                        tag="Sắp diễn ra"
-                                        title={event.name}
-                                        venue={event.venue}
-                                        date={formatDate(event.startDate)}
-                                        className="h-64"
-                                    />
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                                {newEvents.slice(0, 8).map((e) => (
+                                    <EventCard key={e._id} event={e} badge="Mới" badgeColor="bg-blue-600" />
                                 ))}
                             </div>
                         )}
                     </div>
                 </section>
 
-                <section className="py-20 bg-transparent">
-                    <div className="max-w-7xl mx-auto px-4 md:px-8">
-                        <div className="text-center mb-12">
-                            <h2 className="text-3xl font-black text-gray-900 tracking-tight mb-2">
-                                Nghệ sĩ & Diễn giả nổi bật
-                            </h2>
-                            <p className="text-gray-500 text-sm">
-                                Theo dõi thần tượng để nhận thông báo ngay khi có sự kiện mới.
-                            </p>
-                        </div>
-
-                        <div className="flex overflow-x-auto lg:grid lg:grid-cols-5 gap-6 pb-6 scrollbar-hide snap-x">
-                            {[
-                                {
-                                    name: "Sơn Tùng M-TP",
-                                    type: "Ca sĩ",
-                                    img: "https://images.unsplash.com/photo-1516280440502-d95bc4dc85db?q=80&w=300&h=300&fit=crop",
-                                },
-                                {
-                                    name: "Hà Anh Tuấn",
-                                    type: "Ca sĩ",
-                                    img: "https://images.unsplash.com/photo-1506157786151-b8491531f063?q=80&w=300&h=300&fit=crop",
-                                },
-                                {
-                                    name: "Đen Vâu",
-                                    type: "Rapper",
-                                    img: "https://images.unsplash.com/photo-1493225457124-a1a2a5f5f9af?q=80&w=300&h=300&fit=crop",
-                                },
-                                {
-                                    name: "Vũ.",
-                                    type: "Ca sĩ / Nhạc sĩ",
-                                    img: "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?q=80&w=300&h=300&fit=crop",
-                                },
-                                {
-                                    name: "TS. Lê Thẩm Dương",
-                                    type: "Diễn giả",
-                                    img: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?q=80&w=300&h=300&fit=crop",
-                                },
-                            ].map((artist, i) => (
-                                <div key={i} className="min-w-40 flex flex-col items-center snap-center group">
-                                    <div className="w-32 h-32 md:w-40 md:h-40 rounded-full overflow-hidden mb-4 border-4 border-white shadow-lg relative cursor-pointer">
-                                        <div className="absolute inset-0 bg-black/20 group-hover:bg-transparent transition-colors z-10"></div>
-                                        <img
-                                            src={artist.img}
-                                            alt={artist.name}
-                                            className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-                                        />
-                                    </div>
-                                    <h4 className="font-bold text-gray-900 text-center">{artist.name}</h4>
-                                    <p className="text-xs text-gray-500 mb-3">{artist.type}</p>
-                                    <button className="bg-white border border-gray-200 text-gray-700 hover:border-[#1F7A54] hover:text-[#1F7A54] text-xs font-bold py-1.5 px-5 rounded-full transition-colors">
-                                        Theo dõi
-                                    </button>
-                                </div>
-                            ))}
-                        </div>
+                <section className="py-16 bg-white">
+                    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                        <SectionHeader
+                            title="Sắp diễn ra"
+                            subtitle="Đặt vé ngay để không bỏ lỡ"
+                            onViewAll={() => navigate({ pathname: "/search", search: createSearchParams({ upcomming: "true" }).toString() })}
+                        />
+                        {upcomingEvents.length === 0 ? (
+                            <p className="text-gray-400 text-center py-8">Chưa có sự kiện sắp diễn ra.</p>
+                        ) : (
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                                {upcomingEvents.map((e) => (
+                                    <EventCard key={e._id} event={e} badge="Sắp diễn ra" badgeColor="bg-orange-500" />
+                                ))}
+                            </div>
+                        )}
+                        <button
+                            onClick={() => navigate("/search")}
+                            className="md:hidden mt-8 w-full py-3.5 rounded-full border border-gray-200 text-gray-900 font-bold flex justify-center items-center gap-2 text-sm shadow-sm"
+                        >
+                            Xem tất cả <FiArrowRight />
+                        </button>
                     </div>
                 </section>
 
+                <section className="py-16 bg-gradient-to-br from-emerald-50 to-teal-50">
+                    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                        <SectionHeader
+                            title="Cuối tuần này"
+                            subtitle="Lên kế hoạch xả stress cuối tuần hoàn hảo"
+                        />
+                        {weekendEvents.length === 0 ? (
+                            <div className="text-center py-12 text-gray-500 bg-white/50 backdrop-blur-sm rounded-3xl border border-white/60 shadow-sm">
+                                Không có sự kiện cuối tuần này.
+                            </div>
+                        ) : (
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                                {weekendEvents.slice(0, 4).map((e) => (
+                                    <EventCard key={e._id} event={e} badge="Cuối tuần" badgeColor="bg-teal-600" />
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                </section>
+
+                <section className="py-16 bg-white">
+                    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                        <SectionHeader
+                            title="Trong tháng này"
+                            subtitle={`Các sự kiện diễn ra trong tháng ${new Date().getMonth() + 1}/${new Date().getFullYear()}`}
+                        />
+                        {monthEvents.length === 0 ? (
+                            <div className="text-center py-12 text-gray-400 bg-gray-50 rounded-3xl border border-dashed border-gray-200">
+                                Không có sự kiện trong tháng này.
+                            </div>
+                        ) : (
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                                {monthEvents.map((e) => (
+                                    <EventCard key={e._id} event={e} />
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                </section>
+
+                {categories.length > 0 && (
+                    <section className="py-16 bg-gray-900 text-white">
+                        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                            <div className="flex justify-between items-end mb-10">
+                                <div>
+                                    <h2 className="text-2xl font-black tracking-tight text-white">Khám phá theo thể loại</h2>
+                                    <p className="text-gray-400 mt-1.5 text-sm">Tìm kiếm sự kiện phù hợp với sở thích của bạn</p>
+                                </div>
+                            </div>
+
+                            <div className="flex gap-3 flex-wrap mb-10">
+                                {categories.map((cat) => {
+                                    const meta = CATEGORY_META[cat.code] || {};
+                                    const Icon = meta.icon;
+                                    const isActive = selectedCatTab === cat._id;
+                                    return (
+                                        <button
+                                            key={cat._id}
+                                            onClick={() => handleCatTabClick(cat._id)}
+                                            className={`flex items-center gap-2.5 px-6 py-3 rounded-full text-sm font-bold transition-all duration-300 ${isActive
+                                                ? "bg-white text-gray-900 shadow-lg scale-105"
+                                                : "bg-gray-800 text-gray-300 hover:bg-gray-700 hover:text-white"
+                                                }`}
+                                        >
+                                            {Icon && <Icon className="w-4 h-4" />}
+                                            {cat.name}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+
+                            {catLoading ? (
+                                <div className="flex justify-center py-16"><LoadingSpinner /></div>
+                            ) : currentCatEvents.length === 0 ? (
+                                <div className="text-center py-16 text-gray-400 bg-gray-800 rounded-3xl border border-gray-700">
+                                    Chưa có sự kiện thuộc thể loại này.
+                                </div>
+                            ) : (
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                                    {currentCatEvents.map((e) => (
+                                        <Link
+                                            key={e._id}
+                                            to={`/events/${e._id}`}
+                                            className="group bg-gray-800 rounded-3xl border border-gray-700 overflow-hidden hover:border-gray-500 hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 flex flex-col h-full"
+                                        >
+                                            <div className="relative h-40 overflow-hidden bg-gray-900">
+                                                {e.minPrice > 0 && (
+                                                    <span className="absolute bottom-3 right-3 z-10 bg-white/10 backdrop-blur-md text-white text-xs font-bold px-3 py-1.5 rounded-full border border-white/20">
+                                                        Từ {e.minPrice.toLocaleString()}đ
+                                                    </span>
+                                                )}
+                                                <img
+                                                    src={e.imageUrl || PLACEHOLDER}
+                                                    alt={e.name}
+                                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 opacity-90 group-hover:opacity-100"
+                                                    onError={(e) => { e.target.src = PLACEHOLDER; }}
+                                                />
+                                            </div>
+                                            <div className="p-5 flex flex-col flex-1">
+                                                <h3 className="text-base font-bold text-white line-clamp-2 mb-3 flex-1 leading-snug">
+                                                    {e.name}
+                                                </h3>
+                                                <div className="space-y-2.5 mt-auto pt-3 border-t border-gray-700">
+                                                    <div className="flex items-center text-sm text-gray-400 gap-2 font-medium">
+                                                        <FiCalendar className="w-4 h-4 text-gray-500 shrink-0" />
+                                                        <span>{new Date(e.startDate).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" })}</span>
+                                                    </div>
+                                                    <div className="flex items-start text-sm text-gray-400 gap-2 font-medium">
+                                                        <FiMapPin className="w-4 h-4 text-gray-500 shrink-0 mt-0.5" />
+                                                        <span className="line-clamp-1">{e.venue || "Đang cập nhật"}</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </Link>
+                                    ))}
+                                </div>
+                            )}
+
+                            {selectedCatTab && currentCatEvents.length > 0 && (
+                                <div className="mt-10 text-center">
+                                    <button
+                                        onClick={() => navigate({ pathname: "/search", search: createSearchParams({ categoryId: selectedCatTab }).toString() })}
+                                        className="inline-flex items-center gap-2 text-white font-bold hover:text-gray-300 transition-colors text-sm bg-white/10 px-6 py-3 rounded-full hover:bg-white/20"
+                                    >
+                                        Xem tất cả thể loại này <FiArrowRight className="w-4 h-4" />
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                    </section>
+                )}
+
+                {artists.length > 0 && (
+                    <section className="py-16 bg-white">
+                        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                            <SectionHeader
+                                title="Nghệ sĩ & Diễn giả"
+                                subtitle="Những tên tuổi đồng hành cùng các sự kiện"
+                            />
+                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6">
+                                {artists.slice(0, 12).map((artist) => (
+                                    <div key={artist._id} className="flex flex-col items-center text-center group cursor-pointer">
+                                        <div className="w-28 h-28 rounded-full overflow-hidden mb-4 border border-gray-100 shadow-sm group-hover:shadow-xl transition-all duration-300 group-hover:-translate-y-1">
+                                            <img
+                                                src={artist.imageUrl || `https://placehold.co/128x128/f3f4f6/111827?text=${encodeURIComponent(artist.name[0])}`}
+                                                alt={artist.name}
+                                                className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                                                onError={(e) => { e.target.src = `https://placehold.co/128x128/f3f4f6/111827?text=${encodeURIComponent(artist.name[0])}`; }}
+                                            />
+                                        </div>
+                                        <h4 className="text-sm font-bold text-gray-900 line-clamp-1 group-hover:text-[#1F7A54] transition-colors">
+                                            {artist.name}
+                                        </h4>
+                                        {artist.description && (
+                                            <p className="text-xs text-gray-500 mt-1 line-clamp-1 font-medium">{artist.description}</p>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </section>
+                )}
+
+                {venues.length > 0 && (
+                    <section className="py-16 bg-[#F8FAFC]">
+                        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                            <SectionHeader
+                                title="Địa điểm tổ chức"
+                                subtitle="Các không gian sự kiện uy tín trên toàn quốc"
+                            />
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                                {venues.slice(0, 4).map((venue) => (
+                                    <div
+                                        key={venue._id}
+                                        className="group cursor-pointer"
+                                        onClick={() => navigate({ pathname: "/search", search: createSearchParams({ venue: venue._id }).toString() })}
+                                    >
+                                        <div className="rounded-3xl overflow-hidden border border-gray-100 shadow-sm group-hover:shadow-xl transition-all duration-300 bg-white group-hover:-translate-y-1">
+                                            <div className="h-44 overflow-hidden bg-gray-100 relative">
+                                                <div className="absolute inset-0 bg-black/10 group-hover:bg-transparent transition-colors z-10" />
+                                                <img
+                                                    src={venue.imageUrl || VENUE_PLACEHOLDER}
+                                                    alt={venue.name}
+                                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                                                    onError={(e) => { e.target.src = VENUE_PLACEHOLDER; }}
+                                                />
+                                            </div>
+                                            <div className="p-5">
+                                                <h4 className="font-bold text-gray-900 text-base group-hover:text-[#1F7A54] transition-colors line-clamp-1 mb-2">
+                                                    {venue.name}
+                                                </h4>
+                                                <div className="flex items-center gap-2 mt-1 text-sm text-gray-500 font-medium">
+                                                    <MapPin className="w-4 h-4 text-gray-400" />
+                                                    <span>{venue.city || venue.address || "Việt Nam"}</span>
+                                                </div>
+                                                {venue.capacity && (
+                                                    <div className="flex items-center gap-2 mt-2 text-sm text-gray-500 font-medium">
+                                                        <Users className="w-4 h-4 text-gray-400" />
+                                                        <span>Sức chứa: {venue.capacity.toLocaleString()}</span>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </section>
+                )}
+
                 <Newsletter />
             </main>
-
             <Footer />
         </div>
     );

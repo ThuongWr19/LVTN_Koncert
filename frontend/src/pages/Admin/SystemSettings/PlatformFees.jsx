@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import toast from "react-hot-toast";
 import { DollarSign, Percent, Plus, Trash2, Shield, UserCircle, Calendar } from "lucide-react";
 import { adminService } from "../../../services/adminService";
 import { formatFeeValue } from "../../../utils/formatters";
@@ -68,11 +69,11 @@ const PlatformFeesPage = () => {
 	const handleCreateRule = async (e) => {
 		e.preventDefault();
 		if (!feeValue) {
-			alert("Vui lòng nhập giá trị phí.");
+			toast.error("Vui lòng nhập giá trị phí.");
 			return;
 		}
 		if (applyTo !== "ALL" && !targetId) {
-			alert("Vui lòng chọn đối tượng áp dụng.");
+			toast.error("Vui lòng chọn đối tượng áp dụng.");
 			return;
 		}
 
@@ -95,7 +96,7 @@ const PlatformFeesPage = () => {
 			}
 		} catch (error) {
 			console.error("Failed to create rule on backend", error);
-			alert(error.response?.data?.message || "Có lỗi xảy ra khi tạo quy tắc phí.");
+			toast.error(error.response?.data?.message || "Có lỗi xảy ra khi tạo quy tắc phí.");
 		}
 	};
 
@@ -106,7 +107,7 @@ const PlatformFeesPage = () => {
 			setRules(rules.filter((r) => r.id !== id));
 		} catch (error) {
 			console.error("Failed to delete rule on backend", error);
-			alert(error.response?.data?.message || "Không thể xóa quy tắc phí này.");
+			toast.error(error.response?.data?.message || "Không thể xóa quy tắc phí này.");
 		}
 	};
 

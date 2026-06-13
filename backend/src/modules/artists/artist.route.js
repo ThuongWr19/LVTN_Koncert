@@ -2,14 +2,20 @@ import express from "express";
 import { getArtists, createArtists, updateArtist, deleteArtist, getArtistById } from "./artist.controller.js";
 import { verifyToken, isAdmin } from "../../middleware/middleware.js";
 import { role } from "../../middleware/role.js";
+import { uploadArtist } from "../../middleware/upload.middleware.js";
 
 const router = express.Router();
+
+const verifyAdminOrOrganizer = async (req, res, next) => {
+    if (req.user && req.user.role === "admin") return next();
+    return role(["owner", "manager"])(req, res, next);
+};
 
 router.get("/", getArtists);
 router.get("/:id", getArtistById);
 
-router.post("/", verifyToken, role(["owner", "manager"]), createArtists);
-router.put("/:id", verifyToken, role(["owner", "manager"]), updateArtist);
-router.delete("/:id", verifyToken, role(["owner", "manager"]), deleteArtist);
+router.post("/", verifyToken, verifyAdminOrOrganizer, uploadArtist.single("image"), createArtists);
+router.put("/:id", verifyToken, verifyAdminOrOrganizer, uploadArtist.single("image"), updateArtist);
+router.delete("/:id", verifyToken, verifyAdminOrOrganizer, deleteArtist);
 
 export default router;

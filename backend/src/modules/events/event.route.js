@@ -1,24 +1,25 @@
 import express from "express";
 import {
-	getOrgEvents,
-	getEventDetail,
-	createEvent,
-	updateEvent,
-	createTicketType,
-	updateTicketType,
-	deleteTicketType,
-	configureSeating,
-	getPromoCodes,
-	createPromoCodes,
-	updatePromoCode,
-	deletePromoCode,
-	addGuestVIP,
-	getEventDashboard,
-	getEventAttendees,
-	lockTicket,
-	publishEvent,
-	cancelEventByBTC,
-	mapTicketsToSections,
+    getOrgEvents,
+    getEventDetail,
+    createEvent,
+    updateEvent,
+    createTicketType,
+    updateTicketType,
+    deleteTicketType,
+    getTicketTypes,
+    configureSeating,
+    getPromoCodes,
+    createPromoCodes,
+    updatePromoCode,
+    deletePromoCode,
+    addGuestVIP,
+    getEventDashboard,
+    getEventAttendees,
+    lockTicket,
+    publishEvent,
+    cancelEventByBTC,
+    mapTicketsToSections,
 } from "./event.controller.js";
 import { role, checkEventPermission } from "../../middleware/role.js";
 import { uploadEvent } from "../../middleware/upload.middleware.js";
@@ -35,8 +36,15 @@ router.put("/:eventId", verifyToken, checkEventPermission("manager"), uploadEven
 router.post("/:eventId/ticket-types", verifyToken, checkEventPermission("manager"), createTicketType);
 router.put("/:eventId/ticket-types/:ticketTypeId", verifyToken, checkEventPermission("manager"), updateTicketType);
 router.delete("/:eventId/ticket-types/:ticketTypeId", verifyToken, checkEventPermission("manager"), deleteTicketType);
+router.get("/ticket-types", getTicketTypes);
 
-router.post("/:eventId/seating", verifyToken, checkEventPermission("manager"), uploadEvent.single("backgroundImage"), configureSeating);
+router.post(
+    "/:eventId/seating",
+    verifyToken,
+    checkEventPermission("manager"),
+    uploadEvent.single("backgroundImage"),
+    configureSeating,
+);
 
 router.get("/:eventId/promo-codes", verifyToken, checkEventPermission("manager"), getPromoCodes);
 router.post("/:eventId/promo-codes", verifyToken, checkEventPermission("manager"), createPromoCodes);

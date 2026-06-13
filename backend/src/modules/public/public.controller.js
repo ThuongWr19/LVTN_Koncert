@@ -1,10 +1,11 @@
 import { Event, TicketType, SeatingChart, PromoCode, GuestList, EventArtist, Section } from "../events/event.model.js";
 import { Venue, Category } from "../admin/admin.model.js";
+import { Artist } from "../artists/artist.model.js";
 
 // [GET] /api/public/events
 export const getPublicEvents = async (req, res) => {
     try {
-        const { page = 1, limit = 10, upcomming = "true", keyword = "", featured = "false" } = req.query;
+        const { page = 1, limit = 10, upcomming = "", keyword = "", featured = "false", categoryId = "", dateFrom = "", dateTo = "" } = req.query;
         const parsedPage = parseInt(page);
         const parsedLimit = parseInt(limit);
         const skip = (parsedPage - 1) * parsedLimit;
@@ -12,13 +13,26 @@ export const getPublicEvents = async (req, res) => {
         const now = new Date();
         let query = { status: "published" };
 
-        if (featured === "true") query.isFeatured = true;
-        else if (upcomming === "true") query.startDate = { $gte: now };
-        if (keyword) query.name = { $regex: keyword, $options: "1" };
+        let sortObj = { startDate: 1 };
+        if (featured === "true") {
+            query.isFeatured = true;
+        } else if (upcomming === "true") {
+            query.startDate = { $gte: now };
+        } else {
+            sortObj = { createdAt: -1 };
+        }
+
+        if (keyword) query.name = { $regex: keyword, $options: "i" };
+        if (categoryId) query.categoryId = categoryId;
+        if (dateFrom || dateTo) {
+            query.startDate = {};
+            if (dateFrom) query.startDate.$gte = new Date(dateFrom);
+            if (dateTo) query.startDate.$lte = new Date(dateTo);
+        }
 
         const events = await Event.find(query)
             .populate("venueId", "name address city")
-            .sort({ startDate: 1 })
+            .sort(sortObj)
             .skip(skip)
             .limit(parsedLimit)
             .lean();
@@ -104,8 +118,18 @@ export const getPublicCategories = async (req, res) => {
 // [GET] /api/public/venues
 export const getPublicVenues = async (req, res) => {
     try {
-        const venues = await Venue.find().select("_id name city").lean();
+        const venues = await Venue.find().select("_id name city imageUrl capacity address").lean();
         return res.status(200).json({ success: true, data: venues });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+export const getPublicArtists = async (req, res) => {
+    try {
+        const { limit = 12 } = req.query;
+        const artists = await Artist.find().sort({ createdAt: -1 }).limit(parseInt(limit)).lean();
+        return res.status(200).json({ success: true, data: artists });
     } catch (error) {
         return res.status(500).json({ success: false, message: error.message });
     }
