@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { MapPin, Tags, Plus, Edit2, Trash2, Search } from 'lucide-react';
 import { adminService } from '../../services/adminService';
 import { useNavigate } from 'react-router-dom';

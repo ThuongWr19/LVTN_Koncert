@@ -37,6 +37,7 @@ router.put("/:eventId/ticket-types/:ticketTypeId", verifyToken, checkEventPermis
 router.delete("/:eventId/ticket-types/:ticketTypeId", verifyToken, checkEventPermission("manager"), deleteTicketType);
 
 router.post("/:eventId/seating", verifyToken, checkEventPermission("manager"), uploadEvent.single("backgroundImage"), configureSeating);
+router.post("/:eventId/seating/mapping", verifyToken, checkEventPermission("manager"), mapTicketsToSections);
 
 router.get("/:eventId/promo-codes", verifyToken, checkEventPermission("manager"), getPromoCodes);
 router.post("/:eventId/promo-codes", verifyToken, checkEventPermission("manager"), createPromoCodes);
