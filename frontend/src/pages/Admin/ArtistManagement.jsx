@@ -1,14 +1,21 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Plus, Edit2, Trash2, Search, Image as ImageIcon } from 'lucide-react';
+import { Plus, Edit2, Trash2, Search, Image as ImageIcon, ChevronLeft, ChevronRight } from 'lucide-react';
 import artistService from '../../services/artistService';
 import toast from 'react-hot-toast';
 
 const ArtistManagement = () => {
     const [artists, setArtists] = useState([]);
     const [search, setSearch] = useState('');
+    const [debouncedSearch, setDebouncedSearch] = useState('');
     const [showForm, setShowForm] = useState(false);
     const [editingId, setEditingId] = useState(null);
     const [loading, setLoading] = useState(false);
+
+    // Pagination state
+    const [page, setPage] = useState(1);
+    const [totalPages, setTotalPages] = useState(1);
+    const [total, setTotal] = useState(0);
+    const limit = 10;
 
     const [formData, setFormData] = useState({
         name: '',
@@ -18,16 +25,30 @@ const ArtistManagement = () => {
     const [imageFile, setImageFile] = useState(null);
     const [existingImageUrl, setExistingImageUrl] = useState('');
 
+    useEffect(() => {
+        const handler = setTimeout(() => {
+            setDebouncedSearch(search);
+            setPage(1); // Reset to first page when search changes
+        }, 500);
+        return () => clearTimeout(handler);
+    }, [search]);
+
     const fetchArtists = useCallback(async () => {
         try {
-            const res = await artistService.getArtists({ limit: 1000 });
+            const res = await artistService.getArtists({ 
+                limit, 
+                page, 
+                keyword: debouncedSearch 
+            });
             if (res.success && res.data) {
                 setArtists(res.data.artists || []);
+                setTotalPages(res.data.totalPages || 1);
+                setTotal(res.data.total || 0);
             }
         } catch (error) {
             console.error("Failed to fetch artists", error);
         }
-    }, []);
+    }, [page, limit, debouncedSearch]);
 
     useEffect(() => {
         fetchArtists();
@@ -100,7 +121,7 @@ const ArtistManagement = () => {
         }
     };
 
-    const filteredArtists = artists.filter(a => a.name.toLowerCase().includes(search.toLowerCase()));
+    // Filter is now handled by the backend
 
     return (
         <div className="space-y-6">
@@ -199,7 +220,7 @@ const ArtistManagement = () => {
 
             <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
                 <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4 p-4">
-                    {filteredArtists.map((artist) => (
+                    {artists.map((artist) => (
                         <div key={artist._id} className="border border-gray-100 rounded-xl p-4 hover:shadow-md transition-shadow bg-gray-50/50 flex flex-col items-center text-center group relative">
                             <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1 z-10 bg-white/90 backdrop-blur rounded-lg shadow-sm p-1">
                                 <button onClick={() => handleEdit(artist)} className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-md">
@@ -220,12 +241,50 @@ const ArtistManagement = () => {
                         </div>
                     ))}
                 </div>
-                {filteredArtists.length === 0 && (
+                {artists.length === 0 && (
                     <div className="p-8 text-center text-gray-500">
                         Không tìm thấy nghệ sĩ nào.
                     </div>
                 )}
             </div>
+
+            {/* Pagination Controls */}
+            {totalPages > 1 && (
+                <div className="flex items-center justify-between bg-white px-4 py-3 border border-gray-200 rounded-xl shadow-sm mt-6">
+                    <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
+                        <div>
+                            <p className="text-sm text-gray-700">
+                                Hiển thị <span className="font-medium">{(page - 1) * limit + 1}</span> đến <span className="font-medium">{Math.min(page * limit, total)}</span> trong số <span className="font-medium">{total}</span> nghệ sĩ
+                            </p>
+                        </div>
+                        <div>
+                            <nav className="relative z-0 inline-flex rounded-md shadow-sm -space-x-px" aria-label="Pagination">
+                                <button
+                                    onClick={() => setPage(p => Math.max(1, p - 1))}
+                                    disabled={page === 1}
+                                    className="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                                >
+                                    <span className="sr-only">Previous</span>
+                                    <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+                                </button>
+                                
+                                <span className="relative inline-flex items-center px-4 py-2 border-y border-gray-300 bg-white text-sm font-medium text-gray-700">
+                                    Trang {page} / {totalPages}
+                                </span>
+
+                                <button
+                                    onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                                    disabled={page === totalPages}
+                                    className="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                                >
+                                    <span className="sr-only">Next</span>
+                                    <ChevronRight className="h-5 w-5" aria-hidden="true" />
+                                </button>
+                            </nav>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };
