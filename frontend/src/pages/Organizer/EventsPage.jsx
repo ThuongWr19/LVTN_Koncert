@@ -60,7 +60,6 @@ const EventsPage = () => {
 	};
 
     useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
         fetchEvents();
     }, []);
 
@@ -235,7 +234,7 @@ const EventsPage = () => {
 												<BarChart2 size={16} />
 											</button>
 											<button
-												onClick={() => navigate(`/organizer/events/${event._id}/edit`)}
+												onClick={() => navigate(`/organizer/events/edit/${event._id}`)}
 												className="p-1.5 border border-gray-200 rounded-md text-gray-500 hover:text-blue-600 hover:bg-blue-50 hover:border-blue-200 transition-colors"
 												title="Chỉnh sửa">
 												<Edit2 size={16} />

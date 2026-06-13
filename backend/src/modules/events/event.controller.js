@@ -335,39 +335,6 @@ export const configureSeating = async (req, res) => {
     }
 };
 
-//[POST] /organizer/events/:eventId/seating/mapping
-import { Section } from "./event.model.js";
-export const mapTicketsToSections = async (req, res) => {
-    try {
-        const { eventId } = req.params;
-        const { mappings } = req.body; // Array of { sectionName, ticketTypeId, capacity, color }
-
-        // Get or create SeatingChart
-        let chart = await SeatingChart.findOne({ eventId });
-        if (!chart) {
-            chart = await SeatingChart.create({ eventId });
-        }
-
-        // Delete old sections
-        await Section.deleteMany({ chartId: chart._id });
-
-        // Insert new sections if mappings exist
-        if (mappings && mappings.length > 0) {
-            const sectionsToInsert = mappings.map(m => ({
-                chartId: chart._id,
-                name: m.sectionName,
-                ticketTypeId: m.ticketTypeId,
-                capacity: m.capacity || 0,
-                color: m.color || "#cccccc"
-            }));
-            await Section.insertMany(sectionsToInsert);
-        }
-
-        return res.status(200).json({ success: true, message: "Đã lưu map vé thành công." });
-    } catch (error) {
-        return res.status(500).json({ success: false, message: "Lỗi lưu cấu hình map vé", error: error.message });
-    }
-};
 
 //[GET] /organizer/events/:eventId/promo-codes
 export const getPromoCodes = async (req, res) => {
