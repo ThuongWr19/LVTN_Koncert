@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Search, UserPlus, Edit, Trash2, Mail, ShieldCheck, ChevronLeft, ChevronRight, User } from "lucide-react";
+import { Search, UserPlus, Edit, Trash2, Mail, ShieldCheck, ChevronLeft, ChevronRight } from "lucide-react";
 import toast from "react-hot-toast";
 import organizerService from "../../services/organizerService";
 import Button from "../../components/common/Button";
@@ -37,7 +37,7 @@ const StaffPage = () => {
 	};
 
 	useEffect(() => {
-		fetchMembers();
+		Promise.resolve().then(() => fetchMembers());
 	}, []);
 
 	const handleInvite = async (e) => {

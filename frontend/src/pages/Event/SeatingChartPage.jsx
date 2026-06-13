@@ -76,7 +76,8 @@ const SeatingChartPage = () => {
                         }))
                     );
                 }
-            } catch (error) {
+            } catch (err) {
+                console.error(err);
                 toast.error("Không thể tải thông tin sự kiện!");
                 navigate(`/events/${id}`);
             } finally {
@@ -90,9 +91,9 @@ const SeatingChartPage = () => {
      * Tìm section (zone + ticketType) của một ghế (row, col).
      * Section được tạo bởi Organizer từ zones của Admin.
      */
-    const getSectionForSeat = (row, col) => {
+    const getSectionForSeat = useCallback((row, col) => {
         return sections.find((sec) => sec.rows.includes(row) && sec.cols.includes(col));
-    };
+    }, [sections]);
 
     const getTicketTypeForSeat = (row, col) => {
         const section = getSectionForSeat(row, col);
@@ -198,7 +199,7 @@ const SeatingChartPage = () => {
                 }
             }
         }
-    }, [seatingLayout, canvasSize, selectedSeats, sections]);
+    }, [seatingLayout, canvasSize, selectedSeats, sections, getSectionForSeat]);
 
     useEffect(() => {
         if (seatingLayout) drawSeatmap();

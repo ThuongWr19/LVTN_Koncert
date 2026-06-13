@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import toast from "react-hot-toast";
 import { useParams, useNavigate } from "react-router-dom";
 import { ArrowLeft, Save, ZoomIn, ZoomOut, Plus, Minus, Trash2, Edit2 } from "lucide-react";
@@ -51,10 +51,15 @@ const SeatmapDesigner = () => {
                             setDisabledSeats(layout.disabledSeats || []);
                             // Đọc zones, bỏ qua ticketTypeId nếu có (dữ liệu cũ)
                             const rawZones = layout.zones || [];
-                            setZones(rawZones.map(({ id, name, color, rows, cols }) => ({
-                                id, name, color: color || "#ff6b6b",
-                                rows: rows || [], cols: cols || [],
-                            })));
+                            setZones(
+                                rawZones.map(({ id, name, color, rows, cols }) => ({
+                                    id,
+                                    name,
+                                    color: color || "#ff6b6b",
+                                    rows: rows || [],
+                                    cols: cols || [],
+                                })),
+                            );
                         }
                     }
                 }
@@ -141,7 +146,7 @@ const SeatmapDesigner = () => {
             ctx.textBaseline = "middle";
             ctx.fillText(zone.name, x + 4, y - 9);
         });
-    }, [rows, cols, seatSize, seatGap, reservedSeats, disabledSeats, zones, canvasWidth]);
+    }, [rows, cols, seatSize, seatGap, reservedSeats, disabledSeats, zones, canvasWidth, canvasHeight]);
 
     useEffect(() => {
         if (!loading) drawSeatmap();
@@ -285,8 +290,8 @@ const SeatmapDesigner = () => {
 
     if (loading) return <div className="p-8 text-center">Đang tải dữ liệu...</div>;
 
-    // Colors for legend
-    const COLORS = ["#ff6b6b", "#ffd93d", "#6bcb77", "#4d96ff", "#c77dff", "#ff9f43", "#48dbfb"];
+    // // Colors for legend
+    // const COLORS = ["#ff6b6b", "#ffd93d", "#6bcb77", "#4d96ff", "#c77dff", "#ff9f43", "#48dbfb"];
 
     return (
         <div className="h-screen w-full flex flex-col bg-gray-900">
@@ -305,7 +310,10 @@ const SeatmapDesigner = () => {
                     <button onClick={() => handleZoom("in")} className="p-2 hover:bg-gray-700 rounded-lg text-gray-300">
                         <ZoomIn className="w-4 h-4" />
                     </button>
-                    <button onClick={() => handleZoom("out")} className="p-2 hover:bg-gray-700 rounded-lg text-gray-300">
+                    <button
+                        onClick={() => handleZoom("out")}
+                        className="p-2 hover:bg-gray-700 rounded-lg text-gray-300"
+                    >
                         <ZoomOut className="w-4 h-4" />
                     </button>
                     <span className="text-gray-400 text-sm">{Math.round(scale * 100)}%</span>
@@ -323,7 +331,10 @@ const SeatmapDesigner = () => {
                 {/* Rows */}
                 <div className="flex items-center gap-2">
                     <span className="text-sm font-medium text-gray-300">Hàng:</span>
-                    <button onClick={() => changeDimension("rows", -1)} className="border border-gray-600 p-1 rounded text-gray-300 hover:bg-gray-700">
+                    <button
+                        onClick={() => changeDimension("rows", -1)}
+                        className="border border-gray-600 p-1 rounded text-gray-300 hover:bg-gray-700"
+                    >
                         <Minus className="w-4 h-4" />
                     </button>
                     <input
@@ -332,14 +343,20 @@ const SeatmapDesigner = () => {
                         onChange={(e) => setRows(Math.max(1, parseInt(e.target.value) || 1))}
                         className="w-16 text-center border border-gray-600 rounded p-1 bg-gray-700 text-white"
                     />
-                    <button onClick={() => changeDimension("rows", 1)} className="border border-gray-600 p-1 rounded text-gray-300 hover:bg-gray-700">
+                    <button
+                        onClick={() => changeDimension("rows", 1)}
+                        className="border border-gray-600 p-1 rounded text-gray-300 hover:bg-gray-700"
+                    >
                         <Plus className="w-4 h-4" />
                     </button>
                 </div>
                 {/* Cols */}
                 <div className="flex items-center gap-2">
                     <span className="text-sm font-medium text-gray-300">Cột:</span>
-                    <button onClick={() => changeDimension("cols", -1)} className="border border-gray-600 p-1 rounded text-gray-300 hover:bg-gray-700">
+                    <button
+                        onClick={() => changeDimension("cols", -1)}
+                        className="border border-gray-600 p-1 rounded text-gray-300 hover:bg-gray-700"
+                    >
                         <Minus className="w-4 h-4" />
                     </button>
                     <input
@@ -348,7 +365,10 @@ const SeatmapDesigner = () => {
                         onChange={(e) => setCols(Math.max(1, parseInt(e.target.value) || 1))}
                         className="w-16 text-center border border-gray-600 rounded p-1 bg-gray-700 text-white"
                     />
-                    <button onClick={() => changeDimension("cols", 1)} className="border border-gray-600 p-1 rounded text-gray-300 hover:bg-gray-700">
+                    <button
+                        onClick={() => changeDimension("cols", 1)}
+                        className="border border-gray-600 p-1 rounded text-gray-300 hover:bg-gray-700"
+                    >
                         <Plus className="w-4 h-4" />
                     </button>
                 </div>
@@ -376,11 +396,21 @@ const SeatmapDesigner = () => {
                 <div className="ml-auto flex items-center gap-4">
                     {/* Edit mode */}
                     <label className="flex items-center gap-2 cursor-pointer text-gray-300">
-                        <input type="radio" name="editMode" checked={editMode === "available"} onChange={() => setEditMode("available")} />
+                        <input
+                            type="radio"
+                            name="editMode"
+                            checked={editMode === "available"}
+                            onChange={() => setEditMode("available")}
+                        />
                         <span className="text-sm bg-green-500 w-3 h-3 rounded inline-block"></span> Trống
                     </label>
                     <label className="flex items-center gap-2 cursor-pointer text-gray-300">
-                        <input type="radio" name="editMode" checked={editMode === "disabled"} onChange={() => setEditMode("disabled")} />
+                        <input
+                            type="radio"
+                            name="editMode"
+                            checked={editMode === "disabled"}
+                            onChange={() => setEditMode("disabled")}
+                        />
                         <span className="text-sm bg-gray-500 w-3 h-3 rounded inline-block"></span> Không bán
                     </label>
                     <button
@@ -401,7 +431,10 @@ const SeatmapDesigner = () => {
                             <div className="w-3 h-3 rounded-full" style={{ backgroundColor: zone.color }}></div>
                             <span className="text-sm font-medium text-white">{zone.name}</span>
                             <span className="text-xs text-gray-400">({zone.rows.length * zone.cols.length} ghế)</span>
-                            <button onClick={() => openZoneModal(zone)} className="text-blue-400 hover:text-blue-300 ml-0.5">
+                            <button
+                                onClick={() => openZoneModal(zone)}
+                                className="text-blue-400 hover:text-blue-300 ml-0.5"
+                            >
                                 <Edit2 className="w-3 h-3" />
                             </button>
                             <button onClick={() => deleteZone(zone.id)} className="text-red-400 hover:text-red-300">
@@ -412,10 +445,6 @@ const SeatmapDesigner = () => {
                 </div>
             )}
 
-            {/* Selecting hint */}
-
-
-            {/* Canvas area */}
             <div
                 className="flex-1 overflow-hidden relative bg-gray-900"
                 onClick={handleCanvasClick}
@@ -436,46 +465,46 @@ const SeatmapDesigner = () => {
                         left: 20,
                     }}
                 >
-                    <canvas
-                        ref={canvasRef}
-                        style={{ display: "block", width: canvasWidth, height: canvasHeight }}
-                    />
+                    <canvas ref={canvasRef} style={{ display: "block", width: canvasWidth, height: canvasHeight }} />
                 </div>
 
-                {/* Stage indicator */}
                 <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-green-900/70 border border-green-600 text-green-300 text-xs font-bold px-6 py-1.5 rounded-full tracking-widest">
                     SÂN KHẤU / STAGE
                 </div>
 
-                {/* Controls hint */}
                 <div className="absolute bottom-4 left-4 bg-black/60 text-gray-300 text-xs px-3 py-1.5 rounded-lg">
                     Alt + Kéo để di chuyển | Cuộn chuột để zoom
                 </div>
 
-                {/* Legend */}
                 <div className="absolute bottom-4 right-4 bg-gray-800/90 rounded-lg p-3 text-xs text-gray-300 space-y-1.5">
-                    <div className="flex items-center gap-2"><div className="w-3 h-3 rounded bg-green-500"></div> Ghế trong khu vực</div>
-                    <div className="flex items-center gap-2"><div className="w-3 h-3 rounded bg-gray-600"></div> Ghế chưa phân khu</div>
-                    <div className="flex items-center gap-2"><div className="w-3 h-3 rounded bg-gray-500"></div> Không bán</div>
+                    <div className="flex items-center gap-2">
+                        <div className="w-3 h-3 rounded bg-green-500"></div> Ghế trong khu vực
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <div className="w-3 h-3 rounded bg-gray-600"></div> Ghế chưa phân khu
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <div className="w-3 h-3 rounded bg-gray-500"></div> Không bán
+                    </div>
                 </div>
             </div>
 
-            {/* Zone Modal — chip-based row/col selector, NO canvas interaction needed */}
             {showZoneModal && (
                 <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
                     <div className="bg-gray-800 rounded-2xl w-full max-w-lg border border-gray-700 shadow-2xl flex flex-col max-h-[90vh]">
-                        {/* Header */}
                         <div className="px-6 py-4 border-b border-gray-700 flex items-center justify-between">
                             <h3 className="text-lg font-bold text-white">
                                 {editingZone ? "✏️ Sửa khu vực" : "➕ Thêm khu vực mới"}
                             </h3>
-                            <button onClick={() => setShowZoneModal(false)} className="text-gray-400 hover:text-white p-1 rounded-lg hover:bg-gray-700">
+                            <button
+                                onClick={() => setShowZoneModal(false)}
+                                className="text-gray-400 hover:text-white p-1 rounded-lg hover:bg-gray-700"
+                            >
                                 ✕
                             </button>
                         </div>
 
                         <div className="overflow-y-auto flex-1 px-6 py-4 space-y-5">
-                            {/* Zone name */}
                             <div>
                                 <label className="block text-sm font-medium text-gray-300 mb-1.5">Tên khu vực *</label>
                                 <input
@@ -488,19 +517,20 @@ const SeatmapDesigner = () => {
                                 />
                             </div>
 
-                            {/* Color picker */}
                             <div>
                                 <label className="block text-sm font-medium text-gray-300 mb-2">Màu sắc khu vực</label>
                                 <div className="flex items-center gap-3 flex-wrap">
-                                    {["#ff6b6b", "#ffd93d", "#6bcb77", "#4d96ff", "#c77dff", "#ff9f43", "#48dbfb"].map(c => (
-                                        <button
-                                            key={c}
-                                            type="button"
-                                            onClick={() => setZoneForm({ ...zoneForm, color: c })}
-                                            className={`w-7 h-7 rounded-full transition-transform ${zoneForm.color === c ? "ring-2 ring-white scale-125" : "hover:scale-110"}`}
-                                            style={{ backgroundColor: c }}
-                                        />
-                                    ))}
+                                    {["#ff6b6b", "#ffd93d", "#6bcb77", "#4d96ff", "#c77dff", "#ff9f43", "#48dbfb"].map(
+                                        (c) => (
+                                            <button
+                                                key={c}
+                                                type="button"
+                                                onClick={() => setZoneForm({ ...zoneForm, color: c })}
+                                                className={`w-7 h-7 rounded-full transition-transform ${zoneForm.color === c ? "ring-2 ring-white scale-125" : "hover:scale-110"}`}
+                                                style={{ backgroundColor: c }}
+                                            />
+                                        ),
+                                    )}
                                     <input
                                         type="color"
                                         value={zoneForm.color}
@@ -508,7 +538,10 @@ const SeatmapDesigner = () => {
                                         className="w-8 h-8 rounded cursor-pointer border-0"
                                         title="Màu tùy chỉnh"
                                     />
-                                    <div className="w-8 h-8 rounded-lg border-2 border-white/20" style={{ backgroundColor: zoneForm.color }} />
+                                    <div
+                                        className="w-8 h-8 rounded-lg border-2 border-white/20"
+                                        style={{ backgroundColor: zoneForm.color }}
+                                    />
                                 </div>
                             </div>
 
@@ -519,14 +552,30 @@ const SeatmapDesigner = () => {
                                         Chọn hàng
                                         {zoneForm.rows.length > 0 && (
                                             <span className="ml-2 text-xs font-normal px-2 py-0.5 rounded-full bg-blue-600/30 text-blue-300">
-                                                Đã chọn: {zoneForm.rows.sort((a,b)=>a-b).map(r => String.fromCharCode(65+r)).join(", ")}
+                                                Đã chọn:{" "}
+                                                {zoneForm.rows
+                                                    .sort((a, b) => a - b)
+                                                    .map((r) => String.fromCharCode(65 + r))
+                                                    .join(", ")}
                                             </span>
                                         )}
                                     </label>
                                     <div className="flex gap-2">
-                                        <button type="button" onClick={selectAllRows} className="text-xs text-blue-400 hover:text-blue-300 underline">Tất cả</button>
+                                        <button
+                                            type="button"
+                                            onClick={selectAllRows}
+                                            className="text-xs text-blue-400 hover:text-blue-300 underline"
+                                        >
+                                            Tất cả
+                                        </button>
                                         <span className="text-gray-600">|</span>
-                                        <button type="button" onClick={clearAllRows} className="text-xs text-gray-400 hover:text-gray-300 underline">Bỏ chọn</button>
+                                        <button
+                                            type="button"
+                                            onClick={clearAllRows}
+                                            className="text-xs text-gray-400 hover:text-gray-300 underline"
+                                        >
+                                            Bỏ chọn
+                                        </button>
                                     </div>
                                 </div>
                                 <div className="flex flex-wrap gap-2">
@@ -558,14 +607,30 @@ const SeatmapDesigner = () => {
                                         Chọn cột
                                         {zoneForm.cols.length > 0 && (
                                             <span className="ml-2 text-xs font-normal px-2 py-0.5 rounded-full bg-blue-600/30 text-blue-300">
-                                                Đã chọn: {zoneForm.cols.sort((a,b)=>a-b).map(c => c+1).join(", ")}
+                                                Đã chọn:{" "}
+                                                {zoneForm.cols
+                                                    .sort((a, b) => a - b)
+                                                    .map((c) => c + 1)
+                                                    .join(", ")}
                                             </span>
                                         )}
                                     </label>
                                     <div className="flex gap-2">
-                                        <button type="button" onClick={selectAllCols} className="text-xs text-blue-400 hover:text-blue-300 underline">Tất cả</button>
+                                        <button
+                                            type="button"
+                                            onClick={selectAllCols}
+                                            className="text-xs text-blue-400 hover:text-blue-300 underline"
+                                        >
+                                            Tất cả
+                                        </button>
                                         <span className="text-gray-600">|</span>
-                                        <button type="button" onClick={clearAllCols} className="text-xs text-gray-400 hover:text-gray-300 underline">Bỏ chọn</button>
+                                        <button
+                                            type="button"
+                                            onClick={clearAllCols}
+                                            className="text-xs text-gray-400 hover:text-gray-300 underline"
+                                        >
+                                            Bỏ chọn
+                                        </button>
                                     </div>
                                 </div>
                                 <div className="flex flex-wrap gap-2">
@@ -592,13 +657,23 @@ const SeatmapDesigner = () => {
 
                             {/* Preview */}
                             {zoneForm.rows.length > 0 && zoneForm.cols.length > 0 && (
-                                <div className="rounded-xl p-3 text-sm border flex items-center gap-3"
-                                    style={{ backgroundColor: zoneForm.color + "20", borderColor: zoneForm.color + "60" }}>
-                                    <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: zoneForm.color }} />
+                                <div
+                                    className="rounded-xl p-3 text-sm border flex items-center gap-3"
+                                    style={{
+                                        backgroundColor: zoneForm.color + "20",
+                                        borderColor: zoneForm.color + "60",
+                                    }}
+                                >
+                                    <div
+                                        className="w-3 h-3 rounded-full shrink-0"
+                                        style={{ backgroundColor: zoneForm.color }}
+                                    />
                                     <span className="text-gray-200">
                                         Khu <strong className="text-white">{zoneForm.name || "..."}</strong> gồm{" "}
-                                        <strong className="text-white">{zoneForm.rows.length * zoneForm.cols.length} ghế</strong>
-                                        {" "}({zoneForm.rows.length} hàng × {zoneForm.cols.length} cột)
+                                        <strong className="text-white">
+                                            {zoneForm.rows.length * zoneForm.cols.length} ghế
+                                        </strong>{" "}
+                                        ({zoneForm.rows.length} hàng × {zoneForm.cols.length} cột)
                                     </span>
                                 </div>
                             )}

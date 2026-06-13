@@ -1,22 +1,18 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { Plus, Edit2, Trash2, Search, Image as ImageIcon } from 'lucide-react';
-import artistService from '../../services/artistService';
-import toast from 'react-hot-toast';
+import { useState, useEffect, useCallback } from "react";
+import { Plus, Edit2, Trash2, Search, Image as ImageIcon } from "lucide-react";
+import artistService from "../../services/artistService";
+import toast from "react-hot-toast";
 
 const ArtistManagement = () => {
     const [artists, setArtists] = useState([]);
-    const [search, setSearch] = useState('');
+    const [search, setSearch] = useState("");
     const [showForm, setShowForm] = useState(false);
     const [editingId, setEditingId] = useState(null);
     const [loading, setLoading] = useState(false);
 
-    const [formData, setFormData] = useState({
-        name: '',
-        description: '',
-        imageUrl: ''
-    });
+    const [formData, setFormData] = useState({ name: "", description: "", imageUrl: "" });
     const [imageFile, setImageFile] = useState(null);
-    const [existingImageUrl, setExistingImageUrl] = useState('');
+    const [existingImageUrl, setExistingImageUrl] = useState("");
 
     const fetchArtists = useCallback(async () => {
         try {
@@ -30,7 +26,7 @@ const ArtistManagement = () => {
     }, []);
 
     useEffect(() => {
-        fetchArtists();
+        Promise.resolve().then(() => fetchArtists());
     }, [fetchArtists]);
 
     const handleImageChange = (e) => {
@@ -41,12 +37,8 @@ const ArtistManagement = () => {
 
     const handleEdit = (artist) => {
         setEditingId(artist._id);
-        setFormData({
-            name: artist.name,
-            description: artist.description || '',
-            imageUrl: ''
-        });
-        setExistingImageUrl(artist.imageUrl || '');
+        setFormData({ name: artist.name, description: artist.description || "", imageUrl: "" });
+        setExistingImageUrl(artist.imageUrl || "");
         setImageFile(null);
         setShowForm(true);
     };
@@ -71,10 +63,10 @@ const ArtistManagement = () => {
         try {
             setLoading(true);
             const data = new FormData();
-            data.append('name', formData.name);
-            data.append('description', formData.description);
+            data.append("name", formData.name);
+            data.append("description", formData.description);
             if (imageFile) {
-                data.append('image', imageFile);
+                data.append("image", imageFile);
             }
 
             let res;
@@ -87,9 +79,9 @@ const ArtistManagement = () => {
             if (res.success) {
                 toast.success(editingId ? "Cập nhật thành công!" : "Thêm nghệ sĩ thành công!");
                 setShowForm(false);
-                setFormData({ name: '', description: '', imageUrl: '' });
+                setFormData({ name: "", description: "", imageUrl: "" });
                 setImageFile(null);
-                setExistingImageUrl('');
+                setExistingImageUrl("");
                 setEditingId(null);
                 fetchArtists();
             }
@@ -100,7 +92,7 @@ const ArtistManagement = () => {
         }
     };
 
-    const filteredArtists = artists.filter(a => a.name.toLowerCase().includes(search.toLowerCase()));
+    const filteredArtists = artists.filter((a) => a.name.toLowerCase().includes(search.toLowerCase()));
 
     return (
         <div className="space-y-6">
@@ -123,20 +115,22 @@ const ArtistManagement = () => {
                 <button
                     onClick={() => {
                         setEditingId(null);
-                        setFormData({ name: '', description: '', imageUrl: '' });
+                        setFormData({ name: "", description: "", imageUrl: "" });
                         setImageFile(null);
-                        setExistingImageUrl('');
+                        setExistingImageUrl("");
                         setShowForm(!showForm);
                     }}
                     className="inline-flex items-center px-4 py-2 bg-[#1F7A54] text-white rounded-lg text-sm font-medium hover:bg-[#155d3e] transition-colors"
                 >
-                    <Plus className="w-4 h-4 mr-2" /> {showForm && !editingId ? 'Hủy thêm' : 'Thêm nghệ sĩ mới'}
+                    <Plus className="w-4 h-4 mr-2" /> {showForm && !editingId ? "Hủy thêm" : "Thêm nghệ sĩ mới"}
                 </button>
             </div>
 
             {showForm && (
                 <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm mb-6 animate-in fade-in slide-in-from-top-4">
-                    <h3 className="text-lg font-semibold mb-4">{editingId ? 'Chỉnh sửa Nghệ sĩ' : 'Thêm Nghệ sĩ Mới'}</h3>
+                    <h3 className="text-lg font-semibold mb-4">
+                        {editingId ? "Chỉnh sửa Nghệ sĩ" : "Thêm Nghệ sĩ Mới"}
+                    </h3>
                     <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-4">
                             <div>
@@ -144,7 +138,7 @@ const ArtistManagement = () => {
                                 <input
                                     type="text"
                                     value={formData.name}
-                                    onChange={e => setFormData({ ...formData, name: e.target.value })}
+                                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                                     className="w-full border border-gray-300 rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-[#1F7A54]"
                                     required
                                 />
@@ -153,7 +147,7 @@ const ArtistManagement = () => {
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Mô tả</label>
                                 <textarea
                                     value={formData.description}
-                                    onChange={e => setFormData({ ...formData, description: e.target.value })}
+                                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                                     className="w-full border border-gray-300 rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-[#1F7A54]"
                                     rows="4"
                                 ></textarea>
@@ -171,9 +165,15 @@ const ArtistManagement = () => {
                                             className="absolute inset-0 w-full h-full object-cover"
                                         />
                                     )}
-                                    <div className={`flex flex-col items-center justify-center pt-5 pb-6 z-10 ${(imageFile || existingImageUrl) ? 'bg-black/50 w-full h-full opacity-0 hover:opacity-100 transition-opacity' : ''}`}>
-                                        <ImageIcon className={`w-8 h-8 mb-2 ${(imageFile || existingImageUrl) ? 'text-white' : 'text-gray-400'}`} />
-                                        <p className={`mb-2 text-sm font-semibold ${(imageFile || existingImageUrl) ? 'text-white' : 'text-gray-600'}`}>
+                                    <div
+                                        className={`flex flex-col items-center justify-center pt-5 pb-6 z-10 ${imageFile || existingImageUrl ? "bg-black/50 w-full h-full opacity-0 hover:opacity-100 transition-opacity" : ""}`}
+                                    >
+                                        <ImageIcon
+                                            className={`w-8 h-8 mb-2 ${imageFile || existingImageUrl ? "text-white" : "text-gray-400"}`}
+                                        />
+                                        <p
+                                            className={`mb-2 text-sm font-semibold ${imageFile || existingImageUrl ? "text-white" : "text-gray-600"}`}
+                                        >
                                             Nhấn để tải ảnh lên
                                         </p>
                                     </div>
@@ -188,9 +188,19 @@ const ArtistManagement = () => {
                         </div>
 
                         <div className="md:col-span-2 flex justify-end space-x-3 mt-2 border-t pt-4">
-                            <button type="button" onClick={() => setShowForm(false)} className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50">Hủy</button>
-                            <button type="submit" disabled={!formData.name.trim() || loading} className="px-4 py-2 bg-[#1F7A54] text-white rounded-lg hover:bg-[#155d3e] disabled:opacity-50">
-                                {loading ? 'Đang lưu...' : 'Lưu nghệ sĩ'}
+                            <button
+                                type="button"
+                                onClick={() => setShowForm(false)}
+                                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+                            >
+                                Hủy
+                            </button>
+                            <button
+                                type="submit"
+                                disabled={!formData.name.trim() || loading}
+                                className="px-4 py-2 bg-[#1F7A54] text-white rounded-lg hover:bg-[#155d3e] disabled:opacity-50"
+                            >
+                                {loading ? "Đang lưu..." : "Lưu nghệ sĩ"}
                             </button>
                         </div>
                     </form>
@@ -200,30 +210,44 @@ const ArtistManagement = () => {
             <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
                 <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4 p-4">
                     {filteredArtists.map((artist) => (
-                        <div key={artist._id} className="border border-gray-100 rounded-xl p-4 hover:shadow-md transition-shadow bg-gray-50/50 flex flex-col items-center text-center group relative">
+                        <div
+                            key={artist._id}
+                            className="border border-gray-100 rounded-xl p-4 hover:shadow-md transition-shadow bg-gray-50/50 flex flex-col items-center text-center group relative"
+                        >
                             <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1 z-10 bg-white/90 backdrop-blur rounded-lg shadow-sm p-1">
-                                <button onClick={() => handleEdit(artist)} className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-md">
+                                <button
+                                    onClick={() => handleEdit(artist)}
+                                    className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-md"
+                                >
                                     <Edit2 className="w-4 h-4" />
                                 </button>
-                                <button onClick={() => handleDelete(artist._id)} className="p-1.5 text-red-600 hover:bg-red-50 rounded-md">
+                                <button
+                                    onClick={() => handleDelete(artist._id)}
+                                    className="p-1.5 text-red-600 hover:bg-red-50 rounded-md"
+                                >
                                     <Trash2 className="w-4 h-4" />
                                 </button>
                             </div>
                             <img
-                                src={artist.imageUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(artist.name)}&background=1F7A54&color=fff`}
+                                src={
+                                    artist.imageUrl ||
+                                    `https://ui-avatars.com/api/?name=${encodeURIComponent(artist.name)}&background=1F7A54&color=fff`
+                                }
                                 alt={artist.name}
                                 className="w-24 h-24 rounded-full object-cover mb-3 border-4 border-white shadow-sm group-hover:scale-105 transition-transform"
-                                onError={(e) => { e.target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(artist.name)}&background=1F7A54&color=fff` }}
+                                onError={(e) => {
+                                    e.target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(artist.name)}&background=1F7A54&color=fff`;
+                                }}
                             />
                             <h4 className="font-bold text-gray-800 text-sm line-clamp-1">{artist.name}</h4>
-                            <p className="text-xs text-gray-500 mt-1 line-clamp-2">{artist.description || 'Chưa có mô tả'}</p>
+                            <p className="text-xs text-gray-500 mt-1 line-clamp-2">
+                                {artist.description || "Chưa có mô tả"}
+                            </p>
                         </div>
                     ))}
                 </div>
                 {filteredArtists.length === 0 && (
-                    <div className="p-8 text-center text-gray-500">
-                        Không tìm thấy nghệ sĩ nào.
-                    </div>
+                    <div className="p-8 text-center text-gray-500">Không tìm thấy nghệ sĩ nào.</div>
                 )}
             </div>
         </div>

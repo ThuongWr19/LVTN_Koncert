@@ -17,10 +17,13 @@ const Navbar = () => {
     const [unreadCount, setUnreadCount] = useState(0);
     const [searchParams] = useSearchParams();
     const [searchTerm, setSearchTerm] = useState(searchParams.get("keyword") || "");
+    const currentKeyword = searchParams.get("keyword") || "";
+    const [prevKeyword, setPrevKeyword] = useState(currentKeyword);
 
-    useEffect(() => {
-        setSearchTerm(searchParams.get("keyword") || "");
-    }, [searchParams]);
+    if (currentKeyword !== prevKeyword) {
+        setPrevKeyword(currentKeyword);
+        setSearchTerm(currentKeyword);
+    }
 
     useEffect(() => {
         let isMounted = true;
@@ -31,7 +34,8 @@ const Navbar = () => {
                 if (isMounted && response.data.success) {
                     setUnreadCount(response.data.data.unreadCount);
                 }
-            } catch {
+            } catch (error) {
+                console.error("Error fetching notifications:", error);
             }
         };
         fetchUnreadCount();
@@ -68,7 +72,8 @@ const Navbar = () => {
     const handleLogout = async () => {
         try {
             await authService.logout();
-        } catch {
+        } catch (error) {
+            console.error("Error logging out:", error);
         } finally {
             localStorage.removeItem("accessToken");
             localStorage.removeItem("user");

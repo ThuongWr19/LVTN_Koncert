@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Loader2, X, Check, ChevronDown, Ticket, AlertCircle } from "lucide-react";
+import { ArrowLeft, Loader2, Check, ChevronDown, Ticket, AlertCircle } from "lucide-react";
 import toast from "react-hot-toast";
 import eventService from "../../services/eventService";
 import Button from "../../components/common/Button";
@@ -15,7 +15,6 @@ const EventTicketsPage = () => {
     const [ticketTypes, setTicketTypes] = useState([]);
     const [venueLayout, setVenueLayout] = useState(null);
     const [venueZones, setVenueZones] = useState([]);
-    const [sections, setSections] = useState([]);
 
     const [zoneMappings, setZoneMappings] = useState({});
     const [highlightZoneId, setHighlightZoneId] = useState(null);
@@ -35,18 +34,13 @@ const EventTicketsPage = () => {
         const handleWheel = (e) => {
             e.preventDefault();
             const delta = e.deltaY > 0 ? 0.9 : 1.1;
-            const newScale = Math.min(3, Math.max(0.5, scale * delta));
-            setScale(newScale);
+            setScale((prevScale) => Math.min(3, Math.max(0.5, prevScale * delta)));
         };
         container.addEventListener("wheel", handleWheel, { passive: false });
         return () => container.removeEventListener("wheel", handleWheel);
-    }, [scale]);
+    }, []);
 
-    useEffect(() => {
-        fetchData();
-    }, [eventId]);
-
-    const fetchData = async () => {
+    const fetchData = useCallback(async () => {
         try {
             setLoading(true);
             const eventRes = await eventService.getEventById(eventId);
@@ -68,7 +62,6 @@ const EventTicketsPage = () => {
                 }
 
                 const rawSections = eventRes.data.data.sections || [];
-                setSections(rawSections.map((s) => ({ ...s, rows: s.rows || [], cols: s.cols || [] })));
 
                 const mappings = {};
                 rawSections.forEach((s) => {
@@ -76,12 +69,18 @@ const EventTicketsPage = () => {
                 });
                 setZoneMappings(mappings);
             }
-        } catch (error) {
+        } catch {
             toast.error("Không thể tải dữ liệu");
         } finally {
             setLoading(false);
         }
-    };
+    }, [eventId]);
+
+    useEffect(() => {
+        Promise.resolve().then(() => {
+            fetchData();
+        });
+    }, [fetchData]);
 
     const handleSaveAll = async () => {
         const unmapped = venueZones.filter((z) => !zoneMappings[z.id]);
@@ -403,11 +402,10 @@ const EventTicketsPage = () => {
                             return (
                                 <div
                                     key={zone.id}
-                                    className={`p-4 transition-all cursor-pointer ${
-                                        highlightZoneId === zone.id
-                                            ? "bg-blue-50 border-l-4"
-                                            : "hover:bg-gray-50 border-l-4 border-transparent"
-                                    }`}
+                                    className={`p-4 transition-all cursor-pointer ${highlightZoneId === zone.id
+                                        ? "bg-blue-50 border-l-4"
+                                        : "hover:bg-gray-50 border-l-4 border-transparent"
+                                        }`}
                                     style={highlightZoneId === zone.id ? { borderLeftColor: zone.color } : {}}
                                     onMouseEnter={() => setHighlightZoneId(zone.id)}
                                     onMouseLeave={() => setHighlightZoneId(null)}
@@ -436,11 +434,10 @@ const EventTicketsPage = () => {
                                             onChange={(e) =>
                                                 setZoneMappings((prev) => ({ ...prev, [zone.id]: e.target.value }))
                                             }
-                                            className={`w-full border rounded-lg px-3 py-2 text-sm appearance-none pr-8 focus:outline-none focus:ring-2 ${
-                                                mapped
-                                                    ? "border-[#2EB87E] bg-[#2EB87E]/5 focus:ring-[#2EB87E]/30 text-gray-900"
-                                                    : "border-gray-200 bg-gray-50 focus:ring-blue-200 text-gray-500"
-                                            }`}
+                                            className={`w-full border rounded-lg px-3 py-2 text-sm appearance-none pr-8 focus:outline-none focus:ring-2 ${mapped
+                                                ? "border-[#2EB87E] bg-[#2EB87E]/5 focus:ring-[#2EB87E]/30 text-gray-900"
+                                                : "border-gray-200 bg-gray-50 focus:ring-blue-200 text-gray-500"
+                                                }`}
                                         >
                                             <option value="">-- Chọn hạng vé --</option>
                                             {ticketTypes.map((tt) => (

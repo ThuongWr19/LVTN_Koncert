@@ -60,8 +60,7 @@ const EventsPage = () => {
     };
 
     useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        fetchEvents();
+        Promise.resolve().then(() => fetchEvents());
     }, []);
 
     const handlePublishEvent = async (eventId) => {

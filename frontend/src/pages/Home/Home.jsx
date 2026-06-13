@@ -1,7 +1,7 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate, createSearchParams, Link } from "react-router-dom";
 import { FiArrowRight, FiCalendar, FiMapPin } from "react-icons/fi";
-import { Music, Drama, BookOpen, Trophy, MapPin, ChevronLeft, ChevronRight, Users } from "lucide-react";
+import { Music, Drama, BookOpen, Trophy, MapPin, Users } from "lucide-react";
 import Footer from "../../components/layout/Footer";
 import Newsletter from "./components/NewsLetter";
 import FeaturedCarousel from "./components/FeaturedCarousel";

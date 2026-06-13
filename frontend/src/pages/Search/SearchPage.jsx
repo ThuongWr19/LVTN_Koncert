@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
-import { useSearchParams, useNavigate } from "react-router-dom";
-import { Search, Filter, Calendar, MapPin, X, LayoutGrid } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { Search, Filter, LayoutGrid } from "lucide-react";
 import EventCard from "../../components/common/EventCard";
 import publicService from "../../services/publicService";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
@@ -8,8 +8,6 @@ import Footer from "../../components/layout/Footer";
 
 const SearchPage = () => {
     const [searchParams, setSearchParams] = useSearchParams();
-    const navigate = useNavigate();
-
     // Filters state
     const [searchTerm, setSearchTerm] = useState(searchParams.get("keyword") || "");
     const [keyword, setKeyword] = useState(searchParams.get("keyword") || "");
@@ -67,21 +65,20 @@ const SearchPage = () => {
     }, [page, keyword, categoryId, venueId, upcomming, featured]);
 
     useEffect(() => {
-        fetchFilters();
+        Promise.resolve().then(() => fetchFilters());
     }, []);
 
-    // Sync state with URL params if they change externally (e.g. from Navbar)
-    useEffect(() => {
-        const urlKeyword = searchParams.get("keyword") || "";
-        if (urlKeyword !== keyword && urlKeyword !== searchTerm) {
-            setKeyword(urlKeyword);
-            setSearchTerm(urlKeyword);
-            setPage(1);
-        }
-    }, [searchParams.get("keyword")]);
+    const urlKeyword = searchParams.get("keyword") || "";
+    const [prevUrlKeyword, setPrevUrlKeyword] = useState(urlKeyword);
+    if (urlKeyword !== prevUrlKeyword) {
+        setPrevUrlKeyword(urlKeyword);
+        setKeyword(urlKeyword);
+        setSearchTerm(urlKeyword);
+        setPage(1);
+    }
 
     useEffect(() => {
-        fetchEvents();
+        Promise.resolve().then(() => fetchEvents());
         // Update URL
         const newParams = new URLSearchParams();
         if (keyword) newParams.set("keyword", keyword);

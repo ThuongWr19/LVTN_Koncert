@@ -15,14 +15,17 @@ const AccountPage = () => {
 	const [userProfile, setUserProfile] = useState(null);
 	const [loading, setLoading] = useState(true);
 
-	useEffect(() => {
-		const params = new URLSearchParams(location.search);
-		const tab = params.get("tab");
-		const validTabs = ["profile", "tickets", "artists-follow", "transactions", "notifications"];
+	const params = new URLSearchParams(location.search);
+	const tab = params.get("tab");
+	const validTabs = ["profile", "tickets", "artists-follow", "transactions", "notifications"];
+	
+	const currentTab = (tab && validTabs.includes(tab)) ? tab : null;
+	const [prevUrlTab, setPrevUrlTab] = useState(currentTab);
 
-		// eslint-disable-next-line react-hooks/set-state-in-effect
-		if (tab && validTabs.includes(tab)) setActiveTabId(tab);
-	}, [location.search]);
+	if (currentTab !== null && currentTab !== prevUrlTab) {
+		setPrevUrlTab(currentTab);
+		setActiveTabId(currentTab);
+	}
 
 	const fetchProfile = useCallback(async (isRefresh = false) => {
 		if (isRefresh) setLoading(false);

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
     LayoutDashboard,
@@ -13,8 +13,6 @@ import {
     Building2,
     MapPin,
     Activity,
-    FileText,
-    Power,
 } from "lucide-react";
 
 const AdminLayout = () => {
