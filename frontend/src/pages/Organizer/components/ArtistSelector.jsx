@@ -1,5 +1,5 @@
-import { useState, useMemo } from "react";
-import { Search, X, User, PlusCircle, CheckCircle2 } from "lucide-react";
+import { useState, useMemo, useRef } from "react";
+import { Search, X, User, PlusCircle, CheckCircle2, Image as ImageIcon } from "lucide-react";
 import { useArtist } from "../hooks/useArtists";
 import { useDebounce } from "../../../hooks/useDebounce";
 import toast from "react-hot-toast";
@@ -10,6 +10,10 @@ const ArtistSelector = ({ selectedArtists = [], onChange }) => {
     const { artists, loading, error } = useArtist();
     const [newArtists, setNewArtists] = useState([]);
     const [isCreating, setIsCreating] = useState(false);
+    const [showModal, setShowModal] = useState(false);
+    const [newArtistData, setNewArtistData] = useState({ name: '', description: '' });
+    const [imageFile, setImageFile] = useState(null);
+    const fileInputRef = useRef(null);
 
     const combinedArtist = useMemo(() => {
         return [...newArtists, ...(Array.isArray(artists) ? artists : [])];
@@ -39,20 +43,36 @@ const ArtistSelector = ({ selectedArtists = [], onChange }) => {
         onChange(selectedArtists.filter((a) => (a._id || a) !== artistId));
     };
 
-    const handleAddNewArtist = async () => {
-        if (!searchTerm.trim()) return;
+    const openCreateModal = () => {
+        setNewArtistData({ name: searchTerm.trim(), description: '' });
+        setImageFile(null);
+        setShowModal(true);
+    };
+
+    const handleAddNewArtist = async (e) => {
+        e.preventDefault();
+        if (!newArtistData.name.trim()) return;
 
         try {
             setIsCreating(true);
-            const response = await artistService.createArtist({ name: searchTerm.trim() });
-            if (response.data.success) {
-                const newArtist = response.data.data.artist || response.data.data;
+            const formData = new FormData();
+            formData.append("name", newArtistData.name.trim());
+            formData.append("description", newArtistData.description.trim());
+            if (imageFile) {
+                formData.append("image", imageFile);
+            }
+
+            const response = await artistService.createArtist(formData);
+            if (response.success || response.data?.success) {
+                const newArtist = response.data?.data?.artist || response.data?.data || response.data;
                 setNewArtists((prev) => [newArtist, ...prev]);
 
                 onChange([
                     ...selectedArtists,
                     { _id: newArtist._id, name: newArtist.name, imageUrl: newArtist.imageUrl },
                 ]);
+                setShowModal(false);
+                setSearchTerm("");
             }
         } catch (err) {
             toast.error(err.response?.data?.message || "Không thể tạo nghệ sĩ mới lúc này");
@@ -123,12 +143,11 @@ const ArtistSelector = ({ selectedArtists = [], onChange }) => {
                         </p>
                         <button
                             type="button"
-                            onClick={handleAddNewArtist}
-                            disabled={isCreating}
-                            className="flex items-center gap-2 px-4 py-2 bg-[#2EB87E]/10 text-[#1F7A54] hover:bg-[#2EB87E]/20 font-semibold text-sm rounded-lg transition-colors border border-[#2EB87E]/20 disabled:opacity-50"
+                            onClick={openCreateModal}
+                            className="flex items-center gap-2 px-4 py-2 bg-[#2EB87E]/10 text-[#1F7A54] hover:bg-[#2EB87E]/20 font-semibold text-sm rounded-lg transition-colors border border-[#2EB87E]/20"
                         >
                             <PlusCircle className="w-4 h-4" />
-                            {isCreating ? "Đang tạo dữ liệu..." : `Thêm mới "${searchTerm}"`}
+                            Thêm mới "{searchTerm}"
                         </button>
                     </div>
                 ) : (
@@ -174,6 +193,73 @@ const ArtistSelector = ({ selectedArtists = [], onChange }) => {
                     </div>
                 )}
             </div>
+
+            {showModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in">
+                    <div className="bg-white rounded-2xl w-full max-w-md shadow-xl overflow-hidden">
+                        <div className="p-4 border-b flex justify-between items-center">
+                            <h3 className="font-bold text-lg">Thêm Nghệ Sĩ Mới</h3>
+                            <button onClick={() => setShowModal(false)} className="text-gray-400 hover:bg-gray-100 p-1.5 rounded-lg">
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+                        <form onSubmit={handleAddNewArtist} className="p-6 space-y-4">
+                            <div>
+                                <label className="block text-sm font-semibold mb-1">Tên nghệ sĩ *</label>
+                                <input 
+                                    type="text" 
+                                    value={newArtistData.name}
+                                    onChange={(e) => setNewArtistData({...newArtistData, name: e.target.value})}
+                                    className="w-full border border-gray-300 rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-[#1F7A54]"
+                                    required
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-semibold mb-1">Mô tả nghệ sĩ</label>
+                                <textarea 
+                                    value={newArtistData.description}
+                                    onChange={(e) => setNewArtistData({...newArtistData, description: e.target.value})}
+                                    className="w-full border border-gray-300 rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-[#1F7A54]"
+                                    rows="3"
+                                ></textarea>
+                            </div>
+                            <div>
+                                <label className="block text-sm font-semibold mb-1">Ảnh đại diện</label>
+                                <div 
+                                    onClick={() => fileInputRef.current?.click()}
+                                    className="border-2 border-dashed border-gray-300 rounded-xl p-4 flex flex-col items-center justify-center cursor-pointer hover:bg-gray-50 relative overflow-hidden h-32"
+                                >
+                                    {imageFile ? (
+                                        <img src={URL.createObjectURL(imageFile)} alt="Preview" className="absolute inset-0 w-full h-full object-cover" />
+                                    ) : (
+                                        <>
+                                            <ImageIcon className="w-8 h-8 text-gray-400 mb-2" />
+                                            <span className="text-xs text-gray-500">Nhấn để tải ảnh lên</span>
+                                        </>
+                                    )}
+                                    <input 
+                                        type="file" 
+                                        ref={fileInputRef}
+                                        className="hidden" 
+                                        accept="image/*"
+                                        onChange={(e) => {
+                                            if (e.target.files && e.target.files[0]) {
+                                                setImageFile(e.target.files[0]);
+                                            }
+                                        }}
+                                    />
+                                </div>
+                            </div>
+                            <div className="flex gap-3 pt-2">
+                                <button type="button" onClick={() => setShowModal(false)} className="w-1/2 py-2 bg-gray-100 rounded-lg font-semibold text-gray-700 hover:bg-gray-200">Hủy</button>
+                                <button type="submit" disabled={!newArtistData.name.trim() || isCreating} className="w-1/2 py-2 bg-[#1F7A54] rounded-lg font-semibold text-white hover:bg-[#155d3e] disabled:opacity-50">
+                                    {isCreating ? 'Đang tạo...' : 'Tạo mới'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

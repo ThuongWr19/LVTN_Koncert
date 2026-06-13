@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import toast from "react-hot-toast";
 import { Save, Clock, Banknote, Mail, Phone, Power } from "lucide-react";
 import { adminService } from "../../../services/adminService";
 
@@ -48,7 +49,7 @@ const SystemSettingsPage = () => {
 
 		// Validate
 		if (settings.ticketHoldTime < 5 || settings.ticketHoldTime > 30) {
-			alert("Thời gian giữ vé phải từ 5 đến 30 phút.");
+			toast.error("Thời gian giữ vé phải từ 5 đến 30 phút.");
 			setIsSaving(false);
 			return;
 		}
@@ -69,7 +70,7 @@ const SystemSettingsPage = () => {
 			}
 		} catch (error) {
 			console.error("Failed to update settings on backend", error);
-			alert(error.response?.data?.message || "Lỗi khi cập nhật cấu hình.");
+			toast.error(error.response?.data?.message || "Lỗi khi cập nhật cấu hình.");
 		} finally {
 			setIsSaving(false);
 		}

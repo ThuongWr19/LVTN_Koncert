@@ -1,8 +1,26 @@
 import axiosInstance from "./axiosInstance";
 
 const artistService = {
-    getArtists: (params) => axiosInstance.get("/artists", { params }),
-    createArtist: (data) => axiosInstance.post("/artists", data),
+    getArtists: async (params) => {
+        const response = await axiosInstance.get("/artists", { params });
+        return response.data;
+    },
+    createArtist: async (data) => {
+        const response = await axiosInstance.post("/artists", data, {
+            headers: data instanceof FormData ? { "Content-Type": "multipart/form-data" } : {}
+        });
+        return response.data;
+    },
+    updateArtist: async (id, data) => {
+        const response = await axiosInstance.put(`/artists/${id}`, data, {
+            headers: data instanceof FormData ? { "Content-Type": "multipart/form-data" } : {}
+        });
+        return response.data;
+    },
+    deleteArtist: async (id) => {
+        const response = await axiosInstance.delete(`/artists/${id}`);
+        return response.data;
+    },
 };
 
 export default artistService;

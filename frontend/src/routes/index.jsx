@@ -20,6 +20,7 @@ import VenueCategoryPage from "../pages/Admin/VenueCategory";
 import PlatformFeesPage from "../pages/Admin/SystemSettings/PlatformFees";
 import SystemSettingsPage from "../pages/Admin/SystemSettings/SystemSettings";
 import AuditLogsPage from "../pages/Admin/AuditLogs";
+import ArtistManagement from "../pages/Admin/ArtistManagement";
 import OrganizerLayout from "../components/layout/OrganizerLayout";
 import OrgDashboardPage from "../pages/Organizer/DashboardPage";
 import EventsPage from "../pages/Organizer/EventsPage";
@@ -31,6 +32,7 @@ import EventTicketsPage from "../pages/Organizer/EventTicketsPage.jsx";
 import SeatmapDesigner from "../pages/Admin/SeatmapDesigner";
 import EventDetailPage from "../pages/Event/EventDetailPage.jsx";
 import SeatingChartPage from "../pages/Event/SeatingChartPage.jsx";
+import SearchPage from "../pages/Search/SearchPage.jsx";
 
 export default function AppRoutes() {
     return (
@@ -60,6 +62,7 @@ export default function AppRoutes() {
                     <Route path="users" element={<UserManagementPage />} />
                     <Route path="organizers" element={<OrganizerManagementPage />} />
                     <Route path="events" element={<EventApprovalPage />} />
+                    <Route path="artists" element={<ArtistManagement />} />
                     <Route path="venues" element={<VenueCategoryPage />} />
                     <Route path="fees" element={<PlatformFeesPage />} />
                     <Route path="settings" element={<SystemSettingsPage />} />
@@ -84,6 +87,7 @@ export default function AppRoutes() {
 
             {/* Public home */}
             <Route path="/" element={<HomePage />} />
+            <Route path="/search" element={<SearchPage />} />
             <Route path="/events/:id" element={<EventDetailPage />} />
             <Route path="/events/:id/seating-chart" element={<SeatingChartPage />} />
 

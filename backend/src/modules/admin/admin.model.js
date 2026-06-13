@@ -1,60 +1,55 @@
 import mongoose from "mongoose";
 const auditLogSchema = new mongoose.Schema(
-	{
-		actor_id: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
-		action: { type: String, required: true },
-		target_type: { type: String, required: true },
-		target_id: { type: mongoose.Schema.Types.ObjectId, required: true },
-		reason: { type: String },
-		severity: { type: String, enum: ["info", "warning", "critical"], default: "info" },
-		details: { type: mongoose.Schema.Types.Mixed },
-	},
-	{ timestamps: { createdAt: "created_at", updatedAt: false } },
+    {
+        actor_id: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+        action: { type: String, required: true },
+        target_type: { type: String, required: true },
+        target_id: { type: mongoose.Schema.Types.ObjectId, required: true },
+        reason: { type: String },
+        severity: { type: String, enum: ["info", "warning", "critical"], default: "info" },
+        details: { type: mongoose.Schema.Types.Mixed },
+    },
+    { timestamps: { createdAt: "created_at", updatedAt: false } },
 );
 
 const venueSchema = new mongoose.Schema(
-	{
-		name: { type: String, required: true },
-		category: { type: mongoose.Schema.Types.ObjectId, ref: "Category" },
-		address: { type: String, required: true },
-		city: { type: String, required: true },
-		latitude: { type: Number },
-		longitude: { type: Number },
-		capacity: { type: Number },
-		facilities: { type: mongoose.Schema.Types.Mixed },
-		imageUrl: { type: String },
-		seatingLayout: { type: mongoose.Schema.Types.Mixed },
-	},
-	{ timestamps: true },
+    {
+        name: { type: String, required: true },
+        category: { type: mongoose.Schema.Types.ObjectId, ref: "Category" },
+        address: { type: String, required: true },
+        city: { type: String, required: true },
+        latitude: { type: Number },
+        longitude: { type: Number },
+        capacity: { type: Number },
+        facilities: { type: mongoose.Schema.Types.Mixed },
+        imageUrl: { type: String },
+        seatingLayout: { type: mongoose.Schema.Types.Mixed },
+    },
+    { timestamps: true },
 );
 
-const categorySchema = new mongoose.Schema(
-	{
-		name: { type: String, required: true },
-	},
-	{ timestamps: true },
-);
+const categorySchema = new mongoose.Schema({ name: { type: String, required: true } }, { timestamps: true });
 
 const systemSettingSchema = new mongoose.Schema(
-  {
-    ticketHoldTime: { type: Number, default: 10, min: 5, max: 30 },
-    maintenanceMode: { type: Boolean, default: false },
-    minWithdrawalAmount: { type: Number, default: 500000 },
-    supportEmail: { type: String, default: "support@koncert.com" },
-    hotline: { type: String, default: "1900 1234" }
-  },
-  { timestamps: true }
+    {
+        ticketHoldTime: { type: Number, default: 10, min: 5, max: 30 },
+        maintenanceMode: { type: Boolean, default: false },
+        minWithdrawalAmount: { type: Number, default: 500000 },
+        supportEmail: { type: String, default: "support@koncert.com" },
+        hotline: { type: String, default: "1900 1234" },
+    },
+    { timestamps: true },
 );
 
 const platformFeeSchema = new mongoose.Schema(
-	{
-		type: { type: String, enum: ["percentage", "fixed"], required: true },
-		value: { type: Number, required: true },
-		targetType: { type: String, enum: ["all", "organization", "event"], required: true, default: "all" },
-		orgId: { type: mongoose.Schema.Types.ObjectId, ref: "Organization" },
-		eventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event" },
-	},
-	{ timestamps: true }
+    {
+        type: { type: String, enum: ["percentage", "fixed"], required: true },
+        value: { type: Number, required: true },
+        targetType: { type: String, enum: ["all", "organization", "event"], required: true, default: "all" },
+        orgId: { type: mongoose.Schema.Types.ObjectId, ref: "Organization" },
+        eventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event" },
+    },
+    { timestamps: true },
 );
 
 export const Category = mongoose.model("Category", categorySchema);

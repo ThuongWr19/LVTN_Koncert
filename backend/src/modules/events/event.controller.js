@@ -304,6 +304,19 @@ export const deleteTicketType = async (req, res) => {
     }
 };
 
+export const getTicketTypes = async (req, res) => {
+    try {
+        const ticketTypes = await TicketType.find()
+            .populate("eventId", "name")
+            .select("_id name price description")
+            .sort({ createdAt: -1 })
+            .limit(200);
+        return res.status(200).json({ success: true, data: ticketTypes });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: error.message });
+    }
+};
+
 //[POST] /organizer/events/:eventId/seating
 export const configureSeating = async (req, res) => {
     try {
@@ -604,10 +617,17 @@ export const mapTicketsToSections = async (req, res) => {
         if (mappings && mappings.length > 0) {
             const sectionsToInsert = mappings.map((m) => ({
                 chartId: chart._id,
+                zoneId: m.zoneId || null,
                 name: m.sectionName,
                 ticketTypeId: m.ticketTypeId,
                 capacity: m.capacity || 0,
                 color: m.color || "#cccccc",
+                rows: m.rows || [],
+                cols: m.cols || [],
+                rowStart: m.rowStart,
+                rowEnd: m.rowEnd,
+                colStart: m.colStart,
+                colEnd: m.colEnd,
             }));
             await Section.insertMany(sectionsToInsert);
         }

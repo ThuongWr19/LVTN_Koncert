@@ -53,6 +53,7 @@ const seatingChartSchema = new mongoose.Schema({
 
 const sectionSchema = new mongoose.Schema({
     chartId: { type: mongoose.Schema.Types.ObjectId, ref: "SeatingChart", required: true },
+    zoneId: { type: String }, // Reference to zone id inside venue.seatingLayout.zones
     name: String,
     color: String,
     ticketTypeId: { type: mongoose.Schema.Types.ObjectId, ref: "TicketType" },
@@ -62,6 +63,12 @@ const sectionSchema = new mongoose.Schema({
     positionY: Number,
     width: Number,
     height: Number,
+    rows: { type: [Number], default: [] },
+    cols: { type: [Number], default: [] },
+    rowStart: Number,
+    rowEnd: Number,
+    colStart: Number,
+    colEnd: Number,
 });
 
 const rowSchema = new mongoose.Schema({
