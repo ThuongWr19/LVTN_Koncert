@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Loader2, X, Check, ChevronDown, Ticket, AlertCircle } from "lucide-react";
+import { ArrowLeft, Loader2, X, Check, ChevronDown, Ticket, AlertCircle, Plus, Edit2, Trash2, Users, Tag, Calendar } from "lucide-react";
 import toast from "react-hot-toast";
 import eventService from "../../services/eventService";
 import Button from "../../components/common/Button";
+import Input from "../../components/common/Input";
 
 const EventTicketsPage = () => {
     const { id: eventId } = useParams();
@@ -19,6 +20,20 @@ const EventTicketsPage = () => {
 
     const [zoneMappings, setZoneMappings] = useState({});
     const [highlightZoneId, setHighlightZoneId] = useState(null);
+
+    const [showModal, setShowModal] = useState(false);
+    const [editingTicket, setEditingTicket] = useState(null);
+    const [formData, setFormData] = useState({
+        name: '',
+        description: '',
+        price: '',
+        quantity: '',
+        type: 'standing',
+        minPerOrder: 1,
+        maxPerOrder: 10,
+        saleStart: '',
+        saleEnd: '',
+    });
 
     const canvasRef = useRef(null);
     const canvasContainerRef = useRef(null);
@@ -80,6 +95,89 @@ const EventTicketsPage = () => {
             toast.error("Không thể tải dữ liệu");
         } finally {
             setLoading(false);
+        }
+    };
+
+    const handleOpenModal = (ticket = null) => {
+        if (ticket) {
+            setEditingTicket(ticket);
+            setFormData({
+                name: ticket.name,
+                description: ticket.description || '',
+                price: ticket.price,
+                quantity: ticket.quantity,
+                type: ticket.type || 'standing',
+                minPerOrder: ticket.minPerOrder || 1,
+                maxPerOrder: ticket.maxPerOrder || 10,
+                saleStart: ticket.saleStart ? new Date(ticket.saleStart).toISOString().slice(0, 16) : '',
+                saleEnd: ticket.saleEnd ? new Date(ticket.saleEnd).toISOString().slice(0, 16) : '',
+            });
+        } else {
+            setEditingTicket(null);
+            setFormData({
+                name: '',
+                description: '',
+                price: '',
+                quantity: '',
+                type: 'standing',
+                minPerOrder: 1,
+                maxPerOrder: 10,
+                saleStart: event?.startDate ? new Date(new Date(event.startDate).getTime() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 16) : '',
+                saleEnd: event?.startDate ? new Date(event.startDate).toISOString().slice(0, 16) : '',
+            });
+        }
+        setShowModal(true);
+    }
+
+    const handleCloseModal = () => {
+        setShowModal(false);
+        setEditingTicket(null);
+    };
+
+    const handleChange = (e) => {
+        const { name, value } = e.target;
+        setFormData(prev => ({ ...prev, [name]: value }));
+    };
+
+    const handleSaveTicket = async (e) => {
+        e.preventDefault();
+        if (!formData.name || !formData.price || !formData.quantity || !formData.saleStart || !formData.saleEnd) {
+            return toast.error("Vui lòng điền đầy đủ thông tin bắt buộc");
+        }
+        try {
+            setSaving(true);
+            const payload = {
+                ...formData,
+                price: Number(formData.price),
+                quantity: Number(formData.quantity),
+                minPerOrder: Number(formData.minPerOrder),
+                maxPerOrder: Number(formData.maxPerOrder),
+            };
+            if (editingTicket) {
+                await eventService.updateTicketType(eventId, editingTicket._id, payload);
+                toast.success("Cập nhật hạng vé thành công");
+            } else {
+                await eventService.createTicketType(eventId, payload);
+                toast.success("Tạo hạng vé mới thành công");
+            }
+            handleCloseModal();
+            fetchData();
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Lỗi khi lưu hạng vé");
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const handleDeleteTicket = async (ticketId) => {
+        if (!window.confirm("Bạn có chắc chắn muốn xoá hạng vé này không?")) return;
+
+        try {
+            await eventService.deleteTicketType(eventId, ticketId);
+            toast.success("Đã xoá hạng vé");
+            fetchData();
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Không thể xoá hạng vé");
         }
     };
 
@@ -158,7 +256,11 @@ const EventTicketsPage = () => {
 
                 ctx.fillStyle = isHighlighted ? color : color + "CC";
                 ctx.font = `bold ${Math.max(10, seatSize / 4)}px Arial`;
-                const labelText = hasMapping ? `✓ ${zone.name}` : zone.name;
+
+                const mappedTicketId = zoneMappings[zone.id];
+                const mappedTicket = mappedTicketId ? ticketTypes.find(t => t._id?.toString() === mappedTicketId || t._id === mappedTicketId) : null;
+                const labelText = mappedTicket ? `✓ ${mappedTicket.name} - ${zone.name}` : zone.name;
+
                 const textWidth = ctx.measureText(labelText).width + 8;
                 ctx.fillRect(x, y - 16, textWidth, 16);
                 ctx.fillStyle = "#ffffff";
@@ -301,6 +403,18 @@ const EventTicketsPage = () => {
                     </p>
                 </div>
                 <div className="flex items-center gap-3">
+                    <Button
+                        onClick={() => handleOpenModal()}
+                        className="w-fit! px-4 py-2 mt-0 bg-[#2EB87E] hover:bg-[#259767] text-white rounded-lg flex items-center justify-center gap-2 shadow-sm font-medium"
+                    >
+                        <Plus className="w-4 h-4" />
+                        Tạo hạng vé mới
+                    </Button>
+                </div>
+            </div>
+
+            <div className="flex flex-col md:flex-row justify-end items-center mb-6 gap-4">
+                <div className="flex items-center gap-3">
                     <div className="text-sm text-gray-500">
                         Đã gắn:{" "}
                         <span className="font-bold text-gray-800">
@@ -403,11 +517,10 @@ const EventTicketsPage = () => {
                             return (
                                 <div
                                     key={zone.id}
-                                    className={`p-4 transition-all cursor-pointer ${
-                                        highlightZoneId === zone.id
-                                            ? "bg-blue-50 border-l-4"
-                                            : "hover:bg-gray-50 border-l-4 border-transparent"
-                                    }`}
+                                    className={`p-4 transition-all cursor-pointer ${highlightZoneId === zone.id
+                                        ? "bg-blue-50 border-l-4"
+                                        : "hover:bg-gray-50 border-l-4 border-transparent"
+                                        }`}
                                     style={highlightZoneId === zone.id ? { borderLeftColor: zone.color } : {}}
                                     onMouseEnter={() => setHighlightZoneId(zone.id)}
                                     onMouseLeave={() => setHighlightZoneId(null)}
@@ -436,11 +549,10 @@ const EventTicketsPage = () => {
                                             onChange={(e) =>
                                                 setZoneMappings((prev) => ({ ...prev, [zone.id]: e.target.value }))
                                             }
-                                            className={`w-full border rounded-lg px-3 py-2 text-sm appearance-none pr-8 focus:outline-none focus:ring-2 ${
-                                                mapped
-                                                    ? "border-[#2EB87E] bg-[#2EB87E]/5 focus:ring-[#2EB87E]/30 text-gray-900"
-                                                    : "border-gray-200 bg-gray-50 focus:ring-blue-200 text-gray-500"
-                                            }`}
+                                            className={`w-full border rounded-lg px-3 py-2 text-sm appearance-none pr-8 focus:outline-none focus:ring-2 ${mapped
+                                                ? "border-[#2EB87E] bg-[#2EB87E]/5 focus:ring-[#2EB87E]/30 text-gray-900"
+                                                : "border-gray-200 bg-gray-50 focus:ring-blue-200 text-gray-500"
+                                                }`}
                                         >
                                             <option value="">-- Chọn hạng vé --</option>
                                             {ticketTypes.map((tt) => (
@@ -486,6 +598,215 @@ const EventTicketsPage = () => {
                     </div>
                 </div>
             </div>
+
+            <div className="mt-8 grid grid-cols-1 gap-6">
+                {ticketTypes.length === 0 ? (
+                    <div className="bg-white border border-gray-200 rounded-2xl p-12 text-center flex flex-col items-center">
+                        <div className="w-16 h-16 bg-[#2EB87E]/10 rounded-full flex items-center justify-center mb-4">
+                            <Ticket className="w-8 h-8 text-[#2EB87E]" />
+                        </div>
+                        <h3 className="text-xl font-bold text-gray-900 mb-2">Chưa có hạng vé nào</h3>
+                        <p className="text-gray-500 max-w-md mb-6">
+                            Bạn cần tạo ít nhất một hạng vé để có thể xuất bản sự kiện này và bắt đầu bán vé.
+                        </p>
+                    </div>
+                ) : (
+                    ticketTypes.map((ticket) => (
+                        <div key={ticket._id} className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm hover:shadow-md transition-shadow group flex flex-col md:flex-row gap-6">
+                            <div className="flex-1">
+                                <div className="flex items-start justify-between">
+                                    <div>
+                                        <div className="flex items-center gap-2 mb-2">
+                                            <h3 className="text-xl font-bold text-gray-900">{ticket.name}</h3>
+                                            {ticket.isEarlyBird && (
+                                                <span className="px-2 py-0.5 bg-amber-100 text-amber-700 text-xs font-bold rounded-full">
+                                                    Early Bird
+                                                </span>
+                                            )}
+                                        </div>
+                                        <p className="text-gray-500 text-sm">{ticket.description || "Không có mô tả"}</p>
+                                    </div>
+                                    <div className="text-right">
+                                        <div className="text-2xl font-black text-[#1F7A54]">
+                                            {ticket.price === 0 ? "Miễn phí" : ticket.price.toLocaleString() + " đ"}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6 pt-6 border-t border-gray-100">
+                                    <div>
+                                        <div className="text-xs text-gray-500 flex items-center gap-1.5 mb-1"><Users className="w-3.5 h-3.5" /> Tổng số lượng</div>
+                                        <div className="font-semibold text-gray-900">{ticket.quantity.toLocaleString()} vé</div>
+                                    </div>
+                                    <div>
+                                        <div className="text-xs text-gray-500 flex items-center gap-1.5 mb-1"><Tag className="w-3.5 h-3.5" /> Giới hạn mua</div>
+                                        <div className="font-semibold text-gray-900">
+                                            {ticket.maxPerOrder
+                                                ? `${ticket.minPerOrder || 3} - ${ticket.maxPerOrder} vé/đơn`
+                                                : `Tối thiểu ${ticket.minPerOrder || 3} vé/đơn`
+                                            }
+                                        </div>
+                                    </div>
+                                    <div className="col-span-2">
+                                        <div className="text-xs text-gray-500 flex items-center gap-1.5 mb-1"><Calendar className="w-3.5 h-3.5" /> Thời gian bán</div>
+                                        <div className="font-semibold text-gray-900 text-sm">
+                                            {new Date(ticket.saleStart).toLocaleString('vi-VN')} <br />
+                                            <span className="text-gray-400 font-normal">đến</span> {new Date(ticket.saleEnd).toLocaleString('vi-VN')}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="flex md:flex-col gap-3 justify-center border-t md:border-t-0 md:border-l border-gray-100 pt-4 md:pt-0 md:pl-6 min-w-[120px]">
+                                <button
+                                    onClick={() => handleOpenModal(ticket)}
+                                    className="py-2.5 px-4 bg-gray-50 hover:bg-gray-100 text-gray-700 font-medium rounded-xl transition-colors flex items-center justify-center gap-2 text-sm"
+                                >
+                                    <Edit2 className="w-4 h-4" /> Sửa
+                                </button>
+                                <button
+                                    onClick={() => handleDeleteTicket(ticket._id)}
+                                    className="py-2.5 px-4 bg-red-50 hover:bg-red-100 text-red-600 font-medium rounded-xl transition-colors flex items-center justify-center gap-2 text-sm"
+                                >
+                                    <Trash2 className="w-4 h-4" /> Xoá
+                                </button>
+                            </div>
+                        </div>
+                    ))
+                )}
+            </div>
+
+            {showModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm">
+                    <div className="bg-white rounded-3xl w-full max-w-2xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
+                        <div className="flex justify-between items-center p-6 border-b border-gray-100">
+                            <h2 className="text-xl font-bold text-gray-900">
+                                {editingTicket ? "Chỉnh sửa hạng vé" : "Tạo hạng vé mới"}
+                            </h2>
+                            <button onClick={handleCloseModal} className="p-2 bg-gray-100 hover:bg-gray-200 rounded-full text-gray-500 transition-colors">
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+
+                        <div className="p-6 overflow-y-auto">
+                            <form id="ticket-form" onSubmit={handleSaveTicket} className="space-y-6">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                    <div className="md:col-span-2">
+                                        <Input
+                                            label="Tên hạng vé *"
+                                            name="name"
+                                            value={formData.name}
+                                            onChange={handleChange}
+                                            placeholder="VD: VIP, Standard, Early Bird..."
+                                            required
+                                        />
+                                    </div>
+                                    <div className="md:col-span-2">
+                                        <label className="block text-xs font-bold text-gray-700 mb-1.5">Mô tả (Tuỳ chọn)</label>
+                                        <textarea
+                                            name="description"
+                                            value={formData.description}
+                                            onChange={handleChange}
+                                            rows="2"
+                                            className="w-full px-4 py-3 bg-gray-50/50 border border-gray-200 rounded-xl outline-none text-sm focus:border-[#1F7A54] transition-colors"
+                                            placeholder="Đặc quyền của vé này là gì?"
+                                        ></textarea>
+                                    </div>
+
+                                    <div>
+                                        <Input
+                                            label="Giá vé (VNĐ) *"
+                                            type="number"
+                                            name="price"
+                                            value={formData.price}
+                                            onChange={handleChange}
+                                            placeholder="Nhập 0 nếu miễn phí"
+                                            min="0"
+                                            required
+                                        />
+                                    </div>
+                                    <div>
+                                        <Input
+                                            label="Số lượng vé *"
+                                            type="number"
+                                            name="quantity"
+                                            value={formData.quantity}
+                                            onChange={handleChange}
+                                            placeholder="Tổng số vé bán ra"
+                                            min="1"
+                                            required
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-gray-700 mb-1.5">Loại vé *</label>
+                                        <select
+                                            name="type"
+                                            value={formData.type}
+                                            onChange={handleChange}
+                                            className="w-full border border-gray-200 rounded-lg px-3 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2EB87E]/30 focus:border-[#2EB87E] transition-all bg-gray-50/50"
+                                            required
+                                        >
+                                            <option value="standing">Vé đứng / Tự do (Standing)</option>
+                                            <option value="seated">Vé ngồi (Seated - Tự động sinh ghế)</option>
+                                        </select>
+                                    </div>
+
+                                    <div>
+                                        <Input
+                                            label="Thời gian mở bán *"
+                                            type="datetime-local"
+                                            name="saleStart"
+                                            value={formData.saleStart}
+                                            onChange={handleChange}
+                                            required
+                                        />
+                                    </div>
+                                    <div>
+                                        <Input
+                                            label="Thời gian kết thúc bán *"
+                                            type="datetime-local"
+                                            name="saleEnd"
+                                            value={formData.saleEnd}
+                                            onChange={handleChange}
+                                            required
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <Input
+                                            label="Mua tối thiểu (vé/đơn)"
+                                            type="number"
+                                            name="minPerOrder"
+                                            value={formData.minPerOrder}
+                                            onChange={handleChange}
+                                            min="1"
+                                        />
+                                    </div>
+                                    <div>
+                                        <Input
+                                            label="Mua tối đa (vé/đơn)"
+                                            type="number"
+                                            name="maxPerOrder"
+                                            value={formData.maxPerOrder}
+                                            onChange={handleChange}
+                                            min="1"
+                                        />
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+
+                        <div className="p-6 border-t border-gray-100 flex justify-end gap-3 bg-gray-50/50">
+                            <Button type="button" onClick={handleCloseModal} className="mt-0 bg-[#2EB87E] hover:bg-[#259767] text-white">
+                                Hủy
+                            </Button>
+                            <Button form="ticket-form" type="submit" disabled={saving} className="mt-0 bg-[#2EB87E] hover:bg-[#259767] text-white">
+                                {saving ? "Đang lưu..." : "Lưu hạng vé"}
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

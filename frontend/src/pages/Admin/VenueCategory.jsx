@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
 import { MapPin, Tags, Plus, Edit2, Trash2, Search } from "lucide-react";
 import { adminService } from "../../services/adminService";

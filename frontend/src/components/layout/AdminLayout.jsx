@@ -61,90 +61,71 @@ const AdminLayout = () => {
             {/* Sidebar */}
             <aside className="w-64 bg-white border-r border-gray-200 flex flex-col justify-between h-full">
                 <div>
-                    <div className="p-6">
-                        <h1 className="text-2xl font-bold text-[#1F7A54] leading-tight">KONCERT</h1>
-                        <h2 className="text-xl font-bold text-[#1F7A54]">Admin</h2>
-                        <p className="text-xs text-gray-500 mt-1">System Control Panel</p>
-                    </div>
+                    <Link to="/" className="block p-6 hover:bg-gray-50 transition-colors">
+                        <h1 className="text-xl font-bold text-[#1F7A54]">KONCERT</h1>
+                        <p className="text-xs text-gray-500 mt-1">Admin Panel</p>
+                    </Link>
 
                     <nav className="mt-4 px-4 space-y-2">
                         <NavLink
                             to="/admin/dashboard"
-                            className={({ isActive }) =>
-                                `flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-colors ${isActive ? "bg-[#1F7A54] text-white" : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"}`
-                            }
+                            className={({ isActive }) => `flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-colors ${isActive ? "bg-[#1F7A54] text-[#FFF]" : "text-gray-600 hover:bg-gray-50"}`}
                         >
                             <LayoutDashboard className="w-5 h-5 mr-3" />
                             Bảng điều khiển
                         </NavLink>
                         <NavLink
                             to="/admin/users"
-                            className={({ isActive }) =>
-                                `flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-colors ${isActive ? "bg-[#1F7A54] text-white" : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"}`
-                            }
+                            className={({ isActive }) => `flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-colors ${isActive ? "bg-[#1F7A54] text-[#FFF]" : "text-gray-600 hover:bg-gray-50"}`}
                         >
                             <Users className="w-5 h-5 mr-3" />
                             Người dùng
                         </NavLink>
                         <NavLink
                             to="/admin/organizers"
-                            className={({ isActive }) =>
-                                `flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-colors ${isActive ? "bg-[#1F7A54] text-white" : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"}`
-                            }
+                            className={({ isActive }) => `flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-colors ${isActive ? "bg-[#1F7A54] text-[#FFF]" : "text-gray-600 hover:bg-gray-50"}`}
                         >
                             <Building2 className="w-5 h-5 mr-3" />
                             Ban tổ chức
                         </NavLink>
                         <NavLink
                             to="/admin/events"
-                            className={({ isActive }) =>
-                                `flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-colors ${isActive ? "bg-[#1F7A54] text-white" : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"}`
-                            }
+                            className={({ isActive }) => `flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-colors ${isActive ? "bg-[#1F7A54] text-[#FFF]" : "text-gray-600 hover:bg-gray-50"}`}
                         >
                             <CheckSquare className="w-5 h-5 mr-3" />
                             Sự kiện
                         </NavLink>
                         <NavLink
                             to="/admin/artists"
-                            className={({ isActive }) =>
-                                `flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-colors ${isActive ? "bg-[#1F7A54] text-white" : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"}`
-                            }
+                            className={({ isActive }) => `flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-colors ${isActive ? "bg-[#1F7A54] text-[#FFF]" : "text-gray-600 hover:bg-gray-50"}`}
                         >
                             <Users className="w-5 h-5 mr-3" />
                             Nghệ sĩ
                         </NavLink>
                         <NavLink
                             to="/admin/venues"
-                            className={({ isActive }) =>
-                                `flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-colors ${isActive ? "bg-[#1F7A54] text-white" : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"}`
-                            }
+                            className={({ isActive }) => `flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-colors ${isActive ? "bg-[#1F7A54] text-[#FFF]" : "text-gray-600 hover:bg-gray-50"}`}
                         >
                             <MapPin className="w-5 h-5 mr-3" />
                             Địa điểm & Danh mục
                         </NavLink>
                         <NavLink
                             to="/admin/fees"
-                            className={({ isActive }) =>
-                                `flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-colors ${isActive ? "bg-[#1F7A54] text-white" : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"}`
-                            }
+                            className={({ isActive }) => `flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-colors ${isActive ? "bg-[#1F7A54] text-[#FFF]" : "text-gray-600 hover:bg-gray-50"}`}
                         >
                             <DollarSign className="w-5 h-5 mr-3" />
                             Phí nền tảng
                         </NavLink>
                         <NavLink
                             to="/admin/audit-logs"
-                            className={({ isActive }) =>
-                                `flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-colors ${isActive ? "bg-[#1F7A54] text-white" : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"}`
-                            }
+                            className={({ isActive }) => `flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-colors ${isActive ? "bg-[#1F7A54] text-[#FFF]" : "text-gray-600 hover:bg-gray-50"}`}
                         >
                             <Activity className="w-5 h-5 mr-3" />
                             Nhật ký hệ thống
                         </NavLink>
                         <NavLink
                             to="/admin/settings"
-                            className={({ isActive }) =>
-                                `flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-colors ${isActive ? "bg-[#1F7A54] text-white" : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"}`
-                            }
+                            className={({ isActive }) => `flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-colors ${isActive ? "bg-[#1F7A54] text-[#FFF]" : "text-gray-600 hover:bg-gray-50"}`}
                         >
                             <Settings className="w-5 h-5 mr-3" />
                             Cấu hình
@@ -152,14 +133,10 @@ const AdminLayout = () => {
                     </nav>
                 </div>
 
-                <div className="p-4 border-t border-gray-200 space-y-2">
-                    <button className="flex items-center justify-center w-full px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors">
-                        <Download className="w-4 h-4 mr-2" />
-                        Tải báo cáo
-                    </button>
+                <div className="p-4 border-t border-gray-200">
                     <button
                         onClick={handleLogout}
-                        className="flex items-center justify-center w-full px-4 py-2 text-sm font-medium text-gray-700 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                        className="flex items-center justify-center w-full px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                     >
                         <LogOut className="w-4 h-4 mr-2" />
                         Đăng xuất
@@ -192,7 +169,7 @@ const AdminLayout = () => {
                                     </div>
 
                                     <Link
-                                        to="/admin/dashboard"
+                                        to="/"
                                         className="flex items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 hover:text-[#1F7A54] transition-colors"
                                         onClick={() => setDropdownOpen(false)}
                                     >

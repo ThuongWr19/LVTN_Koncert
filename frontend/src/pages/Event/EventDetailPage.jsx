@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { Calendar, MapPin, Clock, Ticket, User, Barcode, Share2, Heart, AlertCircle, Info } from "lucide-react";
+import { Calendar, MapPin, Clock, Ticket, User, Barcode, Share2, Heart, AlertCircle, Info, Building2, Check, ChevronRight } from "lucide-react";
 import toast from "react-hot-toast";
 import publicService from "../../services/publicService";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
@@ -180,6 +180,50 @@ const EventDetailPage = () => {
                     
                     {/* Left Column: Description & Artists */}
                     <div className="lg:col-span-2 space-y-8 md:space-y-12">
+                        {/* Organizer Banner */}
+                        {event.orgId && (
+                            <section 
+                                onClick={() => navigate(`/organizers/${event.orgId._id}`)}
+                                className="bg-[#1F7A54] rounded-3xl p-6 md:p-8 shadow-sm cursor-pointer hover:shadow-md transition-all duration-300 group relative overflow-hidden"
+                            >
+                                {/* Decorative elements */}
+                                <div className="absolute top-0 right-0 w-64 h-64 bg-white opacity-5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3 group-hover:opacity-10 transition-opacity duration-500" />
+                                <div className="absolute bottom-0 left-0 w-40 h-40 bg-black opacity-10 rounded-full blur-2xl translate-y-1/3 -translate-x-1/4" />
+                                
+                                <div className="relative z-10 flex flex-col md:flex-row items-center gap-6">
+                                    <div className="w-20 h-20 md:w-24 md:h-24 rounded-full bg-white shadow-lg overflow-hidden flex items-center justify-center shrink-0 border-4 border-white/20">
+                                        {event.orgId.logoUrl ? (
+                                            <img src={event.orgId.logoUrl} alt={event.orgId.name} className="w-full h-full object-cover" />
+                                        ) : (
+                                            <Building2 className="text-gray-300 w-10 h-10" />
+                                        )}
+                                    </div>
+                                    <div className="flex-1 text-center md:text-left">
+                                        <div className="flex items-center justify-center md:justify-start gap-2 mb-2">
+                                            <span className="bg-white/20 text-white text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-wider backdrop-blur-sm">
+                                                Ban tổ chức sự kiện
+                                            </span>
+                                        </div>
+                                        <div className="flex items-center justify-center md:justify-start gap-2 mb-1.5">
+                                            <h3 className="font-bold text-white text-xl md:text-2xl line-clamp-1 group-hover:text-emerald-100 transition-colors">{event.orgId.name}</h3>
+                                            <div className="w-5 h-5 rounded-full bg-white flex items-center justify-center shrink-0 shadow-sm">
+                                                <Check className="w-3.5 h-3.5 text-[#1F7A54]" />
+                                            </div>
+                                        </div>
+                                        {event.orgId.address && (
+                                            <p className="text-emerald-100 text-sm line-clamp-1">{event.orgId.address}</p>
+                                        )}
+                                    </div>
+                                    
+                                    <div className="shrink-0 mt-4 md:mt-0">
+                                        <div className="bg-white text-[#1F7A54] w-12 h-12 rounded-full flex items-center justify-center shadow-lg group-hover:scale-110 group-hover:shadow-xl transition-all duration-300">
+                                            <ChevronRight className="w-6 h-6" />
+                                        </div>
+                                    </div>
+                                </div>
+                            </section>
+                        )}
+
                         {/* Description */}
                         <section className="bg-white rounded-3xl p-8 md:p-10 border border-gray-100 shadow-sm">
                             <h2 className="text-2xl font-black text-gray-900 mb-6 flex items-center gap-3">
@@ -204,7 +248,11 @@ const EventDetailPage = () => {
                                 </h2>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                                     {artists.map((artist) => (
-                                        <div key={artist._id} className="flex items-center gap-4 bg-gray-50 hover:bg-gray-100 transition-colors p-4 rounded-2xl border border-gray-100 cursor-pointer group">
+                                        <div 
+                                            key={artist._id} 
+                                            onClick={() => navigate(`/artists/${artist._id}`)}
+                                            className="flex items-center gap-4 bg-gray-50 hover:bg-gray-100 transition-colors p-4 rounded-2xl border border-gray-100 cursor-pointer group"
+                                        >
                                             <div className="w-16 h-16 rounded-full bg-white border-2 border-white shadow-sm overflow-hidden flex items-center justify-center shrink-0">
                                                 {artist.imageUrl || artist.avatar ? (
                                                     <img src={artist.imageUrl || artist.avatar} alt={artist.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
@@ -221,11 +269,13 @@ const EventDetailPage = () => {
                                 </div>
                             </section>
                         )}
+
+
                     </div>
 
                     {/* Right Column: Ticket Types & Venue Details */}
                     <div className="space-y-8">
-                        
+
                         {/* Ticket Types List */}
                         <section className="bg-white rounded-3xl p-8 border border-gray-100 shadow-sm sticky top-24">
                             <h2 className="text-xl font-black text-gray-900 mb-6 flex items-center gap-3">

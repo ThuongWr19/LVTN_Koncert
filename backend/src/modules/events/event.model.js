@@ -27,21 +27,22 @@ const eventSchema = new mongoose.Schema({
 });
 
 const ticketTypeSchema = new mongoose.Schema({
-    eventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event", required: true },
-    name: { type: String, required: true },
+    eventId: { $type: mongoose.Schema.Types.ObjectId, ref: "Event", required: true },
+    name: { $type: String, required: true },
     description: String,
-    price: { type: Number, required: true },
-    quantity: { type: Number, required: true },
-    minPerOrder: { type: Number, default: 1 },
-    maxPerOrder: { type: Number },
-    saleStart: { type: Date, required: true },
-    saleEnd: { type: Date, required: true },
-    status: { type: String, enum: ["available", "hidden", "locked"], default: "available" },
-    isEarlyBird: { type: Boolean, default: false },
+    price: { $type: Number, required: true },
+    quantity: { $type: Number, required: true },
+    type: { $type: String, enum: ["seated", "standing"], default: "standing" },
+    minPerOrder: { $type: Number, default: 1 },
+    maxPerOrder: { $type: Number },
+    saleStart: { $type: Date, required: true },
+    saleEnd: { $type: Date, required: true },
+    status: { $type: String, enum: ["available", "hidden", "locked"], default: "available" },
+    isEarlyBird: { $type: Boolean, default: false },
     earlyBirdEnd: Date,
-    createdAt: { type: Date, default: Date.now },
-    updatedAt: { type: Date, default: Date.now },
-});
+    createdAt: { $type: Date, default: Date.now },
+    updatedAt: { $type: Date, default: Date.now },
+}, { typeKey: '$type' });
 
 const seatingChartSchema = new mongoose.Schema({
     eventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event", required: true, unique: true },

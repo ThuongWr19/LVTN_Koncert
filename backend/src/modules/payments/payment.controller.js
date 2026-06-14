@@ -1,0 +1,77 @@
+import crypto from "crypto";
+import { Order } from "../orders/order.model.js";
+import { Payment } from "./payment.model.js";
+import { OrderItem } from "../orders/orderItem.model.js";
+import { Ticket } from "../tickets/ticket.model.js";
+import { TicketType } from "../events/event.model.js";
+import QRCode from "qrcode";
+
+const SECRET_KEY = process.env.SEPAY_WEBHOOK_SECRET;
+
+const verifySignature = (payload, signature) => {
+    const computed = crypto.createHmac("sha256", SECRET_KEY).update(JSON.stringify(payload)).digest("hex");
+    return crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(computed));
+};
+
+const generateTicketsForOrder = async (order) => {
+    const items = await OrderItem.find({ orderId: order._id });
+    for (const item of items) {
+        const ticketType = await TicketType.findById(item.ticketTypeId);
+        for (let i = 0; i < item.quantity; i++) {
+            const seat = item.seatIds && item.seatIds.length > i ? item.seatIds[i].toString() : "Tự do";
+            const ticketCode = `KNC-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`.toUpperCase();
+            const qrDataUrl = await QRCode.toDataURL(ticketCode);
+            const ticket = new Ticket({
+                userId: order.userId,
+                eventId: order.eventId,
+                ticketTypeId: item.ticketTypeId,
+                seat,
+                orderItemId: item._id,
+                ticketCode,
+                qrCodeUrl: qrDataUrl,
+                status: "active",
+                issuedAt: new Date(),
+            });
+
+            await ticket.save();
+        }
+        ticketType.quantity -= item.quantity;
+        await ticketType.save();
+    }
+};
+
+export const sepayWebhook = async (req, res) => {
+    if (process.env.NODE_ENV !== "development") {
+        const signature = req.headers["x-signature"];
+        if (!signature || !verifySignature(req.body, signature))
+            return res.status(401).json({ success: false, message: "Invalid signature" });
+    }
+
+    const { id: transactionId, code, transferAmount, transferType } = req.body;
+    if (transferType !== "in") return res.status(200).json({ success: true });
+
+    const order = await Order.findOne({ paymentCode: code });
+    if (!order) return res.status(404).json({ success: false, message: "Order not found" });
+
+    if (order.totalAmount !== transferAmount) return res.status(400).json({ success: false, message: "Amount mismatch" });
+
+    const existingPayment = await Payment.findOne({ transactionCode: transactionId });
+    if (existingPayment) return res.status(200).json({ success: true, message: "Already processed" });
+
+    order.status = "completed";
+    await order.save();
+
+    await Payment.create({
+        orderId: order._id,
+        paymentMethod: "sepay",
+        transactionCode: transactionId,
+        amount: order.totalAmount,
+        gatewayResponse: req.body,
+        status: "success",
+        paidAt: new Date(),
+    });
+
+    await generateTicketsForOrder(order);
+
+    return res.status(200).json({ success: true });
+};

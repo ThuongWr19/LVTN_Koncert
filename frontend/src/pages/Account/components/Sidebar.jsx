@@ -1,6 +1,34 @@
 import { User, Ticket, BookUser, ScrollText, Bell } from "lucide-react";
+import { useState, useEffect } from "react";
+import notificationService from "../../../services/notificationService";
 
 const Sidebar = ({ activeTabId, onTabChange }) => {
+	const [unreadCount, setUnreadCount] = useState(0);
+
+	useEffect(() => {
+		let isMounted = true;
+		const fetchUnreadCount = async () => {
+			try {
+				const response = await notificationService.getNotifications({ limit: 1, unreadOnly: true });
+				if (isMounted && response.data.success) {
+					setUnreadCount(response.data.data.unreadCount);
+				}
+			} catch (error) {
+				
+			}
+		};
+		
+		fetchUnreadCount();
+		const interval = setInterval(() => { if (isMounted) fetchUnreadCount(); }, 30000);
+		const handleNotificationRead = () => { if (isMounted) fetchUnreadCount(); };
+		window.addEventListener("notification-read", handleNotificationRead);
+		
+		return () => {
+			isMounted = false;
+			clearInterval(interval);
+			window.removeEventListener("notification-read", handleNotificationRead);
+		};
+	}, []);
 	const tabList = [
 		{
 			id: "profile",
@@ -37,8 +65,15 @@ const Sidebar = ({ activeTabId, onTabChange }) => {
 					<button
 						key={tab.id}
 						onClick={() => onTabChange(tab.id)}
-						className={`text-sm flex items-center gap-4 p-3 hover:bg-emerald-600 hover:-translate-y-1 rounded-xl transition-all duration-200 ${isActiveTab ? "bg-emerald-700 text-white" : ""}`}>
-						<Icon className="w-5 h-5" />
+						className={`relative text-sm flex items-center gap-4 p-3 hover:bg-emerald-600 hover:-translate-y-1 rounded-xl transition-all duration-200 ${isActiveTab ? "bg-emerald-700 text-white" : ""}`}>
+						<div className="relative">
+							<Icon className="w-5 h-5" />
+							{tab.id === "notifications" && unreadCount > 0 && (
+								<span className="absolute -top-1.5 -right-1.5 bg-red-500 text-white text-[9px] font-black rounded-full min-w-[16px] h-[16px] flex items-center justify-center border-2 border-white shadow-sm">
+									{unreadCount > 99 ? "99+" : unreadCount}
+								</span>
+							)}
+						</div>
 						{tab.label}
 					</button>
 				);

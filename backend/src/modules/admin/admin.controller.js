@@ -3,7 +3,8 @@ import { User } from "../users/user.model.js";
 import { Organization, OrganizerMember, OrganizerRequest } from "../organizers/organizer.model.js";
 import { AuditLog, Venue, SystemSetting, Category, PlatformFee } from "./admin.model.js";
 import { transporter } from "../../utils/utils.js";
-import { Event } from "../events/event.model.js";
+import { Event, EventArtist } from "../events/event.model.js";
+import { FollowArtist } from "../artists/artist.model.js";
 import { createNotification } from "../notifications/notification.controller.js";
 
 // [GET] /api/admin/audit-logs
@@ -587,6 +588,54 @@ export const approveEvent = async (req, res) => {
 
         await session.commitTransaction();
         session.endSession();
+
+        if (approved) {
+            try {
+                const eventArtists = await EventArtist.find({ eventId: event._id });
+                const artistIds = eventArtists.map((ea) => ea.artistId);
+                
+                if (artistIds.length > 0) {
+                    const follows = await FollowArtist.find({ artistId: { $in: artistIds } });
+                    const uniqueUserIds = [...new Set(follows.map((f) => f.userId.toString()))];
+
+                    const notifyPromises = uniqueUserIds.map((userId) => 
+                        createNotification(
+                            userId,
+                            "Sự kiện mới từ nghệ sĩ bạn yêu thích!",
+                            `Sự kiện "${event.name}" vừa được mở bán. Hãy nhanh tay đặt vé nhé!`,
+                            "system",
+                            { eventId: event._id }
+                        )
+                    );
+                    await Promise.all(notifyPromises);
+
+                    const followers = await User.find({ _id: { $in: uniqueUserIds } }).select("email full_name");
+                    const emailPromises = followers.map((user) => {
+                        return transporter.sendMail({
+                            from: `"Koncert" <${process.env.EMAIL_USER}>`,
+                            to: user.email,
+                            subject: `[Koncert] Nghệ sĩ bạn yêu thích vừa có sự kiện mới!`,
+                            html: `
+                                <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
+                                    <h2 style="color: #059669; text-align: center;">KONCERT</h2>
+                                    <h3>Xin chào ${user.full_name},</h3>
+                                    <p>Nghệ sĩ bạn đang theo dõi vừa tham gia sự kiện mới : <strong>${event.name}</strong>.</p>
+                                    <p>Sự kiện đã chính thức được mở bán trên nền tảng Koncert. Đừng bỏ lỡ cơ hội gặp gỡ thần tượng của bạn!</p>
+                                    <div style="text-align: center; margin: 30px 0;">
+                                        <a href="${process.env.FRONTEND_URL || 'http://localhost:5173'}/events/${event._id}" style="background-color: #2EB87E; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold;">Xem ngay</a>
+                                    </div>
+                                    <hr style="margin-top: 30px; border: 0; border-top: 1px solid #eee;" />
+                                    <p style="color: #6b7280; font-size: 12px; text-align: center;">Bạn nhận được email này vì bạn đang theo dõi nghệ sĩ trên nền tảng Koncert.</p>
+                                </div>
+                            `
+                        });
+                    });
+                    await Promise.allSettled(emailPromises);
+                }
+            } catch (err) {
+                console.error("Lỗi khi gửi thông báo cho follower:", err);
+            }
+        }
 
         if (event.createdBy?.email) {
             const subject = approved

@@ -13,6 +13,8 @@ import ticketRoutes from "./modules/tickets/ticket.route.js";
 import notificationRoutes from "./modules/notifications/notification.route.js";
 import publicRoutes from "./modules/public/public.route.js";
 import artistRoutes from "./modules/artists/artist.route.js";
+import orderRoutes from "./modules/orders/order.route.js";
+import paymentRoutes from "./modules/payments/payment.route.js";
 import { getSettings, getCategories, getVenues } from "./modules/admin/admin.controller.js";
 import { checkMaintenanceMode } from "./middleware/middleware.js";
 dotenv.config();
@@ -20,15 +22,13 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 5001;
 
-app.use(express.json());
 app.use(cookieParser());
-app.use(
-	cors({
-		origin: true,
-		credentials: true,
-	}),
-);
+app.use(cors({ origin: true, credentials: true }));
+
+app.use("/api/payment", paymentRoutes);
+
 app.use(checkMaintenanceMode);
+app.use(express.json());
 setupSwagger(app);
 
 app.use("/api/auth", authRoutes);
@@ -40,27 +40,27 @@ app.use("/api/tickets", ticketRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/public", publicRoutes);
 app.use("/api/artists", artistRoutes);
+app.use("/api/orders", orderRoutes);
 
 app.get("/api/settings", getSettings);
 app.get("/api/categories", getCategories);
 app.get("/api/venues", getVenues);
 app.get("/", (req, res) => {
-	res.json({ message: "API đã chạy" });
+    res.json({ message: "API đã chạy" });
 });
 
 app.use((err, req, res, next) => {
-	if (err.code === "LIMIT_FILE_SIZE") {
-		return res.status(400).json({
-			success: false,
-			message: "Kích thước file quá lớn. Vui lòng tải lên file nhỏ hơn 10MB.",
-		});
-	}
-	next(err);
+    if (err.code === "LIMIT_FILE_SIZE") {
+        return res
+            .status(400)
+            .json({ success: false, message: "Kích thước file quá lớn. Vui lòng tải lên file nhỏ hơn 10MB." });
+    }
+    next(err);
 });
 
 connectDB().then(() => {
-	app.listen(PORT, "0.0.0.0", () => {
-		console.log(`Backend link: http://localhost:${PORT}`);
-		console.log(`Swagger docs: http://localhost:${PORT}/api-docs`);
-	});
+    app.listen(PORT, "0.0.0.0", () => {
+        console.log(`Backend link: http://localhost:${PORT}`);
+        console.log(`Swagger docs: http://localhost:${PORT}/api-docs`);
+    });
 });

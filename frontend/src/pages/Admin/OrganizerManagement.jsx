@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Building2, FileText, CheckCircle, XCircle, Search, Ban, X } from 'lucide-react';
 import { adminService } from '../../services/adminService';
 
@@ -7,7 +7,7 @@ const OrganizerManagementPage = () => {
     const [requests, setRequests] = useState([]);
     const [activeOrganizers, setActiveOrganizers] = useState([]);
     const [searchTerm, setSearchTerm] = useState('');
-    
+
     const [rejectModalOpen, setRejectModalOpen] = useState(false);
     const [suspendModalOpen, setSuspendModalOpen] = useState(false);
     const [selectedRequest, setSelectedRequest] = useState(null);
@@ -72,14 +72,13 @@ const OrganizerManagementPage = () => {
         try {
             await adminService.approveOrganizerRequest(req.id || req._id);
             setRequests(requests.filter(r => (r.id || r._id) !== (req.id || req._id)));
-            // Optionally we can re-fetch organizations, but adding manually for now
-            setActiveOrganizers([...activeOrganizers, { 
-                id: req.id, 
-                name: req.name, 
-                taxId: req.taxId, 
-                representative: req.representative, 
-                eventsCount: 0, 
-                status: 'Active' 
+            setActiveOrganizers([...activeOrganizers, {
+                id: req.id,
+                name: req.name,
+                taxId: req.taxId,
+                representative: req.representative,
+                eventsCount: 0,
+                status: 'Active'
             }]);
         } catch (error) {
             console.error("Failed to approve organizer request", error);
@@ -138,9 +137,8 @@ const OrganizerManagementPage = () => {
                 <p className="text-sm text-gray-500 mt-1">Quản lý hồ sơ và hoạt động của các đối tác tổ chức sự kiện</p>
             </div>
 
-            {/* Tabs */}
             <div className="flex border-b border-gray-200">
-                <button 
+                <button
                     onClick={() => setActiveTab('requests')}
                     className={`px-6 py-3 text-sm font-medium transition-colors border-b-2 ${activeTab === 'requests' ? 'border-[#1F7A54] text-[#1F7A54]' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}
                 >
@@ -151,7 +149,7 @@ const OrganizerManagementPage = () => {
                         </span>
                     )}
                 </button>
-                <button 
+                <button
                     onClick={() => setActiveTab('active')}
                     className={`px-6 py-3 text-sm font-medium transition-colors border-b-2 ${activeTab === 'active' ? 'border-[#1F7A54] text-[#1F7A54]' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}
                 >
@@ -192,13 +190,13 @@ const OrganizerManagementPage = () => {
                                             )}
                                         </td>
                                         <td className="px-6 py-4 text-right space-x-2">
-                                            <button 
+                                            <button
                                                 onClick={() => handleApprove(req)}
                                                 className="inline-flex items-center px-3 py-1.5 bg-[#1F7A54] text-white rounded-lg text-xs font-medium hover:bg-[#155d3e] transition-colors"
                                             >
                                                 <CheckCircle className="w-3.5 h-3.5 mr-1.5" /> Duyệt
                                             </button>
-                                            <button 
+                                            <button
                                                 onClick={() => handleRejectClick(req)}
                                                 className="inline-flex items-center px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-xs font-medium hover:bg-red-100 transition-colors border border-red-200"
                                             >
@@ -225,9 +223,9 @@ const OrganizerManagementPage = () => {
                 <div className="space-y-4">
                     <div className="relative max-w-md">
                         <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
-                        <input 
-                            type="text" 
-                            placeholder="Tìm kiếm tổ chức..." 
+                        <input
+                            type="text"
+                            placeholder="Tìm kiếm tổ chức..."
                             className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1F7A54]"
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
@@ -250,35 +248,35 @@ const OrganizerManagementPage = () => {
                                     {activeOrganizers
                                         .filter(org => org.name.toLowerCase().includes(searchTerm.toLowerCase()))
                                         .map((org) => (
-                                        <tr key={org.id || org._id} className="border-b border-gray-100 last:border-0 hover:bg-gray-50 transition-colors">
-                                            <td className="px-6 py-4 font-medium text-gray-800">{org.name}</td>
-                                            <td className="px-6 py-4 text-gray-600">{org.taxId}</td>
-                                            <td className="px-6 py-4 text-gray-600">{org.representative}</td>
-                                            <td className="px-6 py-4 text-gray-600">{org.eventsCount}</td>
-                                            <td className="px-6 py-4">
-                                                <span className={`px-2.5 py-1 rounded-full text-xs font-medium ${org.status === 'Active' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                                                    {org.status}
-                                                </span>
-                                            </td>
-                                            <td className="px-6 py-4 text-right">
-                                                {org.status === 'Active' ? (
-                                                    <button 
-                                                        onClick={() => handleSuspendClick(org)}
-                                                        className="inline-flex items-center px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-xs font-medium hover:bg-red-100 transition-colors"
-                                                    >
-                                                        <Ban className="w-3.5 h-3.5 mr-1.5" /> Đình chỉ
-                                                    </button>
-                                                ) : (
-                                                    <button 
-                                                        onClick={() => handleRestore(org)}
-                                                        className="inline-flex items-center px-3 py-1.5 bg-gray-100 text-gray-700 rounded-lg text-xs font-medium hover:bg-gray-200 transition-colors"
-                                                    >
-                                                        Phục hồi
-                                                    </button>
-                                                )}
-                                            </td>
-                                        </tr>
-                                    ))}
+                                            <tr key={org.id || org._id} className="border-b border-gray-100 last:border-0 hover:bg-gray-50 transition-colors">
+                                                <td className="px-6 py-4 font-medium text-gray-800">{org.name}</td>
+                                                <td className="px-6 py-4 text-gray-600">{org.taxId}</td>
+                                                <td className="px-6 py-4 text-gray-600">{org.representative}</td>
+                                                <td className="px-6 py-4 text-gray-600">{org.eventsCount}</td>
+                                                <td className="px-6 py-4">
+                                                    <span className={`px-2.5 py-1 rounded-full text-xs font-medium ${org.status === 'Active' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                                                        {org.status}
+                                                    </span>
+                                                </td>
+                                                <td className="px-6 py-4 text-right">
+                                                    {org.status === 'Active' ? (
+                                                        <button
+                                                            onClick={() => handleSuspendClick(org)}
+                                                            className="inline-flex items-center px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-xs font-medium hover:bg-red-100 transition-colors"
+                                                        >
+                                                            <Ban className="w-3.5 h-3.5 mr-1.5" /> Đình chỉ
+                                                        </button>
+                                                    ) : (
+                                                        <button
+                                                            onClick={() => handleRestore(org)}
+                                                            className="inline-flex items-center px-3 py-1.5 bg-gray-100 text-gray-700 rounded-lg text-xs font-medium hover:bg-gray-200 transition-colors"
+                                                        >
+                                                            Phục hồi
+                                                        </button>
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        ))}
                                 </tbody>
                             </table>
                         </div>
@@ -300,7 +298,7 @@ const OrganizerManagementPage = () => {
                             <p className="text-sm text-gray-600">
                                 Bạn đang từ chối hồ sơ của <strong>{selectedRequest?.name}</strong>. Vui lòng nhập lý do từ chối (sẽ được gửi qua email):
                             </p>
-                            <textarea 
+                            <textarea
                                 className="w-full border border-gray-300 rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
                                 rows="3"
                                 placeholder="Ví dụ: Hồ sơ pháp lý không hợp lệ, mờ, hoặc thiếu thông tin..."
@@ -309,13 +307,13 @@ const OrganizerManagementPage = () => {
                             ></textarea>
                         </div>
                         <div className="p-4 border-t border-gray-100 bg-gray-50 flex justify-end space-x-3">
-                            <button 
+                            <button
                                 onClick={() => setRejectModalOpen(false)}
                                 className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
                             >
                                 Hủy bỏ
                             </button>
-                            <button 
+                            <button
                                 onClick={confirmReject}
                                 disabled={!rejectReason.trim()}
                                 className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
@@ -341,7 +339,7 @@ const OrganizerManagementPage = () => {
                             <p className="text-sm text-gray-600">
                                 Bạn đang đình chỉ quyền hoạt động của tổ chức <strong>{selectedOrg?.name}</strong>. Mọi sự kiện thuộc tổ chức này cũng sẽ bị khóa. Vui lòng nhập lý do:
                             </p>
-                            <textarea 
+                            <textarea
                                 className="w-full border border-gray-300 rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
                                 rows="3"
                                 placeholder="Nhập lý do đình chỉ..."
@@ -350,13 +348,13 @@ const OrganizerManagementPage = () => {
                             ></textarea>
                         </div>
                         <div className="p-4 border-t border-gray-100 bg-gray-50 flex justify-end space-x-3">
-                            <button 
+                            <button
                                 onClick={() => setSuspendModalOpen(false)}
                                 className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
                             >
                                 Hủy bỏ
                             </button>
-                            <button 
+                            <button
                                 onClick={confirmSuspend}
                                 disabled={!suspendReason.trim()}
                                 className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"

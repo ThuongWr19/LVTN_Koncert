@@ -127,7 +127,11 @@ const SeatingChartPage = () => {
                 const x = minCol * (seatSize + seatGap) + seatGap;
                 const y = minRow * (seatSize + seatGap) + seatGap;
                 ctx.font = `bold ${Math.max(9, seatSize / 4.5)}px Arial`;
-                const labelText = section.name;
+                
+                const ttId = section.ticketTypeId?._id?.toString() || section.ticketTypeId?.toString();
+                const ticketType = ticketTypes.find((tt) => tt._id?.toString() === ttId || tt._id === ttId);
+                const labelText = ticketType ? `${ticketType.name} - ${section.name}` : section.name;
+                
                 const tw = ctx.measureText(labelText).width + 6;
                 ctx.fillStyle = color + "CC";
                 ctx.fillRect(x, y - 15, tw, 15);
@@ -381,7 +385,7 @@ const SeatingChartPage = () => {
                             {sectionLegend.map((sec) => (
                                 <div key={sec._id || sec.name} className="flex items-center gap-1.5">
                                     <div className="w-3.5 h-3.5 rounded-sm shadow" style={{ backgroundColor: sec.color }}></div>
-                                    {sec.name} ({sec.ticket.price.toLocaleString()}đ)
+                                    {sec.ticket.name} - {sec.name} ({sec.ticket.price.toLocaleString()}đ)
                                 </div>
                             ))}
                             <div className="flex items-center gap-1.5">
@@ -426,7 +430,7 @@ const SeatingChartPage = () => {
                                     <div key={sec._id || sec.name} className="flex items-center gap-2.5 p-2.5 bg-[#1A2234] rounded-xl border border-white/5">
                                         <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: sec.color }}></div>
                                         <div className="flex-1 min-w-0">
-                                            <p className="text-sm font-bold text-white">{sec.name}</p>
+                                            <p className="text-sm font-bold text-white">{sec.ticket.name} - {sec.name}</p>
                                             <p className="text-[10px] text-gray-400">{sec.rows.length * sec.cols.length} ghế</p>
                                         </div>
                                         <p className="text-[#2EB87E] font-bold text-sm">{sec.ticket.price.toLocaleString()}đ</p>

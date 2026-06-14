@@ -24,6 +24,14 @@ tags:
       description: Quản lý thông tin cá nhân người dùng
     - name: Notification
       description: Thông báo hệ thống
+    - name: Public
+      description: Các API công khai (không yêu cầu đăng nhập)
+    - name: Artist
+      description: Quản lý nghệ sĩ
+    - name: Order
+      description: Quản lý đơn hàng và thanh toán
+    - name: Payment
+      description: Webhook và xử lý thanh toán
 
 components:
     securitySchemes:
@@ -523,6 +531,124 @@ components:
                 metadata:
                     type: object
                 createdAt:
+                    type: string
+                    format: date-time
+
+        # ---------- Artist ----------
+        Artist:
+            type: object
+            properties:
+                _id:
+                    type: string
+                name:
+                    type: string
+                bio:
+                    type: string
+                imageUrl:
+                    type: string
+                socialLinks:
+                    type: object
+
+        # ---------- Order ----------
+        Order:
+            type: object
+            properties:
+                _id:
+                    type: string
+                orderNumber:
+                    type: string
+                userId:
+                    type: string
+                eventId:
+                    type: string
+                ticketTypeId:
+                    type: string
+                quantity:
+        OrderItemInput:
+            type: object
+            required: [ticketTypeId, quantity, unitPrice]
+            properties:
+                ticketTypeId:
+                    type: string
+                seatIds:
+                    type: array
+                    items:
+                        type: string
+                quantity:
+                    type: integer
+                unitPrice:
+                    type: number
+
+        CreateOrderRequest:
+            type: object
+            required: [eventId, items, totalAmount, paymentMethod]
+            properties:
+                eventId:
+                    type: string
+                items:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/OrderItemInput"
+                totalAmount:
+                    type: number
+                paymentMethod:
+                    type: string
+                    enum: [sepay]
+                promoCode:
+                    type: string
+
+        OrderItem:
+            type: object
+            properties:
+                _id:
+                    type: string
+                orderId:
+                    type: string
+                ticketTypeId:
+                    type: string
+                seatIds:
+                    type: array
+                    items:
+                        type: string
+                quantity:
+                    type: integer
+                unitPrice:
+                    type: number
+                subTotal:
+                    type: number
+                createdAt:
+                    type: string
+                    format: date-time
+
+        Order:
+            type: object
+            properties:
+                _id:
+                    type: string
+                userId:
+                    type: string
+                eventId:
+                    type: string
+                totalAmount:
+                    type: number
+                discountAmount:
+                    type: number
+                finalAmount:
+                    type: number
+                status:
+                    type: string
+                    enum: [pending, processing, completed, failed, cancelled]
+                paymentMethod:
+                    type: string
+                    enum: [sepay]
+                paymentCode:
+                    type: string
+                promoId:
+                    type: string
+                createdAt:
+                    type: string
+                    format: date-time
+                updatedAt:
                     type: string
                     format: date-time
 
@@ -2049,3 +2175,288 @@ paths:
                     description: Chưa đăng nhập
                 "500":
                     description: Lỗi server
+
+    # ==================== ADMIN (MISSING) ====================
+    /admin/events/{eventId}/featured:
+        put:
+            tags: [Admin]
+            summary: Đánh dấu sự kiện nổi bật
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: eventId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            responses:
+                "200":
+                    description: Thành công
+
+    # ==================== EVENTS (MISSING) ====================
+    /events/ticket-types:
+        get:
+            tags: [Event]
+            summary: Lấy danh sách hạng vé chung
+            responses:
+                "200":
+                    description: Thành công
+
+    /events/{eventId}/seating/mapping:
+        post:
+            tags: [Event]
+            summary: Cấu hình ánh xạ vé với ghế ngồi
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: eventId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            responses:
+                "200":
+                    description: Thành công
+
+    # ==================== PUBLIC ====================
+    /public/events:
+        get:
+            tags: [Public]
+            summary: Lấy danh sách sự kiện công khai
+            responses:
+                "200":
+                    description: Thành công
+
+    /public/events/{eventId}:
+        get:
+            tags: [Public]
+            summary: Lấy thông tin chi tiết sự kiện công khai
+            parameters:
+                - name: eventId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            responses:
+                "200":
+                    description: Thành công
+
+    /public/categories:
+        get:
+            tags: [Public]
+            summary: Lấy danh sách danh mục công khai
+            responses:
+                "200":
+                    description: Thành công
+
+    /public/venues:
+        get:
+            tags: [Public]
+            summary: Lấy danh sách địa điểm công khai
+            responses:
+                "200":
+                    description: Thành công
+
+    /public/artists:
+        get:
+            tags: [Public]
+            summary: Lấy danh sách nghệ sĩ công khai
+            responses:
+                "200":
+                    description: Thành công
+
+    # ==================== ARTISTS ====================
+    /artists:
+        get:
+            tags: [Artist]
+            summary: Lấy danh sách nghệ sĩ
+            responses:
+                "200":
+                    description: Thành công
+        post:
+            tags: [Artist]
+            summary: Thêm mới nghệ sĩ
+            security:
+                - BearerAuth: []
+            responses:
+                "201":
+                    description: Thành công
+
+    /artists/{id}:
+        get:
+            tags: [Artist]
+            summary: Lấy chi tiết nghệ sĩ
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            responses:
+                "200":
+                    description: Thành công
+        put:
+            tags: [Artist]
+            summary: Cập nhật thông tin nghệ sĩ
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            responses:
+                "200":
+                    description: Thành công
+        delete:
+            tags: [Artist]
+            summary: Xóa nghệ sĩ
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            responses:
+                "200":
+                    description: Thành công
+
+    # ==================== ORDERS ====================
+    /orders/create:
+        post:
+            tags: [Order]
+            summary: Tạo đơn hàng mới
+            security:
+                - BearerAuth: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/CreateOrderRequest"
+            responses:
+                "201":
+                    description: Tạo đơn hàng thành công
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    success:
+                                        type: boolean
+                                    data:
+                                        type: object
+                                        properties:
+                                            orderId:
+                                                type: string
+                                            qrCodeUrl:
+                                                type: string
+                                            paymentCode:
+                                                type: string
+                                            amount:
+                                                type: number
+                                            bankAccount:
+                                                type: string
+                                            bankName:
+                                                type: string
+
+    /orders/{orderId}/status:
+        get:
+            tags: [Order]
+            summary: Lấy trạng thái đơn hàng
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: orderId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            responses:
+                "200":
+                    description: Lấy trạng thái thành công
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    success:
+                                        type: boolean
+                                    data:
+                                        type: object
+                                        properties:
+                                            status:
+                                                type: string
+                                            finalAmount:
+                                                type: number
+                                            paymentCode:
+                                                type: string
+
+    /orders/{orderId}:
+        get:
+            tags: [Order]
+            summary: Lấy chi tiết đơn hàng
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: orderId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            responses:
+                "200":
+                    description: Lấy chi tiết đơn hàng thành công
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    success:
+                                        type: boolean
+                                    data:
+                                        type: object
+                                        properties:
+                                            order:
+                                                $ref: "#/components/schemas/Order"
+                                            items:
+                                                type: array
+                                                items:
+                                                    $ref: "#/components/schemas/OrderItem"
+
+    # ==================== PAYMENTS ====================
+    /payment/sepay-webhook:
+        post:
+            tags: [Payment]
+            summary: Webhook xử lý thanh toán SePay
+            responses:
+                "200":
+                    description: Nhận webhook thành công
+
+    # ==================== ROOT ====================
+    /settings:
+        get:
+            tags: [Public]
+            summary: Lấy cài đặt hệ thống
+            responses:
+                "200":
+                    description: Thành công
+
+    /categories:
+        get:
+            tags: [Public]
+            summary: Lấy danh sách danh mục
+            responses:
+                "200":
+                    description: Thành công
+
+    /venues:
+        get:
+            tags: [Public]
+            summary: Lấy danh sách địa điểm
+            responses:
+                "200":
+                    description: Thành công
