@@ -1,4 +1,4 @@
-import { Event, TicketType, SeatingChart, PromoCode, GuestList, EventArtist, Section } from "../events/event.model.js";
+import { Event, TicketType, SeatingChart, PromoCode, GuestList, EventArtist, Section, Row, Seat } from "../events/event.model.js";
 import { Venue, Category } from "../admin/admin.model.js";
 import { Artist, FollowArtist } from "../artists/artist.model.js";
 import { Organization } from "../organizers/organizer.model.js";
@@ -111,8 +111,30 @@ export const getEventDetail = async (req, res) => {
         const promos = await PromoCode.find({ eventId });
 
         let sections = [];
+        let seats = [];
         if (seatingChart) {
-            sections = await Section.find({ chartId: seatingChart._id });
+            sections = await Section.find({ chartId: seatingChart._id }).lean();
+            const sectionIds = sections.map((s) => s._id);
+            const rows = await Row.find({ sectionId: { $in: sectionIds } }).lean();
+            const rowIds = rows.map((r) => r._id);
+            const rawSeats = await Seat.find({ rowId: { $in: rowIds } }).lean();
+            
+            // Map seats to row_col format for frontend
+            const rowMap = {};
+            rows.forEach(r => { rowMap[r._id.toString()] = r.label; });
+
+            seats = rawSeats.map(s => {
+                const rowLabel = rowMap[s.rowId.toString()];
+                if (!rowLabel) return null;
+                const rowIdx = rowLabel.charCodeAt(0) - 65;
+                const colIdx = parseInt(s.label.substring(1)) - 1;
+                return {
+                    id: `${rowIdx}_${colIdx}`,
+                    status: s.status,
+                    _id: s._id,
+                    price: s.price
+                };
+            }).filter(Boolean);
         }
 
         const eventArtists = await EventArtist.find({ eventId }).populate("artistId");
@@ -120,7 +142,7 @@ export const getEventDetail = async (req, res) => {
 
         return res
             .status(200)
-            .json({ success: true, data: { event, ticketTypes, seatingChart, sections, promos, artists } });
+            .json({ success: true, data: { event, ticketTypes, seatingChart, sections, seats, promos, artists } });
     } catch (error) {
         return res.status(500).json({ success: false, message: "Lỗi lấy chi tiết sự kiện.", error: error.message });
     }

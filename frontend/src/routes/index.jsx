@@ -35,6 +35,8 @@ import SeatingChartPage from "../pages/Event/SeatingChartPage.jsx";
 import SearchPage from "../pages/Search/SearchPage.jsx";
 import ArtistDetailPage from "../pages/Artist/ArtistDetailPage.jsx";
 import OrganizerDetailPage from "../pages/Organizer/OrganizerDetailPage.jsx";
+import CheckoutPage from "../pages/Checkout/CheckoutPage.jsx";
+import PaymentSuccess from "../pages/Checkout/PaymentSuccess.jsx";
 
 export default function AppRoutes() {
     return (
@@ -61,6 +63,9 @@ export default function AppRoutes() {
             <Route element={<ProtectedRoute />}>
                 <Route path="/account" element={<AccountPage />} />
                 <Route path="/become" element={<BecomeOrganizerPage />} />
+
+                <Route path="/checkout" element={<CheckoutPage />} />
+                <Route path="/payment/success" element={<PaymentSuccess />} />
             </Route>
 
             {/* Admin routes */}

@@ -19,6 +19,7 @@ const SeatingChartPage = () => {
 
     const [selectedSeats, setSelectedSeats] = useState([]);
     const [hoveredSeat, setHoveredSeat] = useState(null);
+    const [dbSeats, setDbSeats] = useState({});
 
     const canvasRef = useRef(null);
     const containerRef = useRef(null);
@@ -74,6 +75,12 @@ const SeatingChartPage = () => {
                             cols: s.cols || [],
                         }))
                     );
+
+                    const seatsMap = {};
+                    (data.seats || []).forEach(s => {
+                        seatsMap[s.id] = s;
+                    });
+                    setDbSeats(seatsMap);
                 }
             } catch (error) {
                 toast.error("Không thể tải thông tin sự kiện!");
@@ -149,13 +156,22 @@ const SeatingChartPage = () => {
                 const y = row * (seatSize + seatGap) + seatGap;
                 const isSelected = selectedSeats.some((s) => s.seatId === seatId);
                 const section = getSectionForSeat(row, col);
-                const isReserved = reservedSeats.includes(seatId);
-                const isDisabled = disabledSeats.includes(seatId);
                 const hasSection = !!section;
+                
+                const dbSeat = dbSeats[seatId];
+                const seatStatus = dbSeat?.status || "available";
+                const isSold = seatStatus === "sold";
+                const isHeld = seatStatus === "held" || seatStatus === "reserved";
+
+                const isReserved = reservedSeats.includes(seatId);
+                const isDisabled = disabledSeats.includes(seatId) || seatStatus === "unavailable";
 
                 let bgColor, textColor;
-                if (isReserved) {
+                if (isReserved || isSold) {
                     bgColor = "#ef4444";
+                    textColor = "#fff";
+                } else if (isHeld) {
+                    bgColor = "#f59e0b";
                     textColor = "#fff";
                 } else if (isDisabled) {
                     bgColor = "#374151";
@@ -174,10 +190,10 @@ const SeatingChartPage = () => {
                 ctx.lineWidth = isSelected ? 2 : 1;
                 ctx.fillStyle = bgColor;
                 ctx.fillRect(x, y, seatSize, seatSize);
-                ctx.strokeStyle = isSelected ? "#ffffff" : (hasSection ? section.color : "#ffffff10");
+                ctx.strokeStyle = isSelected ? "#ffffff" : (hasSection && !isReserved && !isSold && !isHeld && !isDisabled ? section.color : "#ffffff10");
                 ctx.strokeRect(x, y, seatSize, seatSize);
 
-                if (hasSection || isReserved) {
+                if (hasSection || isReserved || isSold || isHeld || isDisabled) {
                     ctx.fillStyle = textColor;
                     ctx.font = `${Math.max(8, seatSize / 3.5)}px Arial`;
                     ctx.textAlign = "center";
@@ -228,8 +244,12 @@ const SeatingChartPage = () => {
         const { row, col, id } = seat;
         const { reservedSeats = [], disabledSeats = [] } = seatingLayout;
 
-        if (reservedSeats.includes(id)) { toast.error("Ghế này đã có người đặt!"); return; }
-        if (disabledSeats.includes(id)) { toast.error("Ghế này không thể đặt!"); return; }
+        const dbSeat = dbSeats[id];
+        const seatStatus = dbSeat?.status || "available";
+
+        if (reservedSeats.includes(id) || seatStatus === "sold") { toast.error("Ghế này đã có người mua!"); return; }
+        if (seatStatus === "held" || seatStatus === "reserved") { toast.error("Ghế này đang được giữ!"); return; }
+        if (disabledSeats.includes(id) || seatStatus === "unavailable") { toast.error("Ghế này không thể đặt!"); return; }
 
         const ticketType = getTicketTypeForSeat(row, col);
         if (!ticketType) {
@@ -248,7 +268,7 @@ const SeatingChartPage = () => {
             }
             setSelectedSeats((prev) => [
                 ...prev,
-                { seatId: id, ticketTypeId: ticketType._id, price: ticketType.price, name: ticketType.name, row, col },
+                { seatId: id, dbSeatId: dbSeat?._id, ticketTypeId: ticketType._id, price: ticketType.price, name: ticketType.name, row, col },
             ]);
             toast.success(`Đã chọn ghế ${String.fromCharCode(65 + row)}${col + 1}`, { duration: 1000 });
         }
@@ -392,10 +412,13 @@ const SeatingChartPage = () => {
                                 <div className="w-3.5 h-3.5 rounded-sm bg-[#2EB87E] border border-white"></div> Đang chọn
                             </div>
                             <div className="flex items-center gap-1.5">
-                                <div className="w-3.5 h-3.5 rounded-sm bg-red-500"></div> Đã bán
+                                <div className="w-3.5 h-3.5 rounded-sm bg-[#ef4444]"></div> Đã bán
                             </div>
                             <div className="flex items-center gap-1.5">
-                                <div className="w-3.5 h-3.5 rounded-sm bg-[#1f2937] border border-white/10"></div> Không bán
+                                <div className="w-3.5 h-3.5 rounded-sm bg-[#f59e0b]"></div> Đang giữ
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                                <div className="w-3.5 h-3.5 rounded-sm bg-[#374151] border border-white/10"></div> Không bán
                             </div>
                         </div>
                     </div>

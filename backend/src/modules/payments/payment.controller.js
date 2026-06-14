@@ -34,6 +34,12 @@ const generateTicketsForOrder = async (order) => {
             });
 
             await ticket.save();
+            
+            if (seat !== "Tự do") {
+                import("../events/event.model.js").then(({ Seat }) => {
+                    Seat.updateOne({ _id: seat }, { status: "sold" }).exec();
+                });
+            }
         }
         ticketType.quantity -= item.quantity;
         await ticketType.save();
@@ -52,6 +58,10 @@ export const sepayWebhook = async (req, res) => {
 
     const order = await Order.findOne({ paymentCode: code });
     if (!order) return res.status(404).json({ success: false, message: "Order not found" });
+
+    if (order.status !== "pending") {
+        return res.status(400).json({ success: false, message: "Order is already processed or cancelled" });
+    }
 
     if (order.totalAmount !== transferAmount) return res.status(400).json({ success: false, message: "Amount mismatch" });
 
