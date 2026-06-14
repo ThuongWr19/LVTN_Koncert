@@ -20,14 +20,14 @@ import { formatDate } from "../../utils/formatters";
 const TABS = [
 	{ id: "all", label: "Tất cả" },
 	{ id: "published", label: "Đang bán" },
-	{ id: "pending", label: "Sắp diễn ra" },
+	{ id: "pending", label: "Chờ duyệt" },
 	{ id: "completed", label: "Đã kết thúc" },
 	{ id: "draft", label: "Bản nháp" },
 ];
 
 const mapStatusToLabel = {
 	published: "Đang bán",
-	pending: "Sắp diễn ra",
+	pending: "Chờ duyệt",
 	completed: "Đã kết thúc",
 	draft: "Bản nháp",
 	locked: "Đã khóa",

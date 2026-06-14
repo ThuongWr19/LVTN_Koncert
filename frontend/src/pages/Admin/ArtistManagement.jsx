@@ -11,7 +11,6 @@ const ArtistManagement = () => {
     const [editingId, setEditingId] = useState(null);
     const [loading, setLoading] = useState(false);
 
-    // Pagination state
     const [page, setPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
     const [total, setTotal] = useState(0);
@@ -28,7 +27,7 @@ const ArtistManagement = () => {
     useEffect(() => {
         const handler = setTimeout(() => {
             setDebouncedSearch(search);
-            setPage(1); // Reset to first page when search changes
+            setPage(1); 
         }, 500);
         return () => clearTimeout(handler);
     }, [search]);
@@ -117,7 +116,6 @@ const ArtistManagement = () => {
         }
     };
 
-    // Filter is now handled by the backend
 
     return (
         <div className="space-y-6">
@@ -275,7 +273,6 @@ const ArtistManagement = () => {
                 )}
             </div>
 
-            {/* Pagination Controls */}
             {totalPages > 1 && (
                 <div className="flex items-center justify-between bg-white px-4 py-3 border border-gray-200 rounded-xl shadow-sm mt-6">
                     <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
