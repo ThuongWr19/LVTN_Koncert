@@ -10,3 +10,13 @@ const artistSchema = new mongoose.Schema(
 );
 
 export const Artist = mongoose.model("Artist", artistSchema);
+
+const followArtistSchema = new mongoose.Schema(
+	{
+		userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+		artistId: { type: mongoose.Schema.Types.ObjectId, ref: "Artist", required: true },
+	},
+	{ timestamps: true },
+);
+followArtistSchema.index({ userId: 1, artistId: 1 }, { unique: true });
+export const FollowArtist = mongoose.model("FollowArtist", followArtistSchema);

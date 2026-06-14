@@ -1,5 +1,5 @@
 import express from "express";
-import { getPublicEvents, getEventDetail, getPublicCategories, getPublicVenues, getPublicArtists } from "./public.controller.js";
+import { getPublicEvents, getEventDetail, getPublicCategories, getPublicVenues, getPublicArtists, getPublicArtistDetail, getPublicOrganizerDetail, getPublicOrganizers } from "./public.controller.js";
 
 const router = express.Router();
 
@@ -8,5 +8,8 @@ router.get("/events/:eventId", getEventDetail);
 router.get("/categories", getPublicCategories);
 router.get("/venues", getPublicVenues);
 router.get("/artists", getPublicArtists);
+router.get("/artists/:id", getPublicArtistDetail);
+router.get("/organizers", getPublicOrganizers);
+router.get("/organizers/:id", getPublicOrganizerDetail);
 
 export default router;
