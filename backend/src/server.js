@@ -58,9 +58,14 @@ app.use((err, req, res, next) => {
     next(err);
 });
 
+import { startOrderCronJob } from "./cron/orderCron.js";
+
 connectDB().then(() => {
     app.listen(PORT, "0.0.0.0", () => {
         console.log(`Backend link: http://localhost:${PORT}`);
         console.log(`Swagger docs: http://localhost:${PORT}/api-docs`);
+        
+        // Bắt đầu chạy cron job tự động giải phóng ghế
+        startOrderCronJob();
     });
 });

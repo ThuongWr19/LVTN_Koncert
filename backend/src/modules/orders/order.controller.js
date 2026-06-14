@@ -98,6 +98,21 @@ export const createOrder = async (req, res) => {
                 subTotal: item.quantity * item.unitPrice,
             });
             await orderItem.save({ session });
+            
+            if (item.seatIds && item.seatIds.length > 0) {
+                const { Seat } = await import("../events/event.model.js");
+                const seats = await Seat.find({ _id: { $in: item.seatIds } }).session(session);
+                const unavailableSeat = seats.find((s) => s.status !== "available");
+                if (unavailableSeat) {
+                    throw new Error(`Ghế ${unavailableSeat.label} đã có người đặt hoặc đang được giữ.`);
+                }
+                
+                await Seat.updateMany(
+                    { _id: { $in: item.seatIds } },
+                    { $set: { status: "held" } },
+                    { session }
+                );
+            }
         }
 
         await session.commitTransaction();
@@ -107,6 +122,11 @@ export const createOrder = async (req, res) => {
             const bankAccount = process.env.SEPAY_BANK_ACCOUNT;
             const bankName = process.env.SEPAY_BANK_NAME;
             const qrUrl = `https://qr.sepay.vn/img?acc=${bankAccount}&bank=${bankName}&amount=${order.totalAmount}&des=${order.paymentCode}`;
+            
+            const { SystemSetting } = await import("../admin/admin.model.js");
+            const settings = await SystemSetting.findOne({});
+            const ticketHoldTime = settings?.ticketHoldTime || 10;
+            
             return res
                 .status(201)
                 .json({
@@ -118,6 +138,8 @@ export const createOrder = async (req, res) => {
                         amount: order.totalAmount,
                         bankAccount,
                         bankName,
+                        createdAt: order.createdAt,
+                        ticketHoldTime
                     },
                 });
         }
@@ -134,12 +156,16 @@ export const createOrder = async (req, res) => {
 export const getOrderStatus = async (req, res) => {
     try {
         const { orderId } = req.params;
-        const order = await Order.findById(orderId).select("status finalAmount paymentCode");
+        const order = await Order.findById(orderId).select("status finalAmount paymentCode userId");
         if (!order) return res.status(404).json({ success: false, message: "Không tìm thấy đơn hàng" });
 
+        if (!order.userId) {
+            return res.status(403).json({ success: false, message: "Đơn hàng không có thông tin người dùng" });
+        }
         if (order.userId.toString() !== req.userId)
             return res.status(403).json({ success: false, message: "Không có quyền truy cập" });
-
+        console.log("req.userId:", req.userId);
+        console.log("order.userId:", order.userId);
         return res
             .status(200)
             .json({
@@ -147,6 +173,7 @@ export const getOrderStatus = async (req, res) => {
                 data: { status: order.status, finalAmount: order.finalAmount, paymentCode: order.paymentCode },
             });
     } catch (error) {
+        console.error("Lỗi trong getOrderStatus:", error);
         return res.status(500).json({ success: false, message: "Lỗi lấy trạng thái đơn hàng" });
     }
 };
