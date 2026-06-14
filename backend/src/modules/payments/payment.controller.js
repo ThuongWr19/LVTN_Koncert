@@ -18,7 +18,7 @@ const generateTicketsForOrder = async (order) => {
     for (const item of items) {
         const ticketType = await TicketType.findById(item.ticketTypeId);
         for (let i = 0; i < item.quantity; i++) {
-            const seat = item.seatIds && item.seatIds[i] ? item.seatIds : "Tự do";
+            const seat = item.seatIds && item.seatIds.length > i ? item.seatIds[i].toString() : "Tự do";
             const ticketCode = `KNC-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`.toUpperCase();
             const qrDataUrl = await QRCode.toDataURL(ticketCode);
             const ticket = new Ticket({

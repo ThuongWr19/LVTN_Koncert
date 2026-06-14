@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 const orderSchema = new mongoose.Schema(
     {
         userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+        eventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event", required: true },
         totalAmount: { type: Number, required: true, min: 0 },
         discountAmount: { type: Number, default: 0 },
         finalAmount: { type: Number, required: true },

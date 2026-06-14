@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs";
 import { User } from "./user.model.js";
+import { FollowArtist } from "../artists/artist.model.js";
 import { transporter } from "../../utils/utils.js";
 
 //[GET] /api/users/me
@@ -169,49 +170,48 @@ export const changePassword = async (req, res) => {
 	}
 };
 
-export const checkFollowArtist = async (req, res) => {
-    try {
-        const { id } = req.params;
-        const userId = req.user.userId;
-        const user = await User.findById(userId);
-        const isFollowing = user.followedArtists && user.followedArtists.includes(id);
-        return res.status(200).json({ success: true, isFollowing });
-    } catch (error) {
-        return res.status(500).json({ success: false, message: error.message });
-    }
-};
 
+// [POST] /api/users/artists/:id/follow
 export const toggleFollowArtist = async (req, res) => {
-    try {
-        const { id } = req.params;
-        const userId = req.user.userId;
-        const user = await User.findById(userId);
-        
-        let isFollowing = false;
-        if (!user.followedArtists) user.followedArtists = [];
-        
-        const index = user.followedArtists.indexOf(id);
-        if (index === -1) {
-            user.followedArtists.push(id);
-            isFollowing = true;
-        } else {
-            user.followedArtists.splice(index, 1);
-            isFollowing = false;
-        }
-        
-        await user.save();
-        return res.status(200).json({ success: true, isFollowing });
-    } catch (error) {
-        return res.status(500).json({ success: false, message: error.message });
-    }
+	try {
+		const { id } = req.params;
+		const userId = req.user.userId;
+
+		const existingFollow = await FollowArtist.findOne({ userId, artistId: id });
+		if (existingFollow) {
+			await FollowArtist.deleteOne({ _id: existingFollow._id });
+			return res.status(200).json({ success: true, message: "Đã bỏ theo dõi", isFollowing: false });
+		} else {
+			await FollowArtist.create({ userId, artistId: id });
+			return res.status(200).json({ success: true, message: "Đã theo dõi", isFollowing: true });
+		}
+	} catch (error) {
+		return res.status(500).json({ success: false, message: error.message });
+	}
 };
 
+// [GET] /api/users/artists/:id/follow
+export const checkFollowArtist = async (req, res) => {
+	try {
+		const { id } = req.params;
+		const userId = req.user.userId;
+
+		const existingFollow = await FollowArtist.findOne({ userId, artistId: id });
+		return res.status(200).json({ success: true, isFollowing: !!existingFollow });
+	} catch (error) {
+		return res.status(500).json({ success: false, message: error.message });
+	}
+};
+
+// [GET] /api/users/artists/following
 export const getFollowedArtists = async (req, res) => {
-    try {
-        const userId = req.user.userId;
-        const user = await User.findById(userId).populate("followedArtists");
-        return res.status(200).json({ success: true, data: user.followedArtists || [] });
-    } catch (error) {
-        return res.status(500).json({ success: false, message: error.message });
-    }
+	try {
+		const userId = req.user.userId;
+		const follows = await FollowArtist.find({ userId }).populate("artistId");
+		const artists = follows.map(f => f.artistId).filter(a => a != null);
+
+		return res.status(200).json({ success: true, data: artists });
+	} catch (error) {
+		return res.status(500).json({ success: false, message: error.message });
+	}
 };
