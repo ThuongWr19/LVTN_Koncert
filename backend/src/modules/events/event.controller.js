@@ -1,6 +1,6 @@
 import { Event, TicketType, SeatingChart, PromoCode, GuestList, EventArtist } from "./event.model.js";
 import { Ticket } from "../tickets/ticket.model.js";
-import { EventAssignment, Section } from "./event.model.js";
+import { EventAssignment, Section, Row, Seat } from "./event.model.js";
 import { AuditLog, Venue } from "../admin/admin.model.js";
 import { Artist } from "../artists/artist.model.js";
 import mongoose from "mongoose";
@@ -102,7 +102,7 @@ export const createEvent = async (req, res) => {
             if (typeof artists === "string") {
                 try {
                     parsedArtists = JSON.parse(artists);
-                } catch (e) {}
+                } catch (e) { }
             } else if (Array.isArray(artists)) {
                 parsedArtists = artists;
             }
@@ -188,7 +188,7 @@ export const updateEvent = async (req, res) => {
             if (typeof artists === "string") {
                 try {
                     parsedArtists = JSON.parse(artists);
-                } catch (e) {}
+                } catch (e) { }
             } else if (Array.isArray(artists)) {
                 parsedArtists = artists;
             }
@@ -242,11 +242,12 @@ export const createTicketType = async (req, res) => {
             description,
             price,
             quantity,
-            minPerOrder,
+            type,
+            minPerOrder = 1,
             maxPerOrder,
             saleStart,
             saleEnd,
-            isEarlyBird,
+            isEarlyBird = false,
             earlyBirdEnd,
         } = req.body;
 
@@ -256,11 +257,12 @@ export const createTicketType = async (req, res) => {
             description,
             price,
             quantity,
-            minPerOrder: minPerOrder || 1,
+            type: type || "standing",
+            minPerOrder,
             maxPerOrder,
             saleStart,
             saleEnd,
-            isEarlyBird: isEarlyBird || false,
+            isEarlyBird,
             earlyBirdEnd,
         });
 
@@ -578,24 +580,67 @@ export const mapTicketsToSections = async (req, res) => {
             chart = await SeatingChart.create({ eventId });
         }
 
+        // Clean up old seats and rows first
+        const oldSections = await Section.find({ chartId: chart._id });
+        const oldSectionIds = oldSections.map(s => s._id);
+        const oldRows = await Row.find({ sectionId: { $in: oldSectionIds } });
+        const oldRowIds = oldRows.map(r => r._id);
+
+        await Seat.deleteMany({ rowId: { $in: oldRowIds } });
+        await Row.deleteMany({ sectionId: { $in: oldSectionIds } });
         await Section.deleteMany({ chartId: chart._id });
 
         if (mappings && mappings.length > 0) {
-            const sectionsToInsert = mappings.map((m) => ({
-                chartId: chart._id,
-                zoneId: m.zoneId || null,
-                name: m.sectionName,
-                ticketTypeId: m.ticketTypeId,
-                capacity: m.capacity || 0,
-                color: m.color || "#cccccc",
-                rows: m.rows || [],
-                cols: m.cols || [],
-                rowStart: m.rowStart,
-                rowEnd: m.rowEnd,
-                colStart: m.colStart,
-                colEnd: m.colEnd,
-            }));
-            await Section.insertMany(sectionsToInsert);
+            const ticketTypeIds = mappings.map(m => m.ticketTypeId);
+            const ticketTypes = await TicketType.find({ _id: { $in: ticketTypeIds } });
+            const ticketTypeMap = {};
+            ticketTypes.forEach(tt => { ticketTypeMap[tt._id.toString()] = tt; });
+
+            const sectionsToInsert = mappings.map((m) => {
+                const tt = ticketTypeMap[m.ticketTypeId?.toString()];
+                const seatingType = tt && tt.type === "seated" ? "reserved" : "general_admission";
+
+                return {
+                    chartId: chart._id,
+                    zoneId: m.zoneId || null,
+                    name: m.sectionName,
+                    ticketTypeId: m.ticketTypeId,
+                    seatingType: seatingType,
+                    capacity: m.capacity || 0,
+                    color: m.color || "#cccccc",
+                    rows: m.rows || [],
+                    cols: m.cols || [],
+                    rowStart: m.rowStart,
+                    rowEnd: m.rowEnd,
+                    colStart: m.colStart,
+                    colEnd: m.colEnd,
+                };
+            });
+            const insertedSections = await Section.insertMany(sectionsToInsert);
+
+            for (const section of insertedSections) {
+                if (section.seatingType === "reserved" && section.rows && section.cols) {
+                    for (let i = 0; i < section.rows.length; i++) {
+                        const r = section.rows[i];
+                        const rowLabel = String.fromCharCode(65 + r);
+                        const rowObj = await Row.create({ sectionId: section._id, label: rowLabel });
+
+                        const seatsToInsert = [];
+                        for (let j = 0; j < section.cols.length; j++) {
+                            const c = section.cols[j];
+                            const seatLabel = `${rowLabel}${c + 1}`;
+                            seatsToInsert.push({
+                                rowId: rowObj._id,
+                                label: seatLabel,
+                                status: "available",
+                            });
+                        }
+                        if (seatsToInsert.length > 0) {
+                            await Seat.insertMany(seatsToInsert);
+                        }
+                    }
+                }
+            }
         }
         return res.status(200).json({ success: true, message: "Đã lưu map vé thành công." });
     } catch (error) {

@@ -64,10 +64,10 @@ const ArtistDetailPage = () => {
         if (!e.startDate) return 'upcoming';
         const start = new Date(e.startDate);
         if (isNaN(start.getTime())) return 'upcoming';
-        
+
         const now = new Date();
         const end = e.endDate ? new Date(e.endDate) : new Date(start.getTime() + 4 * 60 * 60 * 1000);
-        
+
         if (now < start) return 'upcoming';
         if (now >= start && now <= end) return 'ongoing';
         return 'past';
@@ -97,8 +97,8 @@ const ArtistDetailPage = () => {
         <div className="min-h-screen bg-[#F8FAFC] font-sans flex flex-col">
             <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12 w-full">
                 {/* Navigation back */}
-                <button 
-                    onClick={() => navigate(-1)} 
+                <button
+                    onClick={() => navigate(-1)}
                     className="mb-8 flex items-center gap-2 text-gray-500 hover:text-[#1F7A54] transition-colors font-bold text-sm bg-white px-4 py-2 rounded-full shadow-sm border border-gray-100 w-fit"
                 >
                     <ArrowLeft className="w-4 h-4" /> Quay lại
@@ -118,11 +118,11 @@ const ArtistDetailPage = () => {
                                     </div>
                                 )}
                             </div>
-                            
+
                             <h1 className="text-2xl font-black text-gray-900 mb-3 flex items-center gap-2 justify-center">
                                 {artist.name}
                                 <svg className="w-5 h-5 text-blue-500" viewBox="0 0 24 24" fill="currentColor">
-                                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+                                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
                                 </svg>
                             </h1>
                             <span className="px-4 py-1.5 bg-gray-100 text-gray-700 rounded-full text-xs font-bold tracking-wide mb-2">
@@ -131,12 +131,12 @@ const ArtistDetailPage = () => {
                             <div className="text-gray-500 text-sm font-medium mb-8">
                                 <span className="font-bold text-gray-900">{followerCount.toLocaleString()}</span> người theo dõi
                             </div>
-                            
-                            <button 
+
+                            <button
                                 onClick={handleFollowToggle}
                                 className={`w-full py-3.5 rounded-2xl font-black text-sm transition-all flex items-center justify-center gap-2
-                                    ${isFollowing 
-                                        ? "bg-gray-100 text-gray-700 hover:bg-gray-200 shadow-sm" 
+                                    ${isFollowing
+                                        ? "bg-gray-100 text-gray-700 hover:bg-gray-200 shadow-sm"
                                         : "bg-[#1F7A54] hover:bg-[#155A3E] text-white shadow-[0_8px_20px_rgb(31,122,84,0.2)] hover:shadow-[0_8px_20px_rgb(31,122,84,0.4)]"
                                     }`}
                             >
@@ -176,10 +176,10 @@ const ArtistDetailPage = () => {
                                     {events.map((event, index) => {
                                         const status = getEventStatus(event);
                                         const startDate = event.startDate ? new Date(event.startDate) : null;
-                                        
+
                                         let dotColor = "bg-[#1F7A54]";
                                         let opacityClass = "";
-                                        
+
                                         if (status === 'past') {
                                             dotColor = "bg-gray-400";
                                             opacityClass = "opacity-70 grayscale-[20%]";
@@ -191,20 +191,20 @@ const ArtistDetailPage = () => {
                                             <div key={event._id} className="relative pl-8">
                                                 {/* Timeline Dot */}
                                                 <div className={`absolute -left-[11px] top-1 w-5 h-5 rounded-full border-[4px] border-white shadow-sm ${dotColor}`}></div>
-                                                
+
                                                 {/* Horizontal Event Card */}
-                                                <div 
+                                                <div
                                                     onClick={() => navigate(`/events/${event._id}`)}
                                                     className={`flex flex-col sm:flex-row gap-5 bg-white hover:bg-gray-50 transition-all p-4 rounded-2xl border border-gray-100 shadow-sm hover:shadow-md cursor-pointer group ${opacityClass}`}
                                                 >
                                                     <div className="w-full sm:w-56 h-36 rounded-xl overflow-hidden shrink-0 relative bg-gray-900">
-                                                        <img 
-                                                            src={event.imageUrl} 
-                                                            alt={event.name} 
-                                                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 opacity-90 group-hover:opacity-100" 
+                                                        <img
+                                                            src={event.imageUrl}
+                                                            alt={event.name}
+                                                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 opacity-90 group-hover:opacity-100"
                                                         />
                                                     </div>
-                                                    
+
                                                     <div className="flex flex-col flex-1 justify-center py-2">
                                                         <h4 className="font-black text-gray-900 text-lg mb-2 group-hover:text-[#1F7A54] transition-colors line-clamp-2 leading-tight">
                                                             {event.name}

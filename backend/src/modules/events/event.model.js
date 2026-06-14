@@ -32,6 +32,7 @@ const ticketTypeSchema = new mongoose.Schema({
     description: String,
     price: { type: Number, required: true },
     quantity: { type: Number, required: true },
+    type: { type: String, enum: ["seated", "standing"], default: "standing" },
     minPerOrder: { type: Number, default: 1 },
     maxPerOrder: { type: Number },
     saleStart: { type: Date, required: true },

@@ -12,6 +12,7 @@ const userSchema = new mongoose.Schema(
       enum: ["customer", "organizer", "admin"],
       default: "customer",
     },
+    followedArtists: [{ type: mongoose.Schema.Types.ObjectId, ref: "Artist" }],
     phone: { type: String },
     status: {
       type: String,
