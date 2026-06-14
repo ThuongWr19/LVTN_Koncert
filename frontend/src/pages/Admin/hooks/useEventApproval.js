@@ -119,6 +119,19 @@ export const useEventApproval = (defaultTab) => {
 		}
 	};
 
+	const handleToggleFeatured = async (event) => {
+		try {
+			const newStatus = !event.raw?.isFeatured;
+			await adminService.toggleEventFeatured(event.id, newStatus);
+			setEvents(events.map((e) => (e.id === event.id ? { ...e, raw: { ...e.raw, isFeatured: newStatus } } : e)));
+			if (detailModalOpen && selectedEvent?.id === event.id) {
+				setSelectedEvent((prev) => ({ ...prev, raw: { ...prev.raw, isFeatured: newStatus } }));
+			}
+		} catch (error) {
+			console.error("Failed to toggle featured", error);
+		}
+	};
+
 	// 6. Trả dữ liệu ra cho Giao diện sử dụng
 	return {
 		filteredEvents,
@@ -145,5 +158,6 @@ export const useEventApproval = (defaultTab) => {
 		handleSuspendClick,
 		confirmSuspend,
 		handleUnlock,
+		handleToggleFeatured,
 	};
 };

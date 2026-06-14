@@ -1,4 +1,4 @@
-import { Search, CheckCircle, Ban, X, Eye } from "lucide-react";
+import { Search, CheckCircle, Ban, X, Eye, Star } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { useEventApproval } from "./hooks/useEventApproval";
 import { formatDate } from "../../utils/formatters";
@@ -33,6 +33,7 @@ const EventApprovalPage = () => {
 		handleSuspendClick,
 		confirmSuspend,
 		handleUnlock,
+		handleToggleFeatured,
 	} = useEventApproval(defaultTab);
 
 	return (
@@ -170,11 +171,23 @@ const EventApprovalPage = () => {
 										)}
 
 										{event.status === "published" && (
-											<button
-												onClick={() => handleSuspendClick(event)}
-												className="inline-flex items-center px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-xs font-medium hover:bg-red-100 transition-colors">
-												<Ban className="w-3.5 h-3.5 mr-1.5" /> Đình chỉ
-											</button>
+											<>
+												<button
+													onClick={() => handleToggleFeatured(event)}
+													className={`inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+														event.raw?.isFeatured ? "bg-amber-100 text-amber-700 hover:bg-amber-200" : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+													}`}
+													title={event.raw?.isFeatured ? "Bỏ nổi bật" : "Đánh dấu nổi bật"}
+												>
+													<Star className={`w-3.5 h-3.5 mr-1.5 ${event.raw?.isFeatured ? "fill-amber-700" : ""}`} />
+													Nổi bật
+												</button>
+												<button
+													onClick={() => handleSuspendClick(event)}
+													className="inline-flex items-center px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-xs font-medium hover:bg-red-100 transition-colors">
+													<Ban className="w-3.5 h-3.5 mr-1.5" /> Đình chỉ
+												</button>
+											</>
 										)}
 
 										{event.status === "locked" && (
@@ -411,13 +424,25 @@ const EventApprovalPage = () => {
 								</>
 							)}
 							{selectedEvent.status === "published" && (
-								<button
-									onClick={() => {
-										handleSuspendClick(selectedEvent);
-									}}
-									className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700">
-									Đình chỉ sự kiện
-								</button>
+								<>
+									<button
+										onClick={() => {
+											handleToggleFeatured(selectedEvent);
+										}}
+										className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
+											selectedEvent.raw?.isFeatured ? "bg-amber-100 text-amber-700 hover:bg-amber-200" : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+										}`}
+									>
+										{selectedEvent.raw?.isFeatured ? "Bỏ nổi bật" : "Đánh dấu nổi bật"}
+									</button>
+									<button
+										onClick={() => {
+											handleSuspendClick(selectedEvent);
+										}}
+										className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700">
+										Đình chỉ sự kiện
+									</button>
+								</>
 							)}
 							{selectedEvent.status === "locked" && (
 								<button

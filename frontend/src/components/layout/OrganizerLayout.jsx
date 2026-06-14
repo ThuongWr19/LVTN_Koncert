@@ -44,10 +44,10 @@ const OrganizerLayout = () => {
 		<div className="flex h-screen bg-gray-50">
 			<aside className="w-64 bg-white border-r border-gray-200 flex flex-col justify-between">
 				<div>
-					<div className="p-6">
+					<Link to="/" className="block p-6 hover:bg-gray-50 transition-colors">
 						<h1 className="text-xl font-bold text-[#1F7A54]">KONCERT</h1>
 						<p className="text-xs text-gray-500 mt-1">Ban tổ chức</p>
-					</div>
+					</Link>
 					<nav className="mt-4 px-4 space-y-2">
 						<NavLink
 							to="/organizer/dashboard"

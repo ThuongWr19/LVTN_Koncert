@@ -13,12 +13,12 @@ const SeatingChartPage = () => {
     const [event, setEvent] = useState(null);
     const [ticketTypes, setTicketTypes] = useState([]);
     const [seatingLayout, setSeatingLayout] = useState(null);
-    // sections: zone → ticketType mapping (từ Organizer), mỗi section chứa { zoneId, name, color, rows, cols, ticketTypeId }
+
     const [sections, setSections] = useState([]);
     const [loading, setLoading] = useState(true);
 
     const [selectedSeats, setSelectedSeats] = useState([]);
-    const [hoveredSeat, setHoveredSeat] = useState(null); // { row, col, seatId, ticketType }
+    const [hoveredSeat, setHoveredSeat] = useState(null);
 
     const canvasRef = useRef(null);
     const containerRef = useRef(null);
@@ -67,7 +67,6 @@ const SeatingChartPage = () => {
                         });
                     }
 
-                    // sections = zones đã được Organizer gắn ticketType
                     setSections(
                         (data.sections || []).map((s) => ({
                             ...s,
@@ -76,8 +75,7 @@ const SeatingChartPage = () => {
                         }))
                     );
                 }
-            } catch (err) {
-                console.error(err);
+            } catch (error) {
                 toast.error("Không thể tải thông tin sự kiện!");
                 navigate(`/events/${id}`);
             } finally {
@@ -86,14 +84,9 @@ const SeatingChartPage = () => {
         };
         fetchData();
     }, [id, navigate]);
-
-    /**
-     * Tìm section (zone + ticketType) của một ghế (row, col).
-     * Section được tạo bởi Organizer từ zones của Admin.
-     */
-    const getSectionForSeat = useCallback((row, col) => {
+    const getSectionForSeat = (row, col) => {
         return sections.find((sec) => sec.rows.includes(row) && sec.cols.includes(col));
-    }, [sections]);
+    };
 
     const getTicketTypeForSeat = (row, col) => {
         const section = getSectionForSeat(row, col);
@@ -114,7 +107,6 @@ const SeatingChartPage = () => {
         ctx.clearRect(0, 0, w, h);
         ctx.imageSmoothingEnabled = false;
 
-        // Vẽ nền sections (màu từ zone của Admin)
         sections.forEach((section) => {
             const { rows: sRows, cols: sCols, color } = section;
             for (const row of sRows) {
@@ -128,14 +120,18 @@ const SeatingChartPage = () => {
                     ctx.strokeRect(x, y, seatSize, seatSize);
                 }
             }
-            // Section label
+
             if (sRows.length > 0 && sCols.length > 0) {
                 const minRow = Math.min(...sRows);
                 const minCol = Math.min(...sCols);
                 const x = minCol * (seatSize + seatGap) + seatGap;
                 const y = minRow * (seatSize + seatGap) + seatGap;
                 ctx.font = `bold ${Math.max(9, seatSize / 4.5)}px Arial`;
-                const labelText = section.name;
+                
+                const ttId = section.ticketTypeId?._id?.toString() || section.ticketTypeId?.toString();
+                const ticketType = ticketTypes.find((tt) => tt._id?.toString() === ttId || tt._id === ttId);
+                const labelText = ticketType ? `${ticketType.name} - ${section.name}` : section.name;
+                
                 const tw = ctx.measureText(labelText).width + 6;
                 ctx.fillStyle = color + "CC";
                 ctx.fillRect(x, y - 15, tw, 15);
@@ -146,7 +142,6 @@ const SeatingChartPage = () => {
             }
         });
 
-        // Vẽ từng ghế
         for (let row = 0; row < rows; row++) {
             for (let col = 0; col < columns; col++) {
                 const seatId = `${row}_${col}`;
@@ -172,7 +167,7 @@ const SeatingChartPage = () => {
                     bgColor = section.color + "CC";
                     textColor = "#fff";
                 } else {
-                    bgColor = "#1f2937"; // ngoài zone — không bán
+                    bgColor = "#1f2937";
                     textColor = "#374151";
                 }
 
@@ -190,7 +185,6 @@ const SeatingChartPage = () => {
                     ctx.fillText(`${String.fromCharCode(65 + row)}${col + 1}`, x + seatSize / 2, y + seatSize / 2);
                 }
 
-                // Selected indicator (checkmark dot)
                 if (isSelected) {
                     ctx.fillStyle = "#ffffff";
                     ctx.beginPath();
@@ -199,7 +193,7 @@ const SeatingChartPage = () => {
                 }
             }
         }
-    }, [seatingLayout, canvasSize, selectedSeats, sections, getSectionForSeat]);
+    }, [seatingLayout, canvasSize, selectedSeats, sections]);
 
     useEffect(() => {
         if (seatingLayout) drawSeatmap();
@@ -227,7 +221,6 @@ const SeatingChartPage = () => {
         }
         return null;
     };
-
 
     const handleCanvasClick = (e) => {
         const seat = getSeatFromClick(e.clientX, e.clientY);
@@ -308,7 +301,6 @@ const SeatingChartPage = () => {
 
     const hasSeatMap = seatingLayout?.rows && seatingLayout?.columns;
 
-    // Build legend từ sections có ticketType
     const sectionLegend = sections.map((sec) => {
         const ttId = sec.ticketTypeId?._id?.toString() || sec.ticketTypeId?.toString();
         const ticket = ticketTypes.find((t) => t._id?.toString() === ttId || t._id === ttId);
@@ -317,7 +309,6 @@ const SeatingChartPage = () => {
 
     return (
         <div className="min-h-screen bg-[#0A0E17] flex flex-col font-sans text-gray-100">
-            {/* Header */}
             <div className="bg-[#0A0E17] border-b border-white/10 px-4 md:px-8 py-3.5 flex items-center justify-between sticky top-0 z-40">
                 <button
                     onClick={() => navigate(`/events/${id}`)}
@@ -333,32 +324,22 @@ const SeatingChartPage = () => {
             </div>
 
             <div className="flex-1 grid grid-cols-1 xl:grid-cols-4 overflow-hidden">
-                {/* Canvas area */}
                 <div className="xl:col-span-3 p-4 md:p-6 flex flex-col items-center justify-start overflow-hidden relative">
                     <div className="w-full h-[75vh] bg-[#0F1523] rounded-4xl border border-white/5 shadow-2xl overflow-hidden relative flex flex-col items-center">
-                        {/* Dot grid background */}
                         <div
                             className="absolute inset-0 opacity-10 pointer-events-none"
                             style={{ backgroundImage: "radial-gradient(rgba(255,255,255,0.3) 1px, transparent 1px)", backgroundSize: "24px 24px" }}
                         />
-
-                        {/* Zoom controls */}
                         <div className="absolute top-4 right-4 z-20 flex flex-col gap-2 bg-[#1A2234]/80 backdrop-blur-md p-1.5 rounded-2xl border border-white/10">
                             <button onClick={() => handleZoom("in")} className="p-2.5 hover:bg-white/10 rounded-xl"><ZoomIn /></button>
                             <button onClick={() => handleZoom("out")} className="p-2.5 hover:bg-white/10 rounded-xl"><ZoomOut /></button>
                         </div>
-
-                        {/* Drag hint */}
                         <div className="absolute top-4 left-4 z-20 flex items-center gap-2 bg-[#1A2234]/80 backdrop-blur-md px-4 py-2.5 rounded-xl border border-white/10 text-xs font-bold">
                             <Move className="w-4 h-4 text-[#2EB87E]" /> Kéo thả để di chuyển
                         </div>
-
-                        {/* Stage */}
                         <div className="mt-8 w-full max-w-xl bg-gradient-to-b from-[#2EB87E]/20 to-transparent text-[#2EB87E] text-center py-4 rounded-b-3xl font-black tracking-[0.3em] text-xs md:text-sm border-t-2 border-[#2EB87E]">
                             SÂN KHẤU / STAGE
                         </div>
-
-                        {/* Canvas */}
                         <div className="flex-1 w-full relative flex justify-center items-center">
                             {hasSeatMap ? (
                                 <div
@@ -390,8 +371,6 @@ const SeatingChartPage = () => {
                                 </div>
                             )}
                         </div>
-
-                        {/* Tooltip khi hover ghế có ticket */}
                         {hoveredSeat && (
                             <div className="absolute bottom-20 left-1/2 -translate-x-1/2 z-30 bg-[#1A2234] border border-white/20 rounded-xl px-4 py-2.5 text-sm shadow-xl pointer-events-none">
                                 <p className="font-bold text-white">
@@ -402,13 +381,11 @@ const SeatingChartPage = () => {
                                 </p>
                             </div>
                         )}
-
-                        {/* Legend */}
                         <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex flex-wrap justify-center gap-3 md:gap-5 text-[10px] md:text-xs font-bold text-gray-300 bg-[#1A2234]/90 backdrop-blur-xl px-5 md:px-6 py-3 rounded-2xl shadow-2xl border border-white/10 z-20 max-w-[90%]">
                             {sectionLegend.map((sec) => (
                                 <div key={sec._id || sec.name} className="flex items-center gap-1.5">
                                     <div className="w-3.5 h-3.5 rounded-sm shadow" style={{ backgroundColor: sec.color }}></div>
-                                    {sec.name} ({sec.ticket.price.toLocaleString()}đ)
+                                    {sec.ticket.name} - {sec.name} ({sec.ticket.price.toLocaleString()}đ)
                                 </div>
                             ))}
                             <div className="flex items-center gap-1.5">
@@ -423,11 +400,8 @@ const SeatingChartPage = () => {
                         </div>
                     </div>
                 </div>
-
-                {/* Cart panel */}
                 <div className="bg-[#0A0E17] border-t xl:border-t-0 xl:border-l border-white/10 p-6 md:p-8 flex flex-col justify-between h-[calc(100vh-73px)] sticky top-[73px] shadow-2xl z-30">
                     <div className="flex-1 overflow-hidden flex flex-col">
-                        {/* Cart header */}
                         <div className="flex items-center justify-between pb-5 border-b border-white/10 mb-6">
                             <div className="flex items-center gap-3">
                                 <div className="w-10 h-10 bg-[#2EB87E]/20 border border-[#2EB87E]/30 rounded-full flex items-center justify-center">
@@ -447,8 +421,6 @@ const SeatingChartPage = () => {
                                 </button>
                             )}
                         </div>
-
-                        {/* Section legend in sidebar */}
                         {sectionLegend.length > 0 && selectedSeats.length === 0 && (
                             <div className="mb-5 space-y-2">
                                 <p className="text-xs text-gray-400 font-bold uppercase mb-2 flex items-center gap-1">
@@ -458,7 +430,7 @@ const SeatingChartPage = () => {
                                     <div key={sec._id || sec.name} className="flex items-center gap-2.5 p-2.5 bg-[#1A2234] rounded-xl border border-white/5">
                                         <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: sec.color }}></div>
                                         <div className="flex-1 min-w-0">
-                                            <p className="text-sm font-bold text-white">{sec.name}</p>
+                                            <p className="text-sm font-bold text-white">{sec.ticket.name} - {sec.name}</p>
                                             <p className="text-[10px] text-gray-400">{sec.rows.length * sec.cols.length} ghế</p>
                                         </div>
                                         <p className="text-[#2EB87E] font-bold text-sm">{sec.ticket.price.toLocaleString()}đ</p>
@@ -466,8 +438,6 @@ const SeatingChartPage = () => {
                                 ))}
                             </div>
                         )}
-
-                        {/* Selected seats list */}
                         <div className="flex-1 overflow-y-auto space-y-3 pb-4">
                             {selectedSeats.length === 0 ? (
                                 <div className="h-full flex flex-col items-center justify-center text-center p-6">
@@ -505,8 +475,6 @@ const SeatingChartPage = () => {
                             )}
                         </div>
                     </div>
-
-                    {/* Payment section */}
                     <div className="border-t border-white/10 pt-6 mt-2">
                         <div className="flex flex-col gap-1 mb-6">
                             <span className="text-xs text-gray-400 font-bold uppercase">Tổng thanh toán</span>

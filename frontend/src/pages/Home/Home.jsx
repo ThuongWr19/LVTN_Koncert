@@ -1,7 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate, createSearchParams, Link } from "react-router-dom";
 import { FiArrowRight, FiCalendar, FiMapPin } from "react-icons/fi";
-import { Music, Drama, BookOpen, Trophy, MapPin, Users } from "lucide-react";
+import { Music, Drama, BookOpen, Trophy, MapPin, ChevronLeft, ChevronRight, Users, Building2, Check } from "lucide-react";
 import Footer from "../../components/layout/Footer";
 import Newsletter from "./components/NewsLetter";
 import FeaturedCarousel from "./components/FeaturedCarousel";
@@ -56,6 +56,7 @@ const SectionHeader = ({ title, subtitle, onViewAll }) => (
 
 const HomePage = () => {
     const navigate = useNavigate();
+    const sliderRef = useRef(null);
 
     const [loading, setLoading] = useState(true);
     const [featuredEvents, setFeaturedEvents] = useState([]);
@@ -64,6 +65,7 @@ const HomePage = () => {
     const [weekendEvents, setWeekendEvents] = useState([]);
     const [monthEvents, setMonthEvents] = useState([]);
     const [artists, setArtists] = useState([]);
+    const [organizers, setOrganizers] = useState([]);
     const [categories, setCategories] = useState([]);
     const [venues, setVenues] = useState([]);
     const [categoryEvents, setCategoryEvents] = useState({});
@@ -76,14 +78,15 @@ const HomePage = () => {
                 const weekend = getWeekendRange();
                 const month = getMonthRange();
 
-                const [featuredRes, newRes, upcomingRes, weekendRes, monthRes, artistsRes, categoriesRes, venuesRes] =
+                const [featuredRes, newRes, upcomingRes, weekendRes, monthRes, artistsRes, organizersRes, categoriesRes, venuesRes] =
                     await Promise.all([
                         publicService.getEvents({ limit: 5, featured: "true", upcomming: "false" }),
                         publicService.getEvents({ limit: 12, upcomming: "false" }),
                         publicService.getEvents({ limit: 8, upcomming: "true" }),
                         publicService.getEvents({ limit: 8, upcomming: "false", dateFrom: weekend.dateFrom, dateTo: weekend.dateTo }),
                         publicService.getEvents({ limit: 8, upcomming: "false", dateFrom: month.dateFrom, dateTo: month.dateTo }),
-                        publicService.getArtists({ limit: 12 }),
+                        publicService.getArtists({ limit: 10 }),
+                        publicService.getOrganizers({ limit: 10 }),
                         publicService.getCategories(),
                         publicService.getVenues(),
                     ]);
@@ -98,6 +101,7 @@ const HomePage = () => {
                 const cats = categoriesRes.data?.data || [];
                 setCategories(cats);
                 setArtists(artistsRes.data?.data || []);
+                setOrganizers(organizersRes.data?.data || []);
                 setVenues(venuesRes.data?.data || []);
 
                 if (cats.length > 0) {
@@ -123,6 +127,14 @@ const HomePage = () => {
             setCategoryEvents((prev) => ({ ...prev, [catId]: res.data?.data?.events || res.data?.data || [] }));
         } finally {
             setCatLoading(false);
+        }
+    };
+
+    const scrollSlider = (direction) => {
+        if (sliderRef.current) {
+            // Scroll by a larger amount for a smoother UX (e.g. 2-3 items)
+            const scrollAmount = direction === "left" ? -600 : 600;
+            sliderRef.current.scrollBy({ left: scrollAmount, behavior: "smooth" });
         }
     };
 
@@ -334,17 +346,38 @@ const HomePage = () => {
                     </section>
                 )}
 
-                {artists.length > 0 && (
+                {(artists.length > 0 || organizers.length > 0) && (
                     <section className="py-16 bg-white">
                         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                             <SectionHeader
-                                title="Nghệ sĩ & Diễn giả"
-                                subtitle="Những tên tuổi đồng hành cùng các sự kiện"
+                                title="Nghệ sĩ & Ban tổ chức nổi bật"
+                                subtitle="Những gương mặt đồng hành cùng các sự kiện hàng đầu"
                             />
-                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6">
-                                {artists.slice(0, 12).map((artist) => (
-                                    <div key={artist._id} className="flex flex-col items-center text-center group cursor-pointer">
-                                        <div className="w-28 h-28 rounded-full overflow-hidden mb-4 border border-gray-100 shadow-sm group-hover:shadow-xl transition-all duration-300 group-hover:-translate-y-1">
+                            <div className="relative group">
+                                {/* Navigation Arrows */}
+                                <button
+                                    onClick={() => scrollSlider('left')}
+                                    className="absolute left-0 top-[40%] -translate-y-1/2 -ml-4 z-10 w-10 h-10 bg-white rounded-full shadow-lg border border-gray-100 flex items-center justify-center text-gray-600 hover:text-[#1F7A54] opacity-0 group-hover:opacity-100 transition-all duration-300 disabled:opacity-0"
+                                >
+                                    <ChevronLeft className="w-6 h-6" />
+                                </button>
+                                
+                                <button
+                                    onClick={() => scrollSlider('right')}
+                                    className="absolute right-0 top-[40%] -translate-y-1/2 -mr-4 z-10 w-10 h-10 bg-white rounded-full shadow-lg border border-gray-100 flex items-center justify-center text-gray-600 hover:text-[#1F7A54] opacity-0 group-hover:opacity-100 transition-all duration-300 disabled:opacity-0"
+                                >
+                                    <ChevronRight className="w-6 h-6" />
+                                </button>
+
+                                <div ref={sliderRef} className="flex overflow-x-auto gap-6 pb-6 pt-2 snap-x scroll-smooth scrollbar-hide px-4 -mx-4" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
+                                {/* Artists */}
+                                {artists.slice(0, 10).map((artist) => (
+                                    <Link 
+                                        key={`artist-${artist._id}`} 
+                                        to={`/artists/${artist._id}`} 
+                                        className="flex flex-col items-center text-center group cursor-pointer shrink-0 snap-start w-32 sm:w-40"
+                                    >
+                                        <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden mb-4 border border-gray-100 shadow-sm group-hover:shadow-xl transition-all duration-300 group-hover:-translate-y-1 relative">
                                             <img
                                                 src={artist.imageUrl || `https://placehold.co/128x128/f3f4f6/111827?text=${encodeURIComponent(artist.name[0])}`}
                                                 alt={artist.name}
@@ -352,16 +385,47 @@ const HomePage = () => {
                                                 onError={(e) => { e.target.src = `https://placehold.co/128x128/f3f4f6/111827?text=${encodeURIComponent(artist.name[0])}`; }}
                                             />
                                         </div>
-                                        <h4 className="text-sm font-bold text-gray-900 line-clamp-1 group-hover:text-[#1F7A54] transition-colors">
+                                        <h4 className="text-sm sm:text-base font-bold text-gray-900 line-clamp-1 group-hover:text-[#1F7A54] transition-colors w-full">
                                             {artist.name}
                                         </h4>
-                                        {artist.description && (
-                                            <p className="text-xs text-gray-500 mt-1 line-clamp-1 font-medium">{artist.description}</p>
-                                        )}
-                                    </div>
+                                        <span className="text-xs text-[#1F7A54] bg-[#1F7A54]/10 px-2 py-0.5 rounded-full mt-1.5 font-bold">Nghệ sĩ</span>
+                                    </Link>
                                 ))}
+                                
+                                {/* Organizers */}
+                                {organizers.slice(0, 10).map((org) => (
+                                    <Link 
+                                        key={`org-${org._id}`} 
+                                        to={`/organizers/${org._id}`} 
+                                        className="flex flex-col items-center text-center group cursor-pointer shrink-0 snap-start w-32 sm:w-40"
+                                    >
+                                        <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden mb-4 border-2 border-white shadow-md group-hover:shadow-xl transition-all duration-300 group-hover:-translate-y-1 relative bg-gray-50 p-1">
+                                            <div className="w-full h-full rounded-full overflow-hidden flex items-center justify-center">
+                                                {org.logoUrl ? (
+                                                    <img src={org.logoUrl} alt={org.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
+                                                ) : (
+                                                    <Building2 className="w-10 h-10 text-gray-300" />
+                                                )}
+                                            </div>
+                                            <div className="absolute bottom-0 right-0 w-6 h-6 bg-[#1F7A54] rounded-full flex items-center justify-center border-2 border-white shadow-sm">
+                                                <Check className="w-3.5 h-3.5 text-white" />
+                                            </div>
+                                        </div>
+                                        <h4 className="text-sm sm:text-base font-bold text-gray-900 line-clamp-1 group-hover:text-[#1F7A54] transition-colors w-full">
+                                            {org.name}
+                                        </h4>
+                                        <span className="text-xs text-[#1F7A54] bg-[#1F7A54]/10 px-2 py-0.5 rounded-full mt-1.5 font-bold">Ban tổ chức</span>
+                                    </Link>
+                                ))}
+                                </div>
                             </div>
                         </div>
+                        
+                        <style dangerouslySetInnerHTML={{__html: `
+                            .scrollbar-hide::-webkit-scrollbar {
+                                display: none;
+                            }
+                        `}} />
                     </section>
                 )}
 

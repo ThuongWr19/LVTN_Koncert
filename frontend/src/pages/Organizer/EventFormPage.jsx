@@ -12,6 +12,9 @@ import {
     Clock,
     Edit3,
     Info,
+    Users,
+    User,
+    ArrowRight
 } from "lucide-react";
 import toast from "react-hot-toast";
 import Input from "../../components/common/Input";
@@ -230,7 +233,7 @@ const CreateEventPage = () => {
                         onClick={() => setActiveTab("edit")}
                         className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all ${activeTab === "edit" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-800"}`}
                     >
-                        <Edit3 /> Chỉnh sửa
+                        <Edit3 /> {isEditMode ? "Chỉnh sửa" : "Nhập thông tin"}
                     </button>
                     <button
                         type="button"
@@ -435,7 +438,7 @@ const CreateEventPage = () => {
                             ) : (
                                 <>
                                     <Save className="w-4 h-4" />
-                                    Tạo sự kiện
+                                    {isEditMode ? "Cập nhật sự kiện" : "Tạo sự kiện"}
                                 </>
                             )}
                         </Button>
@@ -452,102 +455,108 @@ const CreateEventPage = () => {
                         </span>
                     </div>
 
-                    <div className="bg-white rounded-3xl border border-gray-200 shadow-sm overflow-hidden">
-                        <div className="h-64 sm:h-96 w-full relative bg-gray-100">
-                            {imageFile || existingImageUrl ? (
-                                <img
-                                    src={imageFile ? URL.createObjectURL(imageFile) : existingImageUrl}
-                                    alt="Banner Preview"
-                                    className="w-full h-full object-cover"
-                                />
-                            ) : (
-                                <div className="w-full h-full flex flex-col items-center justify-center text-gray-400">
-                                    <ImageIcon className="w-10 h-10 mb-2 opacity-40" />
-                                    <span className="text-sm">Chưa cập nhật ảnh bìa sự kiện</span>
+                    <div className="relative w-full h-100 md:h-125 rounded-3xl md:rounded-4xl overflow-hidden mb-8 md:mb-12 shadow-sm">
+                        {imageFile || existingImageUrl ? (
+                            <img
+                                src={imageFile ? URL.createObjectURL(imageFile) : existingImageUrl}
+                                alt="Banner Preview"
+                                className="w-full h-full object-cover"
+                            />
+                        ) : (
+                            <div className="w-full h-full flex flex-col items-center justify-center text-gray-400 bg-gray-100">
+                                <ImageIcon className="w-10 h-10 mb-2 opacity-40" />
+                                <span className="text-sm">Chưa cập nhật ảnh bìa sự kiện</span>
+                            </div>
+                        )}
+                        <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/30 to-transparent" />
+                        <div className="absolute bottom-0 left-0 right-0 p-6 md:p-12 text-white">
+                            <span className="inline-block px-4 py-1.5 bg-[#1F7A54] rounded-full text-[11px] md:text-xs font-bold tracking-wider uppercase mb-3 md:mb-4">
+                                {categories.find(c => c._id === formData.categoryId)?.name || "Sự kiện"}
+                            </span>
+                            <h1 className="text-3xl md:text-5xl font-bold mb-4 md:mb-5">
+                                {formData.name || "Tên sự kiện chưa thiết lập"}
+                            </h1>
+                            <div className="flex flex-wrap gap-4 md:gap-6 text-xs md:text-sm font-medium text-gray-200">
+                                <div className="flex items-center gap-2">
+                                    <Calendar className="w-4 h-4 md:w-5 md:h-5 text-emerald-400" />
+                                    <span>
+                                        {formData.startDate ? new Date(formData.startDate).toLocaleString("vi-VN") : "N/A"} - {formData.endDate ? new Date(formData.endDate).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "N/A"}
+                                    </span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <MapPin className="w-4 h-4 md:w-5 md:h-5 text-emerald-400" />
+                                    <span>{selectedVenue?.name || "Chưa chọn địa điểm"}{selectedVenue?.city ? `, ${selectedVenue.city}` : ''}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start pb-8">
+                        <div className="lg:col-span-2 space-y-8">
+                            <div className="bg-white p-6 md:p-8 rounded-[1.25rem] border border-gray-200 shadow-sm">
+                                <h2 className="text-xl md:text-2xl font-bold text-gray-900 mb-4 md:mb-6 flex items-center gap-3">
+                                    <Info className="w-6 h-6 md:w-7 md:h-7 text-[#1F7A54]" />
+                                    Về sự kiện
+                                </h2>
+                                <div className="prose max-w-none text-gray-600 leading-relaxed whitespace-pre-line text-[15px]">
+                                    {formData.description || "Chưa cấu hình nội dung mô tả chi tiết."}
+                                </div>
+                            </div>
+
+                            {formData.artists.length > 0 && (
+                                <div>
+                                    <h2 className="text-xl md:text-2xl font-bold text-gray-900 mb-4 md:mb-6 flex items-center gap-3">
+                                        <Users className="w-6 h-6 md:w-7 md:h-7 text-[#1F7A54]" />
+                                        Dàn nghệ sĩ
+                                    </h2>
+                                    <div className="grid grid-cols-2 md:grid-cols-3 gap-4 md:gap-5">
+                                        {formData.artists.map((artist) => (
+                                            <div
+                                                key={`preview-${artist._id}`}
+                                                className="bg-white rounded-[1.25rem] border border-gray-200 shadow-sm overflow-hidden flex flex-col"
+                                            >
+                                                <div className="h-40 md:h-48 bg-gray-200 relative">
+                                                    {artist.imageUrl || artist.avatar ? (
+                                                        <img
+                                                            src={artist.imageUrl || artist.avatar}
+                                                            alt={artist.name}
+                                                            className="w-full h-full object-cover"
+                                                        />
+                                                    ) : (
+                                                        <div className="w-full h-full flex items-center justify-center">
+                                                            <User className="text-gray-400 w-10 h-10 md:w-12 md:h-12" />
+                                                        </div>
+                                                    )}
+                                                </div>
+                                                <div className="p-4">
+                                                    <h4 className="font-bold text-gray-900 text-base md:text-lg mb-1">{artist.name}</h4>
+                                                    <p className="text-xs md:text-sm text-gray-500">Nghệ sĩ biểu diễn</p>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
                                 </div>
                             )}
                         </div>
 
-                        <div className="p-6 md:p-8 grid grid-cols-1 lg:grid-cols-3 gap-8">
-                            <div className="lg:col-span-2 space-y-6">
-                                <h1 className="text-3xl font-extrabold text-gray-900 leading-tight">
-                                    {formData.name || "Tên sự kiện chưa thiết lập"}
-                                </h1>
-
-                                <div>
-                                    <h3 className="font-bold text-gray-800 text-base mb-3">Nghệ sĩ biểu diễn</h3>
-                                    {formData.artists.length === 0 ? (
-                                        <p className="text-sm text-gray-400 italic">Chưa chọn nghệ sĩ tham gia</p>
-                                    ) : (
-                                        <div className="flex flex-wrap gap-2.5">
-                                            {formData.artists.map((artist) => (
-                                                <div
-                                                    key={`preview-${artist._id}`}
-                                                    className="flex items-center gap-2 bg-[#2EB87E]/5 text-[#1F7A54] px-4 py-2 rounded-full border border-[#2EB87E]/10 shadow-sm font-semibold text-sm"
-                                                >
-                                                    {artist.imageUrl && (
-                                                        <img
-                                                            src={artist.imageUrl}
-                                                            alt={artist.name}
-                                                            className="w-5 h-5 rounded-full object-cover"
-                                                        />
-                                                    )}
-                                                    <span>{artist.name}</span>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
-
-                                <div>
-                                    <h3 className="font-bold text-gray-800 text-base mb-2">Giới thiệu sự kiện</h3>
-                                    <p className="text-gray-600 text-sm leading-relaxed whitespace-pre-line">
-                                        {formData.description || "Chưa cấu hình nội dung mô tả chi tiết."}
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div className="space-y-4">
-                                <div className="p-6 bg-gray-50 border border-gray-200 rounded-2xl space-y-4 shadow-sm">
-                                    <div className="flex items-start gap-3">
-                                        <Calendar className="w-4 h-4 text-[#1F7A54] mt-1" />
-                                        <div>
-                                            <h4 className="font-bold text-gray-800 text-sm">Thời gian tổ chức</h4>
-                                            <p className="text-xs text-gray-600 mt-1">
-                                                Bắt đầu:{" "}
-                                                {formData.startDate
-                                                    ? new Date(formData.startDate).toLocaleString("vi-VN")
-                                                    : "N/A"}
-                                            </p>
-                                            <p className="text-xs text-gray-600 mt-0.5">
-                                                Kết thúc:{" "}
-                                                {formData.endDate
-                                                    ? new Date(formData.endDate).toLocaleString("vi-VN")
-                                                    : "N/A"}
-                                            </p>
-                                        </div>
+                        <div className="relative">
+                            <div className="sticky top-24 bg-white p-6 rounded-[1.25rem] border border-gray-200 shadow-sm">
+                                <h3 className="text-lg md:text-xl font-bold text-gray-900 mb-6">Mua vé</h3>
+                                
+                                <div className="w-full h-28 md:h-32 bg-gray-200 rounded-xl mb-6 relative overflow-hidden flex items-center justify-center">
+                                    <div className="absolute bottom-0 w-3/4 h-20 md:h-24 border-t-[3px] border-l-[3px] border-r-[3px] border-[#1F7A54]/50 rounded-t-full flex items-center justify-center">
+                                        <span className="text-xs md:text-sm font-medium text-gray-500 mb-6 md:mb-8">Bản đồ Sân khấu</span>
                                     </div>
-
-                                    <div className="flex items-start gap-3 border-t border-gray-200 pt-3">
-                                        <MapPin className="w-4 h-4 text-[#1F7A54] mt-1" />
-                                        <div>
-                                            <h4 className="font-bold text-gray-800 text-sm">Địa điểm diễn ra</h4>
-                                            <p className="text-sm font-semibold text-gray-800 mt-1">
-                                                {selectedVenue?.name || "Chưa chọn địa điểm"}
-                                            </p>
-                                            <p className="text-xs text-gray-500 mt-0.5">
-                                                {selectedVenue?.address || "Địa chỉ cụ thể chưa cập nhật"}
-                                            </p>
-                                        </div>
-                                    </div>
-
-                                    <Button
-                                        disabled
-                                        className="w-full mt-4 bg-gray-200 text-gray-400 font-bold py-2.5 px-4 rounded-xl cursor-not-allowed text-center text-sm"
-                                    >
-                                        Đặt mua vé ngay
-                                    </Button>
+                                    <div className="absolute bottom-2 w-4/5 h-1.5 md:h-2 bg-gray-600 rounded-full"></div>
                                 </div>
+
+                                <Button
+                                    disabled
+                                    className="w-full bg-[#1F7A54] hover:bg-[#186243] text-white py-3.5 md:py-4 rounded-xl font-bold text-sm md:text-base flex items-center justify-center gap-2 transition-all shadow-md mt-4 opacity-50 cursor-not-allowed"
+                                >
+                                    Xem sơ đồ & Chọn vé
+                                    <ArrowRight className="w-4 h-4 md:w-5 md:h-5" />
+                                </Button>
                             </div>
                         </div>
                     </div>

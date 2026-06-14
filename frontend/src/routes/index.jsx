@@ -33,6 +33,8 @@ import SeatmapDesigner from "../pages/Admin/SeatmapDesigner";
 import EventDetailPage from "../pages/Event/EventDetailPage.jsx";
 import SeatingChartPage from "../pages/Event/SeatingChartPage.jsx";
 import SearchPage from "../pages/Search/SearchPage.jsx";
+import ArtistDetailPage from "../pages/Artist/ArtistDetailPage.jsx";
+import OrganizerDetailPage from "../pages/Organizer/OrganizerDetailPage.jsx";
 
 export default function AppRoutes() {
     return (
@@ -47,6 +49,13 @@ export default function AppRoutes() {
                     <Route path="/reset-password" element={<ResetPasswordPage />} />
                 </Route>
             </Route>
+
+            {/* Public details */}
+            <Route path="/events/:id" element={<EventDetailPage />} />
+            <Route path="/events/:id/seating" element={<SeatingChartPage />} />
+            <Route path="/search" element={<SearchPage />} />
+            <Route path="/artists/:id" element={<ArtistDetailPage />} />
+            <Route path="/organizers/:id" element={<OrganizerDetailPage />} />
 
             {/* Protected routes - user */}
             <Route element={<ProtectedRoute />}>
@@ -90,6 +99,7 @@ export default function AppRoutes() {
             <Route path="/search" element={<SearchPage />} />
             <Route path="/events/:id" element={<EventDetailPage />} />
             <Route path="/events/:id/seating-chart" element={<SeatingChartPage />} />
+            <Route path="/artists/:id" element={<ArtistDetailPage />} />
 
             {/* 404 */}
             <Route path="*" element={<NotFound />} />

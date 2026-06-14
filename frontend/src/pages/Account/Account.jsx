@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import Sidebar from "./components/Sidebar";
 import ProfileContent from "./components/ProfileContent";
@@ -11,21 +11,23 @@ import userServices from "../../services/userServices";
 
 const AccountPage = () => {
 	const location = useLocation();
+	const navigate = useNavigate();
 	const [activeTabId, setActiveTabId] = useState("profile");
 	const [userProfile, setUserProfile] = useState(null);
 	const [loading, setLoading] = useState(true);
 
-	const params = new URLSearchParams(location.search);
-	const tab = params.get("tab");
-	const validTabs = ["profile", "tickets", "artists-follow", "transactions", "notifications"];
-	
-	const currentTab = (tab && validTabs.includes(tab)) ? tab : null;
-	const [prevUrlTab, setPrevUrlTab] = useState(currentTab);
+	useEffect(() => {
+		const params = new URLSearchParams(location.search);
+		const tab = params.get("tab");
+		const validTabs = ["profile", "tickets", "artists-follow", "transactions", "notifications"];
 
-	if (currentTab !== null && currentTab !== prevUrlTab) {
-		setPrevUrlTab(currentTab);
-		setActiveTabId(currentTab);
-	}
+		if (tab && validTabs.includes(tab)) setActiveTabId(tab);
+	}, [location.search]);
+
+	const handleTabChange = (tabId) => {
+		setActiveTabId(tabId);
+		navigate(`/account?tab=${tabId}`, { replace: true });
+	};
 
 	const fetchProfile = useCallback(async (isRefresh = false) => {
 		if (isRefresh) setLoading(false);
@@ -121,7 +123,7 @@ const AccountPage = () => {
 			<div className="flex flex-col lg:flex-row">
 				<Sidebar
 					activeTabId={activeTabId}
-					onTabChange={setActiveTabId}
+					onTabChange={handleTabChange}
 				/>
 
 				<div className="flex-1 border border-gray-500 rounded-md p-4 mt-5.5">{renderTabContent()}</div>
