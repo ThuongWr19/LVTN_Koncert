@@ -1,27 +1,30 @@
 import mongoose from "mongoose";
 import { Order } from "./order.model.js";
 import { OrderItem } from "./orderItem.model.js";
-import { TicketType } from "../events/event.model.js";
+import { TicketType, Event } from "../events/event.model.js";
 import { User } from "../users/user.model.js";
+import { PlatformFee } from "../admin/admin.model.js";
 
 // [POST] /api/orders/create
 export const createOrder = async (req, res) => {
     const session = await mongoose.startSession();
     session.startTransaction();
     try {
-        const { eventId, items, totalAmount, paymentMethod } = req.body;
+        const { eventId, items, paymentMethod } = req.body;
         const userId = req.userId;
 
-        // if (!eventId || !items || !totalAmount || !paymentMethod) {
-        //     await session.abortTransaction();
-        //     session.endSession();
-        //     return res.status(400).json({ success: false, message: "Thiếu thông tin đơn hàng" });
-        // }
+        if (!eventId || !items || !paymentMethod || items.length === 0) {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(400).json({ success: false, message: "Thiếu thông tin đơn hàng" });
+        }
+        
         const now = new Date();
         const ticketTypeChecks = new Map();
+        let computedTotalAmount = 0;
 
         for (const item of items) {
-            const ticketType = await TicketType.findById(item.ticketTypeId);
+            const ticketType = await TicketType.findById(item.ticketTypeId).session(session);
             if (!ticketType) return res.status(400).json({ success: false, message: `Hạng vé không tồn tại` });
 
             if (ticketType.saleStart && new Date(ticketType.saleStart) > now) {
@@ -56,7 +59,7 @@ export const createOrder = async (req, res) => {
                     });
             }
 
-            const currentCount = ticketTypeChecks.get(ticketType._id.toString() || 0);
+            const currentCount = ticketTypeChecks.get(ticketType._id.toString()) || 0;
             const newCount = currentCount + item.quantity;
             if (ticketType.maxPerOrder && newCount > ticketType.maxPerOrder) {
                 await session.abortTransaction();
@@ -81,11 +84,48 @@ export const createOrder = async (req, res) => {
                         message: `Hạng vé "${ticketType.name}" yêu cầu mua tối thiểu ${ticketType.minPerOrder} vé mỗi đơn hàng`,
                     });
             }
+
+            const itemPrice = ticketType.price;
+            computedTotalAmount += itemPrice * item.quantity;
+            
+            ticketType.quantity -= item.quantity;
+            await ticketType.save({ session });
+            
+            item.unitPrice = itemPrice;
         }
 
-        const finalAmount = totalAmount;
+        const event = await Event.findById(eventId).session(session);
+        let platformFeeValue = 0;
 
-        const order = new Order({ userId, eventId, totalAmount, finalAmount, paymentMethod, status: "pending" });
+        let feeConfig = await PlatformFee.findOne({ targetType: "event", eventId: eventId }).session(session);
+        
+        if (!feeConfig && event && event.orgId) {
+            feeConfig = await PlatformFee.findOne({ targetType: "organization", orgId: event.orgId }).session(session);
+        }
+        
+        if (!feeConfig) {
+            feeConfig = await PlatformFee.findOne({ targetType: "all" }).session(session);
+        }
+
+        if (feeConfig) {
+            if (feeConfig.type === "percentage") {
+                platformFeeValue = (computedTotalAmount * feeConfig.value) / 100;
+            } else if (feeConfig.type === "fixed") {
+                platformFeeValue = feeConfig.value;
+            }
+        }
+
+        const finalAmount = computedTotalAmount;
+
+        const order = new Order({ 
+            userId, 
+            eventId, 
+            totalAmount: computedTotalAmount, 
+            platformFee: platformFeeValue, 
+            finalAmount, 
+            paymentMethod, 
+            status: "pending" 
+        });
         await order.save({ session });
 
         for (const item of items) {
@@ -102,14 +142,43 @@ export const createOrder = async (req, res) => {
             if (item.seatIds && item.seatIds.length > 0) {
                 const { Seat } = await import("../events/event.model.js");
                 const seats = await Seat.find({ _id: { $in: item.seatIds } }).session(session);
-                const unavailableSeat = seats.find((s) => s.status !== "available");
+                const unavailableSeat = seats.find((s) => s.status !== "available" && s.status !== "held");
                 if (unavailableSeat) {
-                    throw new Error(`Ghế ${unavailableSeat.label} đã có người đặt hoặc đang được giữ.`);
+                    throw new Error(`Ghế ${unavailableSeat.label} đã bị mua mất hoặc không khả dụng.`);
                 }
-                
+                const rowIds = [...new Set(seats.map(s => s.rowId.toString()))];
+                for (const rId of rowIds) {
+                    const rowSeats = await Seat.find({ rowId: rId }).session(session);
+                    rowSeats.sort((a, b) => {
+                        const numA = parseInt(a.label);
+                        const numB = parseInt(b.label);
+                        if (!isNaN(numA) && !isNaN(numB)) return numA - numB;
+                        return (a.label || "").localeCompare(b.label || "");
+                    });
+
+                    let rowString = "1"; 
+                    for (const s of rowSeats) {
+                        const isBeingPurchased = item.seatIds.includes(s._id.toString());
+                        const seatStatus = s.status || "available";
+                        const isOccupied = 
+                            isBeingPurchased || 
+                            seatStatus === "sold" || 
+                            seatStatus === "reserved" || 
+                            seatStatus === "unavailable" ||
+                            (seatStatus === "held" && !isBeingPurchased); 
+
+                        rowString += isOccupied ? "1" : "0";
+                    }
+                    rowString += "1"; 
+
+                    if (rowString.includes("101")) {
+                        throw new Error(`Vị trí ghế bạn chọn tạo ra 1 ghế trống lẻ loi. Vui lòng không để trống 1 ghế.`);
+                    }
+                }
+
                 await Seat.updateMany(
                     { _id: { $in: item.seatIds } },
-                    { $set: { status: "held" } },
+                    { $set: { status: "held" } }, 
                     { session }
                 );
             }
@@ -121,7 +190,7 @@ export const createOrder = async (req, res) => {
         if (paymentMethod === "sepay") {
             const bankAccount = process.env.SEPAY_BANK_ACCOUNT;
             const bankName = process.env.SEPAY_BANK_NAME;
-            const qrUrl = `https://qr.sepay.vn/img?acc=${bankAccount}&bank=${bankName}&amount=${order.totalAmount}&des=${order.paymentCode}`;
+            const qrUrl = `https://qr.sepay.vn/img?acc=${bankAccount}&bank=${bankName}&amount=${order.finalAmount}&des=${order.paymentCode}`;
             
             const { SystemSetting } = await import("../admin/admin.model.js");
             const settings = await SystemSetting.findOne({});
@@ -135,7 +204,9 @@ export const createOrder = async (req, res) => {
                         orderId: order._id,
                         qrCodeUrl: qrUrl,
                         paymentCode: order.paymentCode,
-                        amount: order.totalAmount,
+                        amount: order.finalAmount,
+                        subTotal: order.totalAmount,
+                        platformFee: order.platformFee,
                         bankAccount,
                         bankName,
                         createdAt: order.createdAt,
@@ -196,5 +267,53 @@ export const getOrderDetail = async (req, res) => {
         return res.status(200).json({ success: true, data: { order, items } });
     } catch (error) {
         return res.status(500).json({ success: false, message: "Lỗi lấy chi tiết đơn hàng" });
+    }
+};
+
+// [POST] /api/orders/:orderId/cancel
+export const cancelOrder = async (req, res) => {
+    try {
+        const { orderId } = req.params;
+        const userId = req.userId;
+
+        const order = await Order.findById(orderId);
+        if (!order) return res.status(404).json({ success: false, message: "Không tìm thấy đơn hàng" });
+
+        if (order.userId.toString() !== userId) {
+            return res.status(403).json({ success: false, message: "Không có quyền thực hiện" });
+        }
+
+        if (order.status !== "pending") {
+            return res.status(400).json({ success: false, message: "Chỉ có thể huỷ đơn hàng đang chờ thanh toán" });
+        }
+
+        order.status = "cancelled";
+        await order.save();
+
+        const items = await OrderItem.find({ orderId: order._id });
+        let seatIdsToRelease = [];
+
+        for (const item of items) {
+            if (item.seatIds && item.seatIds.length > 0) {
+                seatIdsToRelease = seatIdsToRelease.concat(item.seatIds);
+            }
+            
+            await TicketType.findByIdAndUpdate(item.ticketTypeId, {
+                $inc: { quantity: item.quantity }
+            });
+        }
+
+        if (seatIdsToRelease.length > 0) {
+            const { Seat } = await import("../events/event.model.js");
+            await Seat.updateMany(
+                { _id: { $in: seatIdsToRelease } },
+                { $set: { status: "available" } }
+            );
+        }
+
+        return res.status(200).json({ success: true, message: "Đã huỷ đơn hàng và nhả vé thành công" });
+    } catch (error) {
+        console.error("Lỗi trong cancelOrder:", error);
+        return res.status(500).json({ success: false, message: "Lỗi khi huỷ đơn hàng" });
     }
 };

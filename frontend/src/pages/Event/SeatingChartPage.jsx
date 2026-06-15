@@ -5,6 +5,14 @@ import toast from "react-hot-toast";
 import publicService from "../../services/publicService";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 import Button from "../../components/common/Button";
+import { io } from "socket.io-client";
+import { API_BASE_URL } from "../../utils/constants";
+
+const SOCKET_URL = API_BASE_URL.replace("/api", "");
+const socket = io(SOCKET_URL, {
+    withCredentials: true,
+    autoConnect: false // Sẽ chủ động connect trong useEffect
+});
 
 const SeatingChartPage = () => {
     const { id } = useParams();
@@ -91,6 +99,60 @@ const SeatingChartPage = () => {
         };
         fetchData();
     }, [id, navigate]);
+
+    useEffect(() => {
+        socket.connect();
+
+        socket.on("seat_status_changed", (data) => {
+            if (data.eventId === id) {
+                setDbSeats((prev) => ({
+                    ...prev,
+                    [data.seatId]: {
+                        ...prev[data.seatId],
+                        status: data.status
+                    }
+                }));
+            }
+        });
+
+        socket.on("force_refresh_seats", async (data) => {
+            if (data.eventId === id) {
+                try {
+                    const res = await publicService.getEventDetail(id);
+                    if (res.data?.success) {
+                        const seatsMap = {};
+                        (res.data.data.seats || []).forEach(s => {
+                            seatsMap[s.id] = s;
+                        });
+                        setDbSeats(seatsMap); 
+                    }
+                } catch (error) {
+                    console.error("Error refreshing seats:", error);
+                }
+            }
+        });
+
+        socket.on("hold_success", (data) => {
+            toast.success(`Giữ ghế thành công! Bạn có 10 phút để thanh toán.`, { duration: 2000 });
+            setDbSeats((prev) => ({
+                ...prev,
+                [data.seatId]: { ...prev[data.seatId], status: "held" }
+            }));
+        });
+
+        socket.on("hold_failed", (data) => {
+            setSelectedSeats((prev) => prev.filter(s => s.seatId !== data.seatId));
+            toast.error(data.message, { duration: 3000 });
+        });
+
+        return () => {
+            socket.off("seat_status_changed");
+            socket.off("hold_success");
+            socket.off("hold_failed");
+            socket.disconnect();
+        };
+    }, [id]);
+
     const getSectionForSeat = (row, col) => {
         return sections.find((sec) => sec.rows.includes(row) && sec.cols.includes(col));
     };
@@ -100,6 +162,44 @@ const SeatingChartPage = () => {
         if (!section?.ticketTypeId) return null;
         const ttId = section.ticketTypeId?._id?.toString() || section.ticketTypeId?.toString();
         return ticketTypes.find((tt) => tt._id?.toString() === ttId || tt._id === ttId) || null;
+    };
+
+    const checkOrphanSeat = (row, section, newSelectedSeatIds) => {
+        if (!section || !section.cols) return true;
+        const sortedCols = [...section.cols].sort((a, b) => a - b);
+        let rowString = "1"; 
+
+        const { reservedSeats = [], disabledSeats = [] } = seatingLayout || {};
+
+        for (const c of sortedCols) {
+            const sId = `${row}_${c}`;
+            const dbSeat = dbSeats[sId];
+            if (!dbSeat) {
+                rowString += "1";
+                continue;
+            }
+
+            const isSelectedByMe = newSelectedSeatIds.includes(sId);
+            const seatStatus = dbSeat.status || "available";
+            
+            const isOccupied = 
+                isSelectedByMe || 
+                seatStatus === "sold" || 
+                seatStatus === "held" || 
+                seatStatus === "reserved" || 
+                seatStatus === "unavailable" || 
+                disabledSeats.includes(sId) || 
+                reservedSeats.includes(sId);
+
+            rowString += isOccupied ? "1" : "0";
+        }
+
+        rowString += "1"; 
+        if (rowString.includes("101")) {
+            return false; 
+        }
+        
+        return true; 
     };
 
     const drawSeatmap = useCallback(() => {
@@ -209,7 +309,7 @@ const SeatingChartPage = () => {
                 }
             }
         }
-    }, [seatingLayout, canvasSize, selectedSeats, sections]);
+    }, [seatingLayout, canvasSize, selectedSeats, sections, dbSeats]);
 
     useEffect(() => {
         if (seatingLayout) drawSeatmap();
@@ -245,6 +345,10 @@ const SeatingChartPage = () => {
         const { reservedSeats = [], disabledSeats = [] } = seatingLayout;
 
         const dbSeat = dbSeats[id];
+        if (!dbSeat) {
+            toast.error("Ghế này chưa được mở bán !");
+            return;
+        }
         const seatStatus = dbSeat?.status || "available";
 
         if (reservedSeats.includes(id) || seatStatus === "sold") { toast.error("Ghế này đã có người mua!"); return; }
@@ -258,19 +362,32 @@ const SeatingChartPage = () => {
         }
 
         const isSelected = selectedSeats.some((s) => s.seatId === id);
+        const section = getSectionForSeat(row, col);
+
         if (isSelected) {
-            setSelectedSeats((prev) => prev.filter((s) => s.seatId !== id));
+            const newSelectedIds = selectedSeats.filter((s) => s.seatId !== id).map(s => s.seatId);
+            if (!checkOrphanSeat(row, section, newSelectedIds)) {
+                toast.error("Không thể bỏ chọn vì sẽ để lại 1 ghế trống lẻ loi!");
+                return;
+            }
         } else {
             const totalChosen = selectedSeats.length;
             if (ticketType.maxPerOrder && totalChosen >= ticketType.maxPerOrder) {
                 toast.error(`Giới hạn tối đa ${ticketType.maxPerOrder} vé.`);
                 return;
             }
+
+            const newSelectedIds = [...selectedSeats.map(s => s.seatId), id];
+            if (!checkOrphanSeat(row, section, newSelectedIds)) {
+                toast.error("Không được để trống 1 ghế lẻ loi!");
+                return;
+            }
+
             setSelectedSeats((prev) => [
                 ...prev,
                 { seatId: id, dbSeatId: dbSeat?._id, ticketTypeId: ticketType._id, price: ticketType.price, name: ticketType.name, row, col },
             ]);
-            toast.success(`Đã chọn ghế ${String.fromCharCode(65 + row)}${col + 1}`, { duration: 1000 });
+             socket.emit("hold_seat", { seatId: id, eventId: event._id, dbSeatId: dbSeat?._id });
         }
     };
 
@@ -437,7 +554,12 @@ const SeatingChartPage = () => {
                             </div>
                             {selectedSeats.length > 0 && (
                                 <button
-                                    onClick={() => setSelectedSeats([])}
+                                    onClick={() => {
+                                        selectedSeats.forEach(s => {
+                                            socket.emit("release_seat", { seatId: s.seatId, eventId: event._id, dbSeatId: s.dbSeatId });
+                                        });
+                                        setSelectedSeats([]);
+                                    }}
                                     className="text-xs text-gray-400 hover:text-red-400 flex items-center gap-1"
                                 >
                                     <X className="w-3 h-3" /> Xóa tất cả
@@ -487,7 +609,10 @@ const SeatingChartPage = () => {
                                                 {seat.price.toLocaleString()} đ
                                             </p>
                                             <button
-                                                onClick={() => setSelectedSeats((prev) => prev.filter((s) => s.seatId !== seat.seatId))}
+                                                onClick={() => {
+                                                    setSelectedSeats((prev) => prev.filter((s) => s.seatId !== seat.seatId));
+                                                    socket.emit("release_seat", { seatId: seat.seatId, eventId: event._id, dbSeatId: seat.dbSeatId });
+                                                }}
                                                 className="text-gray-500 hover:text-red-400"
                                             >
                                                 <X className="w-4 h-4" />

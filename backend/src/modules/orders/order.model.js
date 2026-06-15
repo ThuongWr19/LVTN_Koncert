@@ -6,6 +6,7 @@ const orderSchema = new mongoose.Schema(
         eventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event", required: true },
         totalAmount: { type: Number, required: true, min: 0 },
         discountAmount: { type: Number, default: 0 },
+        platformFee: { type: Number, default: 0 },
         finalAmount: { type: Number, required: true },
         status: {
             type: String,
@@ -23,7 +24,7 @@ orderSchema.pre("save", async function (next) {
     if (this.paymentMethod === "sepay" && !this.paymentCode) {
         const timestamp = Date.now();
         const random = Math.random().toString(36).substring(2, 6).toUpperCase();
-        this.paymentCode = `KNC${this._id.toString().slice(-6)}${timestamp}${random}`;
+        this.paymentCode = `KNC${this._id.toString().slice(-6).toUpperCase()}${timestamp}${random}`;
     }
     next;
 });

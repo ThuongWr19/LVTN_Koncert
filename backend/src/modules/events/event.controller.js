@@ -251,6 +251,17 @@ export const createTicketType = async (req, res) => {
             earlyBirdEnd,
         } = req.body;
 
+        const event = await Event.findById(eventId);
+        if (!event) return res.status(404).json({ success: false, message: "Không tìm thấy sự kiện." });
+
+        if (saleEnd && event.endDate) {
+            const saleEndDate = new Date(saleEnd);
+            const eventEndDate = new Date(event.endDate);
+            if (saleEndDate > eventEndDate) {
+                return res.status(400).json({ success: false, message: "Thời gian ngưng bán vé không thể sau thời gian kết thúc sự kiện." });
+            }
+        }
+
         const ticketType = await TicketType.create({
             eventId,
             name,
@@ -275,13 +286,48 @@ export const createTicketType = async (req, res) => {
 //[PUT] /organizer/events/:eventId/ticket-types/:ticketId
 export const updateTicketType = async (req, res) => {
     try {
-        const { ticketTypeId } = req.params;
+        const { eventId, ticketTypeId } = req.params;
         const updateData = req.body;
+        
+        const event = await Event.findById(eventId);
+        if (!event) return res.status(404).json({ success: false, message: "Không tìm thấy sự kiện." });
+
+        if (updateData.saleEnd && event.endDate) {
+            const saleEndDate = new Date(updateData.saleEnd);
+            const eventEndDate = new Date(event.endDate);
+            if (saleEndDate > eventEndDate) {
+                return res.status(400).json({ success: false, message: "Thời gian ngưng bán vé không thể sau thời gian kết thúc sự kiện." });
+            }
+        }
+
         const isSold = await Ticket.findOne({ ticketTypeId });
         if (isSold && updateData.price && req.organizer.role !== "owner")
             return res
                 .status(403)
                 .json({ success: false, message: "Hạng vé đã phát sinh giao dịch, chỉ Owner mới được sửa giá." });
+
+        // KIỂM TRA BẢO MẬT: Chặn thay đổi số lượng nếu hạng vé đã được gán lên sơ đồ
+        if (updateData.quantity !== undefined) {
+            const { Section } = await import('./event.model.js');
+            const mappedSections = await Section.find({ ticketTypeId });
+            if (mappedSections && mappedSections.length > 0) {
+                let mappedQty = 0;
+                for (const sec of mappedSections) {
+                    if (sec.seatingType === "reserved" && sec.rows && sec.cols) {
+                        mappedQty += (sec.rows.length * sec.cols.length);
+                    } else {
+                        mappedQty += (sec.capacity || 0);
+                    }
+                }
+                
+                if (Number(updateData.quantity) !== mappedQty) {
+                    return res.status(400).json({ 
+                        success: false, 
+                        message: `Không thể thay đổi số lượng thành ${updateData.quantity}. Hạng vé này đang được gán trên sơ đồ với ${mappedQty} ghế. Số lượng vé và số lượng ghế phải khớp nhau tuyệt đối.` 
+                    });
+                }
+            }
+        }
 
         const ticketType = await TicketType.findByIdAndUpdate(ticketTypeId, updateData, { returnDocument: "after" });
         return res.status(200).json({ success: true, message: "Cập nhật hạng vé thành công", data: { ticketType } });
@@ -575,10 +621,69 @@ export const mapTicketsToSections = async (req, res) => {
     try {
         const { eventId } = req.params;
         const { mappings } = req.body;
+        const ticketsSold = await Ticket.countDocuments({
+            eventId,
+            status: { $in: ["active", "checked_in"] },
+        });
+
+        if (ticketsSold > 0) {
+            return res.status(403).json({
+                success: false,
+                message: "Không thể thay đổi cấu hình sơ đồ ghế vì sự kiện đã có vé được bán ra. Việc này sẽ làm hỏng dữ liệu vé của khách."
+            });
+        }
 
         let chart = await SeatingChart.findOne({ eventId });
         if (!chart) {
             chart = await SeatingChart.create({ eventId });
+        }
+
+        let ticketTypeMap = {};
+        if (mappings && mappings.length > 0) {
+            const ticketTypeIds = mappings.map(m => m.ticketTypeId);
+            const ticketTypes = await TicketType.find({ _id: { $in: ticketTypeIds } });
+            ticketTypes.forEach(tt => { ticketTypeMap[tt._id.toString()] = tt; });
+
+            const checkQtyMap = {};
+            const seenTicketTypes = new Set();
+
+            for (const m of mappings) {
+                if (!m.ticketTypeId) continue;
+                const ttId = m.ticketTypeId.toString();
+                const tt = ticketTypeMap[ttId];
+                if (seenTicketTypes.has(ttId)) {
+                    return res.status(400).json({ 
+                        success: false, 
+                        message: `Lưu thất bại! Hạng vé ${tt?.name} đã được gán cho một khu vực khác. Mỗi hạng vé chỉ được gán cho duy nhất 1 khu vực.` 
+                    });
+                }
+                seenTicketTypes.add(ttId);
+
+                const isSeatedZone = m.rows && m.rows.length > 0 && m.cols && m.cols.length > 0;
+                if (tt && tt.type === "standing" && isSeatedZone) {
+                    return res.status(400).json({ 
+                        success: false, 
+                        message: `Lưu thất bại! Hạng vé ${tt.name} là VÉ ĐỨNG nên không thể gán vào khu vực có ghế ngồi.` 
+                    });
+                }
+
+                if (!checkQtyMap[ttId]) checkQtyMap[ttId] = 0;
+                if (tt && tt.type === "seated" && isSeatedZone) {
+                    checkQtyMap[ttId] += (m.rows.length * m.cols.length);
+                } else {
+                    checkQtyMap[ttId] += (m.capacity || 0);
+                }
+            }
+
+            for (const [ttId, mappedQty] of Object.entries(checkQtyMap)) {
+                const tt = ticketTypeMap[ttId];
+                if (tt && tt.quantity !== mappedQty) {
+                    return res.status(400).json({ 
+                        success: false, 
+                        message: `Lưu thất bại! Số lượng ghế của khu vực (${mappedQty}) không khớp với số lượng vé tạo ra của hạng vé ${tt.name} (${tt.quantity}).` 
+                    });
+                }
+            }
         }
 
         // Clean up old seats and rows first
@@ -592,10 +697,6 @@ export const mapTicketsToSections = async (req, res) => {
         await Section.deleteMany({ chartId: chart._id });
 
         if (mappings && mappings.length > 0) {
-            const ticketTypeIds = mappings.map(m => m.ticketTypeId);
-            const ticketTypes = await TicketType.find({ _id: { $in: ticketTypeIds } });
-            const ticketTypeMap = {};
-            ticketTypes.forEach(tt => { ticketTypeMap[tt._id.toString()] = tt; });
 
             const sectionsToInsert = mappings.map((m) => {
                 const tt = ticketTypeMap[m.ticketTypeId?.toString()];
@@ -643,6 +744,7 @@ export const mapTicketsToSections = async (req, res) => {
                 }
             }
         }
+
         return res.status(200).json({ success: true, message: "Đã lưu map vé thành công." });
     } catch (error) {
         return res.status(500).json({ success: false, message: "Lỗi lưu cấu hình map vé", error: error.message });
