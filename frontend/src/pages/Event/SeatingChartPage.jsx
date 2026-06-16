@@ -124,7 +124,23 @@ const SeatingChartPage = () => {
                         (res.data.data.seats || []).forEach(s => {
                             seatsMap[s.id] = s;
                         });
-                        setDbSeats(seatsMap); 
+                        setDbSeats(seatsMap);
+                        setSelectedSeats(prev => {
+                            let hasRemoved = false;
+                            const newSelected = prev.filter(seat => {
+                                const newStatus = seatsMap[seat.seatId]?.status;
+                                if (newStatus === "available") {
+                                    hasRemoved = true;
+                                    return false; 
+                                }
+                                return true;
+                            });
+                            
+                            if (hasRemoved) {
+                                toast.error("Một số ghế trong giỏ hàng đã hết thời gian giữ và bị huỷ!", { duration: 4000 });
+                            }
+                            return newSelected;
+                        });
                     }
                 } catch (error) {
                     console.error("Error refreshing seats:", error);
@@ -167,7 +183,7 @@ const SeatingChartPage = () => {
     const checkOrphanSeat = (row, section, newSelectedSeatIds) => {
         if (!section || !section.cols) return true;
         const sortedCols = [...section.cols].sort((a, b) => a - b);
-        let rowString = "1"; 
+        let rowString = "";
 
         const { reservedSeats = [], disabledSeats = [] } = seatingLayout || {};
 
@@ -175,7 +191,6 @@ const SeatingChartPage = () => {
             const sId = `${row}_${c}`;
             const dbSeat = dbSeats[sId];
             if (!dbSeat) {
-                rowString += "1";
                 continue;
             }
 
@@ -194,7 +209,6 @@ const SeatingChartPage = () => {
             rowString += isOccupied ? "1" : "0";
         }
 
-        rowString += "1"; 
         if (rowString.includes("101")) {
             return false; 
         }

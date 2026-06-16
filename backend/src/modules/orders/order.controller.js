@@ -156,7 +156,7 @@ export const createOrder = async (req, res) => {
                         return (a.label || "").localeCompare(b.label || "");
                     });
 
-                    let rowString = "1"; 
+                    let rowString = ""; 
                     for (const s of rowSeats) {
                         const isBeingPurchased = item.seatIds.includes(s._id.toString());
                         const seatStatus = s.status || "available";
@@ -169,7 +169,6 @@ export const createOrder = async (req, res) => {
 
                         rowString += isOccupied ? "1" : "0";
                     }
-                    rowString += "1"; 
 
                     if (rowString.includes("101")) {
                         throw new Error(`Vị trí ghế bạn chọn tạo ra 1 ghế trống lẻ loi. Vui lòng không để trống 1 ghế.`);
@@ -317,3 +316,4 @@ export const cancelOrder = async (req, res) => {
         return res.status(500).json({ success: false, message: "Lỗi khi huỷ đơn hàng" });
     }
 };
+    
