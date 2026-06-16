@@ -13,32 +13,32 @@ export const startOrderCronJob = () => {
 
             const expiredOrders = await Order.find({ status: "pending", createdAt: { $lt: expireThreshold } });
 
-            if (expiredOrders.length === 0) return;
+            if (expiredOrders.length > 0) {
+                console.log(`[CronJob] Tìm thấy ${expiredOrders.length} đơn hàng quá hạn. Đang tiến hành huỷ...`);
 
-            console.log(`[CronJob] Tìm thấy ${expiredOrders.length} đơn hàng quá hạn. Đang tiến hành huỷ...`);
+                for (const order of expiredOrders) {
+                    order.status = "cancelled";
+                    await order.save();
 
-            for (const order of expiredOrders) {
-                order.status = "cancelled";
-                await order.save();
+                    const items = await OrderItem.find({ orderId: order._id });
+                    let seatIdsToRelease = [];
 
-                const items = await OrderItem.find({ orderId: order._id });
-                let seatIdsToRelease = [];
+                    for (const item of items) {
+                        if (item.seatIds && item.seatIds.length > 0) {
+                            seatIdsToRelease = seatIdsToRelease.concat(item.seatIds);
+                        }
 
-                for (const item of items) {
-                    if (item.seatIds && item.seatIds.length > 0) {
-                        seatIdsToRelease = seatIdsToRelease.concat(item.seatIds);
+                        await TicketType.findByIdAndUpdate(item.ticketTypeId, { $inc: { quantity: item.quantity } });
                     }
 
-                    await TicketType.findByIdAndUpdate(item.ticketTypeId, { $inc: { quantity: item.quantity } });
-                }
+                    if (seatIdsToRelease.length > 0) {
+                        await Seat.updateMany({ _id: { $in: seatIdsToRelease } }, { $set: { status: "available" } });
 
-                if (seatIdsToRelease.length > 0) {
-                    await Seat.updateMany({ _id: { $in: seatIdsToRelease } }, { $set: { status: "available" } });
-
-                    if (global.io) {
-                        global.io.emit("force_refresh_seats", { eventId: order.eventId });
+                        if (global.io) {
+                            global.io.emit("force_refresh_seats", { eventId: order.eventId });
+                        }
+                        console.log(`[CronJob] Đã giải phóng ${seatIdsToRelease.length} ghế của đơn hàng ${order._id}`);
                     }
-                    console.log(`[CronJob] Đã giải phóng ${seatIdsToRelease.length} ghế của đơn hàng ${order._id}`);
                 }
             }
 
@@ -63,7 +63,7 @@ export const startOrderCronJob = () => {
                     { $set: { status: "available", heldExpiresAt: null } },
                 );
 
-                console.log(`[CronJob] Đã dọn dẹp ${expiredSeatIds.length} ghế bị 'treo' quá 10 phút chưa thanh toán.`);
+                console.log(`[CronJob] Đã dọn dẹp ${expiredSeatIds.length} ghế bị 'treo' quá hạn chưa thanh toán.`);
 
                 if (global.io) {
                     for (const eId of affectedEventIds) {
@@ -74,5 +74,5 @@ export const startOrderCronJob = () => {
         } catch (error) {
             console.error("[CronJob] Lỗi khi xử lý đơn hàng quá hạn:", error);
         }
-    }, 60 * 1000);
+    }, 20 * 1000);
 };

@@ -1,6 +1,20 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { Calendar, MapPin, Clock, Ticket, User, Barcode, Share2, Heart, AlertCircle, Info, Building2, Check, ChevronRight } from "lucide-react";
+import {
+    Calendar,
+    MapPin,
+    Clock,
+    Ticket,
+    User,
+    Barcode,
+    Share2,
+    Heart,
+    AlertCircle,
+    Info,
+    Building2,
+    Check,
+    ChevronRight,
+} from "lucide-react";
 import toast from "react-hot-toast";
 import publicService from "../../services/publicService";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
@@ -39,38 +53,38 @@ const EventDetailPage = () => {
         navigate(`/events/${event._id}/seating-chart`);
     };
 
-    if (loading) return (
-        <div className="min-h-screen flex justify-center items-center bg-[#F8FAFC]">
-            <LoadingSpinner />
-        </div>
-    );
+    if (loading)
+        return (
+            <div className="min-h-screen flex justify-center items-center bg-[#F8FAFC]">
+                <LoadingSpinner />
+            </div>
+        );
     if (!event) return <div className="text-center mt-20 text-gray-500 font-medium">Không tìm thấy sự kiện!</div>;
 
     const venueName = event.venue?.name || event.venueId?.name || "Chưa cập nhật";
     const venueAddress = event.venue?.address || event.venueId?.address || "Chưa có địa chỉ";
     const isEventAvailable = ticketTypes.some((ticket) => ticket.quantity > 0);
-    const minPrice = ticketTypes.length > 0 ? Math.min(...ticketTypes.map(t => t.price)) : 0;
-    const maxPrice = ticketTypes.length > 0 ? Math.max(...ticketTypes.map(t => t.price)) : 0;
+    const minPrice = ticketTypes.length > 0 ? Math.min(...ticketTypes.map((t) => t.price)) : 0;
+    const maxPrice = ticketTypes.length > 0 ? Math.max(...ticketTypes.map((t) => t.price)) : 0;
     const startDate = new Date(event.startDate);
     const endDate = new Date(event.endDate);
 
     return (
         <div className="min-h-screen flex flex-col bg-[#F8FAFC] font-sans selection:bg-[#1F7A54] selection:text-white">
             <main className="flex-1 max-w-6xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 md:py-12">
-                
                 {/* TICKET BANNER COMPONENT */}
                 <div className="relative w-full flex flex-col md:flex-row rounded-[2rem] overflow-hidden shadow-2xl mb-12 bg-white">
                     {/* Left Side: Event Details (Image + Overlay) */}
                     <div className="relative flex-1 p-8 md:p-12 text-white min-h-[400px] flex flex-col justify-end overflow-hidden group">
                         <div className="absolute inset-0">
-                            <img 
-                                src={event.imageUrl || "https://placehold.co/1200x600?text=Event+Banner"} 
-                                alt={event.name} 
+                            <img
+                                src={event.imageUrl || "https://placehold.co/1200x600?text=Event+Banner"}
+                                alt={event.name}
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-1000"
                             />
                             <div className="absolute inset-0 bg-gradient-to-t from-gray-900 via-gray-900/80 to-black/30" />
                         </div>
-                        
+
                         <div className="relative z-10">
                             <div className="flex items-center gap-3 mb-4">
                                 <span className="inline-flex items-center justify-center px-4 py-1.5 bg-[#1F7A54] text-white text-xs font-black uppercase tracking-widest rounded-full shadow-lg">
@@ -82,33 +96,56 @@ const EventDetailPage = () => {
                                     </span>
                                 )}
                             </div>
-                            
+
                             <h1 className="text-4xl md:text-5xl lg:text-6xl font-black mb-8 leading-tight drop-shadow-lg">
                                 {event.name}
                             </h1>
-                            
+
                             <div className="flex flex-wrap gap-4 md:gap-6 text-gray-200 font-medium">
                                 <div className="flex items-center gap-3 bg-black/40 backdrop-blur-sm px-5 py-3 rounded-2xl border border-white/10 hover:bg-black/60 transition-colors">
                                     <Calendar className="w-6 h-6 text-[#1F7A54]" />
                                     <div className="flex flex-col">
-                                        <span className="text-[10px] text-gray-400 uppercase tracking-widest font-bold mb-0.5">Ngày diễn ra</span>
-                                        <span className="text-sm font-bold text-white">{startDate.toLocaleDateString("vi-VN", { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</span>
+                                        <span className="text-[10px] text-gray-400 uppercase tracking-widest font-bold mb-0.5">
+                                            Ngày diễn ra
+                                        </span>
+                                        <span className="text-sm font-bold text-white">
+                                            {startDate.toLocaleDateString("vi-VN", {
+                                                weekday: "long",
+                                                year: "numeric",
+                                                month: "long",
+                                                day: "numeric",
+                                            })}
+                                        </span>
                                     </div>
                                 </div>
                                 <div className="flex items-center gap-3 bg-black/40 backdrop-blur-sm px-5 py-3 rounded-2xl border border-white/10 hover:bg-black/60 transition-colors">
                                     <Clock className="w-6 h-6 text-[#1F7A54]" />
                                     <div className="flex flex-col">
-                                        <span className="text-[10px] text-gray-400 uppercase tracking-widest font-bold mb-0.5">Thời gian</span>
+                                        <span className="text-[10px] text-gray-400 uppercase tracking-widest font-bold mb-0.5">
+                                            Thời gian
+                                        </span>
                                         <span className="text-sm font-bold text-white">
-                                            {startDate.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })} - {endDate.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}
+                                            {startDate.toLocaleTimeString("vi-VN", {
+                                                hour: "2-digit",
+                                                minute: "2-digit",
+                                            })}{" "}
+                                            -{" "}
+                                            {endDate.toLocaleTimeString("vi-VN", {
+                                                hour: "2-digit",
+                                                minute: "2-digit",
+                                            })}
                                         </span>
                                     </div>
                                 </div>
                                 <div className="flex items-center gap-3 bg-black/40 backdrop-blur-sm px-5 py-3 rounded-2xl border border-white/10 hover:bg-black/60 transition-colors">
                                     <MapPin className="w-6 h-6 text-[#1F7A54]" />
                                     <div className="flex flex-col">
-                                        <span className="text-[10px] text-gray-400 uppercase tracking-widest font-bold mb-0.5">Địa điểm</span>
-                                        <span className="text-sm font-bold text-white max-w-[200px] truncate">{venueName}</span>
+                                        <span className="text-[10px] text-gray-400 uppercase tracking-widest font-bold mb-0.5">
+                                            Địa điểm
+                                        </span>
+                                        <span className="text-sm font-bold text-white max-w-[200px] truncate">
+                                            {venueName}
+                                        </span>
                                     </div>
                                 </div>
                             </div>
@@ -133,8 +170,12 @@ const EventDetailPage = () => {
                     <div className="w-full md:w-80 bg-white p-8 flex flex-col justify-between relative z-10">
                         <div className="flex justify-between items-start mb-6">
                             <div>
-                                <h3 className="text-lg font-black text-gray-900 uppercase tracking-wider mb-1">Admission</h3>
-                                <p className="text-gray-400 font-mono text-xs uppercase tracking-widest">General Pass</p>
+                                <h3 className="text-lg font-black text-gray-900 uppercase tracking-wider mb-1">
+                                    Admission
+                                </h3>
+                                <p className="text-gray-400 font-mono text-xs uppercase tracking-widest">
+                                    General Pass
+                                </p>
                             </div>
                             <div className="flex gap-2">
                                 <button className="w-10 h-10 rounded-full bg-gray-50 flex items-center justify-center text-gray-400 hover:text-gray-900 hover:bg-gray-200 transition-colors">
@@ -149,10 +190,17 @@ const EventDetailPage = () => {
                         <div className="w-full py-8 border-y border-dashed border-gray-200 my-auto text-center">
                             <p className="text-xs text-gray-400 font-bold uppercase tracking-widest mb-3">Giá vé từ</p>
                             <p className="text-4xl lg:text-5xl font-black text-[#1F7A54] mb-3 tracking-tight">
-                                {ticketTypes.length === 0 ? "N/A" : (minPrice === 0 ? "Miễn phí" : `${minPrice.toLocaleString()}đ`)}
+                                {ticketTypes.length === 0
+                                    ? "N/A"
+                                    : minPrice === 0
+                                      ? "Miễn phí"
+                                      : `${minPrice.toLocaleString()}đ`}
                             </p>
                             {maxPrice > minPrice && (
-                                <p className="text-xs text-gray-500 font-medium">Lên đến <span className="font-bold text-gray-700">{maxPrice.toLocaleString()}đ</span></p>
+                                <p className="text-xs text-gray-500 font-medium">
+                                    Lên đến{" "}
+                                    <span className="font-bold text-gray-700">{maxPrice.toLocaleString()}đ</span>
+                                </p>
                             )}
                         </div>
 
@@ -177,23 +225,26 @@ const EventDetailPage = () => {
 
                 {/* CONTENT AREA */}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 md:gap-12">
-                    
                     {/* Left Column: Description & Artists */}
                     <div className="lg:col-span-2 space-y-8 md:space-y-12">
                         {/* Organizer Banner */}
                         {event.orgId && (
-                            <section 
+                            <section
                                 onClick={() => navigate(`/organizers/${event.orgId._id}`)}
                                 className="bg-[#1F7A54] rounded-3xl p-6 md:p-8 shadow-sm cursor-pointer hover:shadow-md transition-all duration-300 group relative overflow-hidden"
                             >
                                 {/* Decorative elements */}
                                 <div className="absolute top-0 right-0 w-64 h-64 bg-white opacity-5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3 group-hover:opacity-10 transition-opacity duration-500" />
                                 <div className="absolute bottom-0 left-0 w-40 h-40 bg-black opacity-10 rounded-full blur-2xl translate-y-1/3 -translate-x-1/4" />
-                                
+
                                 <div className="relative z-10 flex flex-col md:flex-row items-center gap-6">
                                     <div className="w-20 h-20 md:w-24 md:h-24 rounded-full bg-white shadow-lg overflow-hidden flex items-center justify-center shrink-0 border-4 border-white/20">
                                         {event.orgId.logoUrl ? (
-                                            <img src={event.orgId.logoUrl} alt={event.orgId.name} className="w-full h-full object-cover" />
+                                            <img
+                                                src={event.orgId.logoUrl}
+                                                alt={event.orgId.name}
+                                                className="w-full h-full object-cover"
+                                            />
                                         ) : (
                                             <Building2 className="text-gray-300 w-10 h-10" />
                                         )}
@@ -205,16 +256,20 @@ const EventDetailPage = () => {
                                             </span>
                                         </div>
                                         <div className="flex items-center justify-center md:justify-start gap-2 mb-1.5">
-                                            <h3 className="font-bold text-white text-xl md:text-2xl line-clamp-1 group-hover:text-emerald-100 transition-colors">{event.orgId.name}</h3>
+                                            <h3 className="font-bold text-white text-xl md:text-2xl line-clamp-1 group-hover:text-emerald-100 transition-colors">
+                                                {event.orgId.name}
+                                            </h3>
                                             <div className="w-5 h-5 rounded-full bg-white flex items-center justify-center shrink-0 shadow-sm">
                                                 <Check className="w-3.5 h-3.5 text-[#1F7A54]" />
                                             </div>
                                         </div>
                                         {event.orgId.address && (
-                                            <p className="text-emerald-100 text-sm line-clamp-1">{event.orgId.address}</p>
+                                            <p className="text-emerald-100 text-sm line-clamp-1">
+                                                {event.orgId.address}
+                                            </p>
                                         )}
                                     </div>
-                                    
+
                                     <div className="shrink-0 mt-4 md:mt-0">
                                         <div className="bg-white text-[#1F7A54] w-12 h-12 rounded-full flex items-center justify-center shadow-lg group-hover:scale-110 group-hover:shadow-xl transition-all duration-300">
                                             <ChevronRight className="w-6 h-6" />
@@ -233,7 +288,8 @@ const EventDetailPage = () => {
                                 Giới thiệu sự kiện
                             </h2>
                             <div className="prose prose-lg max-w-none text-gray-600 whitespace-pre-line leading-relaxed font-medium">
-                                {event.description || "Chưa có mô tả chi tiết cho sự kiện này. Thông tin sẽ được ban tổ chức cập nhật trong thời gian sớm nhất."}
+                                {event.description ||
+                                    "Chưa có mô tả chi tiết cho sự kiện này. Thông tin sẽ được ban tổ chức cập nhật trong thời gian sớm nhất."}
                             </div>
                         </section>
 
@@ -248,34 +304,41 @@ const EventDetailPage = () => {
                                 </h2>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                                     {artists.map((artist) => (
-                                        <div 
-                                            key={artist._id} 
+                                        <div
+                                            key={artist._id}
                                             onClick={() => navigate(`/artists/${artist._id}`)}
                                             className="flex items-center gap-4 bg-gray-50 hover:bg-gray-100 transition-colors p-4 rounded-2xl border border-gray-100 cursor-pointer group"
                                         >
                                             <div className="w-16 h-16 rounded-full bg-white border-2 border-white shadow-sm overflow-hidden flex items-center justify-center shrink-0">
                                                 {artist.imageUrl || artist.avatar ? (
-                                                    <img src={artist.imageUrl || artist.avatar} alt={artist.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
+                                                    <img
+                                                        src={artist.imageUrl || artist.avatar}
+                                                        alt={artist.name}
+                                                        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                                                    />
                                                 ) : (
                                                     <User className="text-gray-400 w-6 h-6" />
                                                 )}
                                             </div>
                                             <div>
-                                                <span className="font-bold text-gray-900 text-base line-clamp-1 group-hover:text-[#1F7A54] transition-colors">{artist.name}</span>
-                                                {artist.role && <span className="text-xs text-gray-500 line-clamp-1 font-medium">{artist.role}</span>}
+                                                <span className="font-bold text-gray-900 text-base line-clamp-1 group-hover:text-[#1F7A54] transition-colors">
+                                                    {artist.name}
+                                                </span>
+                                                {artist.role && (
+                                                    <span className="text-xs text-gray-500 line-clamp-1 font-medium">
+                                                        {artist.role}
+                                                    </span>
+                                                )}
                                             </div>
                                         </div>
                                     ))}
                                 </div>
                             </section>
                         )}
-
-
                     </div>
 
                     {/* Right Column: Ticket Types & Venue Details */}
                     <div className="space-y-8">
-
                         {/* Ticket Types List */}
                         <section className="bg-white rounded-3xl p-8 border border-gray-100 shadow-sm sticky top-24">
                             <h2 className="text-xl font-black text-gray-900 mb-6 flex items-center gap-3">
@@ -284,7 +347,7 @@ const EventDetailPage = () => {
                                 </span>
                                 Các hạng vé
                             </h2>
-                            
+
                             <div className="space-y-4">
                                 {ticketTypes.length === 0 ? (
                                     <div className="flex flex-col items-center justify-center py-10 text-center bg-gray-50 rounded-2xl border border-dashed border-gray-200">
@@ -294,19 +357,33 @@ const EventDetailPage = () => {
                                     </div>
                                 ) : (
                                     ticketTypes.map((ticket) => (
-                                        <div key={ticket._id} className="p-5 border border-gray-100 rounded-2xl bg-white shadow-sm hover:shadow-md hover:border-[#1F7A54]/30 transition-all group cursor-default">
+                                        <div
+                                            key={ticket._id}
+                                            className="p-5 border border-gray-100 rounded-2xl bg-white shadow-sm hover:shadow-md hover:border-[#1F7A54]/30 transition-all group cursor-default"
+                                        >
                                             <div className="flex justify-between items-start mb-3">
                                                 <div className="flex items-center gap-3">
-                                                    <div className="w-4 h-4 rounded-full shadow-inner" style={{ backgroundColor: ticket.color || "#1F7A54" }} />
-                                                    <p className="font-black text-gray-900 text-sm tracking-tight">{ticket.name}</p>
+                                                    <div
+                                                        className="w-4 h-4 rounded-full shadow-inner"
+                                                        style={{ backgroundColor: ticket.color || "#1F7A54" }}
+                                                    />
+                                                    <p className="font-black text-gray-900 text-sm tracking-tight">
+                                                        {ticket.name}
+                                                    </p>
                                                 </div>
                                                 <p className="text-[#1F7A54] font-black text-sm group-hover:scale-105 transition-transform">
-                                                    {ticket.price === 0 ? "Miễn phí" : `${ticket.price.toLocaleString()}đ`}
+                                                    {ticket.price === 0
+                                                        ? "Miễn phí"
+                                                        : `${ticket.price.toLocaleString()}đ`}
                                                 </p>
                                             </div>
                                             <div className="flex justify-between items-center text-xs">
-                                                <p className="text-gray-500 font-medium line-clamp-1 flex-1 pr-4">{ticket.description || "Vé phổ thông"}</p>
-                                                <span className={`px-2.5 py-1 rounded-md font-bold uppercase tracking-wider text-[10px] ${ticket.quantity > 0 ? "bg-emerald-50 text-emerald-600" : "bg-red-50 text-red-600"}`}>
+                                                <p className="text-gray-500 font-medium line-clamp-1 flex-1 pr-4">
+                                                    {ticket.description || "Vé phổ thông"}
+                                                </p>
+                                                <span
+                                                    className={`px-2.5 py-1 rounded-md font-bold uppercase tracking-wider text-[10px] ${ticket.quantity > 0 ? "bg-emerald-50 text-emerald-600" : "bg-red-50 text-red-600"}`}
+                                                >
                                                     {ticket.quantity > 0 ? `Còn ${ticket.quantity}` : "Hết vé"}
                                                 </span>
                                             </div>
@@ -314,9 +391,11 @@ const EventDetailPage = () => {
                                     ))
                                 )}
                             </div>
-                            
+
                             <div className="mt-8 pt-8 border-t border-dashed border-gray-200">
-                                <h3 className="text-sm font-black text-gray-900 mb-4 uppercase tracking-widest text-center">Vị trí tổ chức</h3>
+                                <h3 className="text-sm font-black text-gray-900 mb-4 uppercase tracking-widest text-center">
+                                    Vị trí tổ chức
+                                </h3>
                                 <div className="bg-gray-50 p-5 rounded-2xl border border-gray-100 text-center">
                                     <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center mx-auto mb-3 shadow-sm border border-gray-100">
                                         <MapPin className="w-5 h-5 text-[#1F7A54]" />
@@ -328,7 +407,6 @@ const EventDetailPage = () => {
                                 </div>
                             </div>
                         </section>
-
                     </div>
                 </div>
             </main>

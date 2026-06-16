@@ -112,6 +112,24 @@ const SeatingChartPage = () => {
                             seatsMap[s.id] = s;
                         });
                         setDbSeats(seatsMap);
+                        setSelectedSeats((prev) => {
+                            let hasRemoved = false;
+                            const newSelected = prev.filter((seat) => {
+                                const newStatus = seatsMap[seat.seatId]?.status;
+                                if (newStatus === "available") {
+                                    hasRemoved = true;
+                                    return false;
+                                }
+                                return true;
+                            });
+
+                            if (hasRemoved) {
+                                toast.error("Một số ghế trong giỏ hàng đã hết thời gian giữ và bị huỷ!", {
+                                    duration: 4000,
+                                });
+                            }
+                            return newSelected;
+                        });
                     }
                 } catch (error) {
                     console.error("Error refreshing seats:", error);
@@ -697,7 +715,7 @@ const SeatingChartPage = () => {
                         <Button
                             onClick={handleConfirmOrder}
                             disabled={selectedSeats.length === 0}
-                            className="w-full bg-gradient-to-r from-[#2EB87E] to-[#1F7A54] hover:from-[#34D399] hover:to-[#259767] text-white py-4 rounded-xl font-bold text-base transition-all shadow-lg hover:shadow-xl hover:-translate-y-1 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:translate-y-0"
+                            className="w-full bg-linear-to-r from-[#2EB87E] to-[#1F7A54] hover:from-[#34D399] hover:to-[#259767] text-white py-4 rounded-xl font-bold text-base transition-all shadow-lg hover:shadow-xl hover:-translate-y-1 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:translate-y-0"
                         >
                             Thanh toán ngay
                         </Button>
