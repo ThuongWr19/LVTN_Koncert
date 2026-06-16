@@ -169,8 +169,14 @@ export const revokeStaff = async (req, res) => {
 
 		if (userId === req.userId.toString()) return res.status(400).json({ success: false, message: "Không thể tự xóa chính mình." });
 
-		const result = await OrganizerMember.deleteOne({ orgId, userId });
-		if (result.deletedCount === 0) return res.status(404).json({ success: false, message: "Không tìm thấy nhân sự." });
+		const member = await OrganizerMember.findOne({ orgId, userId });
+		if (!member) return res.status(404).json({ success: false, message: "Không tìm thấy nhân sự." });
+		
+		if (member.role === "owner") {
+			return res.status(400).json({ success: false, message: "Không thể xóa quyền của Chủ tổ chức." });
+		}
+
+		await OrganizerMember.deleteOne({ _id: member._id });
 
 		return res.status(200).json({ success: true, message: "Đã thu hồi quyền thành viên thành công." });
 	} catch (error) {
@@ -188,6 +194,10 @@ export const changeStaffRole = async (req, res) => {
 
 		const member = await OrganizerMember.findOne({ orgId, userId });
 		if (!member) return res.status(404).json({ success: false, message: "Nhân viên không tồn tại." });
+
+		if (member.role === "owner") {
+			return res.status(400).json({ success: false, message: "Không thể thay đổi cấp bậc của Chủ tổ chức." });
+		}
 
 		member.role = role;
 		await member.save();

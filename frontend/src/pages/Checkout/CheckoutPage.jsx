@@ -8,7 +8,7 @@ import LoadingSpinner from "../../components/common/LoadingSpinner";
 const CheckoutPage = () => {
     const location = useLocation();
     const navigate = useNavigate();
-    const { eventId, selectedSeats, totalAmount, eventDetails } = location.state || {};
+    const { eventId, selectedSeats, totalAmount } = location.state || {};
 
     const [orderData, setOrderData] = useState(null);
     const [loading, setLoading] = useState(true);

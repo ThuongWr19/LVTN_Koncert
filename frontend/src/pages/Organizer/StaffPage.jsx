@@ -192,7 +192,7 @@ const StaffPage = () => {
 										</td>
 										<td className="px-6 py-4">
 											<div className="inline-flex items-center px-3 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-100 font-medium text-sm">
-												{member.role === "manager" ? "Manager" : "Staff"}
+												{member.role === "owner" ? "Owner (Chủ tổ chức)" : member.role === "manager" ? "Manager" : "Staff"}
 											</div>
 										</td>
 										<td className="px-6 py-4">
@@ -204,23 +204,25 @@ const StaffPage = () => {
 											</div>
 										</td>
 										<td className="px-6 py-4 text-right">
-											<div className="flex items-center justify-end gap-3">
-												<button
-													onClick={() => {
-														setEditForm({ userId: member.userId, role: member.role });
-														setIsEditModalOpen(true);
-													}}
-													className="text-gray-400 hover:text-blue-600 transition-colors"
-													title="Chỉnh sửa vai trò">
-													<Edit className="w-4 h-4" />
-												</button>
-												<button
-													onClick={() => handleDelete(member.userId)}
-													className="text-gray-400 hover:text-red-600 transition-colors"
-													title="Xóa nhân viên">
-													<Trash2 className="w-4 h-4" />
-												</button>
-											</div>
+											{member.role !== "owner" && (
+												<div className="flex items-center justify-end gap-3">
+													<button
+														onClick={() => {
+															setEditForm({ userId: member.userId, role: member.role });
+															setIsEditModalOpen(true);
+														}}
+														className="text-gray-400 hover:text-blue-600 transition-colors"
+														title="Chỉnh sửa vai trò">
+														<Edit className="w-4 h-4" />
+													</button>
+													<button
+														onClick={() => handleDelete(member.userId)}
+														className="text-gray-400 hover:text-red-600 transition-colors"
+														title="Xóa nhân viên">
+														<Trash2 className="w-4 h-4" />
+													</button>
+												</div>
+											)}
 										</td>
 									</tr>
 								))

@@ -61,7 +61,9 @@ const SePayQR = ({ orderId, amount, paymentCode, qrCodeUrl, bankAccount, bankNam
     }, [polling, orderId, navigate]);
 
     const formatTime = (seconds) => {
-        const m = Math.floor(seconds / 60).toString().padStart(2, "0");
+        const m = Math.floor(seconds / 60)
+            .toString()
+            .padStart(2, "0");
         const s = (seconds % 60).toString().padStart(2, "0");
         return `${m}:${s}`;
     };
@@ -71,8 +73,15 @@ const SePayQR = ({ orderId, amount, paymentCode, qrCodeUrl, bankAccount, bankNam
             {isExpired && (
                 <div className="absolute inset-0 bg-white/80 backdrop-blur-sm z-10 flex flex-col items-center justify-center">
                     <p className="text-xl font-bold text-red-600 mb-2">Đơn hàng đã hết hạn</p>
-                    <p className="text-sm text-gray-600 mb-4 text-center px-4">Thời gian giữ vé đã kết thúc. Vui lòng đặt lại đơn hàng mới.</p>
-                    <button onClick={() => navigate("/")} className="px-6 py-2 bg-gray-900 text-white rounded-lg font-medium">Trở về trang chủ</button>
+                    <p className="text-sm text-gray-600 mb-4 text-center px-4">
+                        Thời gian giữ vé đã kết thúc. Vui lòng đặt lại đơn hàng mới.
+                    </p>
+                    <button
+                        onClick={() => navigate("/")}
+                        className="px-6 py-2 bg-gray-900 text-white rounded-lg font-medium"
+                    >
+                        Trở về trang chủ
+                    </button>
                 </div>
             )}
 
@@ -81,7 +90,9 @@ const SePayQR = ({ orderId, amount, paymentCode, qrCodeUrl, bankAccount, bankNam
             {timeLeft > 0 && (
                 <div className="flex justify-center items-center mb-4 gap-2">
                     <p className="text-sm text-gray-500">Thời gian giữ vé:</p>
-                    <p className="text-lg font-bold text-red-500 bg-red-50 px-3 py-1 rounded-full">{formatTime(timeLeft)}</p>
+                    <p className="text-lg font-bold text-red-500 bg-red-50 px-3 py-1 rounded-full">
+                        {formatTime(timeLeft)}
+                    </p>
                 </div>
             )}
 
@@ -94,14 +105,18 @@ const SePayQR = ({ orderId, amount, paymentCode, qrCodeUrl, bankAccount, bankNam
             </div>
             <div className="bg-gray-100 border p-4 rounded-xl text-sm space-y-2">
                 <p className="flex justify-between">
-                    <strong className="text-gray-600">Ngân hàng:</strong> <span className="font-medium text-right">{bankName}</span>
+                    <strong className="text-gray-600">Ngân hàng:</strong>{" "}
+                    <span className="font-medium text-right">{bankName}</span>
                 </p>
                 <p className="flex justify-between">
-                    <strong className="text-gray-600">Số tài khoản:</strong> <span className="font-bold text-right">{bankAccount}</span>
+                    <strong className="text-gray-600">Số tài khoản:</strong>{" "}
+                    <span className="font-bold text-right">{bankAccount}</span>
                 </p>
                 <p className="flex justify-between items-center mt-2 border-t pt-2">
                     <strong className="text-gray-600">Nội dung chuyển khoản:</strong>
-                    <span className="font-black text-blue-600 bg-blue-50 px-2 py-1 rounded select-all text-right">{paymentCode}</span>
+                    <span className="font-black text-blue-600 bg-blue-50 px-2 py-1 rounded select-all text-right">
+                        {paymentCode}
+                    </span>
                 </p>
             </div>
             <p className="text-xs text-gray-500 mt-4 text-center">

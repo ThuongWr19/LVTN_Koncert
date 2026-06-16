@@ -57,11 +57,7 @@ const EventTicketsPage = () => {
         return () => container.removeEventListener("wheel", handleWheel);
     }, [scale]);
 
-    useEffect(() => {
-        fetchData();
-    }, [eventId]);
-
-    const fetchData = async () => {
+    const fetchData = useCallback(async () => {
         try {
             setLoading(true);
             const eventRes = await eventService.getEventById(eventId);
@@ -96,7 +92,13 @@ const EventTicketsPage = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [eventId]);
+
+    useEffect(() => {
+        fetchData();
+    }, [fetchData]);
+
+
 
     const handleOpenModal = (ticket = null) => {
         if (ticket) {
@@ -302,7 +304,7 @@ const EventTicketsPage = () => {
                 }
             }
         }
-    }, [venueLayout, canvasSize, venueZones, zoneMappings, highlightZoneId]);
+    }, [venueLayout, canvasSize, venueZones, zoneMappings, highlightZoneId, ticketTypes]);
 
     useEffect(() => {
         if (venueLayout) drawSeatmap();

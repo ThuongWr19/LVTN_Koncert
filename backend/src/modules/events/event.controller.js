@@ -375,7 +375,7 @@ export const configureSeating = async (req, res) => {
         const chart = await SeatingChart.findOneAndUpdate(
             { eventId },
             { venueId, externalSeatmapId, backgroundImage },
-            { upsert: true, new: true },
+            { upsert: true, returnDocument: 'after' },
         );
         return res.status(200).json({ success: true, data: { chartId: chart._id } });
     } catch (error) {

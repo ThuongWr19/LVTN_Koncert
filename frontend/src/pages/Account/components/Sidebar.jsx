@@ -14,7 +14,7 @@ const Sidebar = ({ activeTabId, onTabChange }) => {
 					setUnreadCount(response.data.data.unreadCount);
 				}
 			} catch (error) {
-				
+				console.error("Failed to fetch unread count:", error);
 			}
 		};
 		

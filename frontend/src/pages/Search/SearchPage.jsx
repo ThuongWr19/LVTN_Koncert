@@ -70,14 +70,15 @@ const SearchPage = () => {
     }, []);
 
     // Sync state with URL params if they change externally (e.g. from Navbar)
+    const urlKeyword = searchParams.get("keyword") || "";
     useEffect(() => {
-        const urlKeyword = searchParams.get("keyword") || "";
         if (urlKeyword !== keyword && urlKeyword !== searchTerm) {
             setKeyword(urlKeyword);
             setSearchTerm(urlKeyword);
             setPage(1);
         }
-    }, [searchParams.get("keyword")]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [urlKeyword]);
 
     // Auto-search when typing with debounce
     useEffect(() => {
