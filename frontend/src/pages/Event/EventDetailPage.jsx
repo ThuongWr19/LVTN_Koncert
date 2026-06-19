@@ -293,6 +293,25 @@ const EventDetailPage = () => {
                             </div>
                         </section>
 
+                        {/* Sơ đồ sân khấu */}
+                        {event.seatmapImage && (
+                            <section className="bg-white rounded-3xl p-8 md:p-10 border border-gray-100 shadow-sm">
+                                <h2 className="text-2xl font-black text-gray-900 mb-6 flex items-center gap-3">
+                                    <span className="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center">
+                                        <MapPin className="w-5 h-5 text-[#1F7A54]" />
+                                    </span>
+                                    Sơ đồ sân khấu
+                                </h2>
+                                <div className="w-full rounded-2xl overflow-hidden border border-gray-200">
+                                    <img
+                                        src={event.seatmapImage}
+                                        alt="Sơ đồ sân khấu"
+                                        className="w-full object-cover"
+                                    />
+                                </div>
+                            </section>
+                        )}
+
                         {/* Artists */}
                         {artists.length > 0 && (
                             <section className="bg-white rounded-3xl p-8 md:p-10 border border-gray-100 shadow-sm">

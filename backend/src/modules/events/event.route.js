@@ -28,10 +28,10 @@ import { verifyToken } from "../../middleware/middleware.js";
 const router = express.Router();
 
 router.get("/", verifyToken, role(["owner", "manager", "staff"]), getOrgEvents);
-router.post("/", verifyToken, role(["owner", "manager"]), uploadEvent.single("image"), createEvent);
+router.post("/", verifyToken, role(["owner", "manager"]), uploadEvent.fields([{ name: "image", maxCount: 1 }, { name: "seatmapImage", maxCount: 1 }]), createEvent);
 
 router.get("/:eventId", verifyToken, checkEventPermission("manager"), getEventDetail);
-router.put("/:eventId", verifyToken, checkEventPermission("manager"), uploadEvent.single("image"), updateEvent);
+router.put("/:eventId", verifyToken, checkEventPermission("manager"), uploadEvent.fields([{ name: "image", maxCount: 1 }, { name: "seatmapImage", maxCount: 1 }]), updateEvent);
 
 router.post("/:eventId/ticket-types", verifyToken, checkEventPermission("manager"), createTicketType);
 router.put("/:eventId/ticket-types/:ticketTypeId", verifyToken, checkEventPermission("manager"), updateTicketType);

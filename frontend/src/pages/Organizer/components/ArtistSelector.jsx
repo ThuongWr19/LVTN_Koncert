@@ -128,6 +128,9 @@ const ArtistSelector = ({ selectedArtists = [], onChange }) => {
                     type="text"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
+                    onKeyDown={(e) => {
+                        if (e.key === "Enter") e.preventDefault();
+                    }}
                     placeholder="Tìm kiếm hoặc nhập tên nghệ sĩ mới..."
                     className="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-[#2EB87E]/20 focus:border-[#2EB87E] text-sm transition-all"
                 />
@@ -203,29 +206,35 @@ const ArtistSelector = ({ selectedArtists = [], onChange }) => {
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
-                        <form onSubmit={handleAddNewArtist} className="p-6 space-y-4">
+                        <div className="p-6 space-y-4">
                             <div>
                                 <label className="block text-sm font-semibold mb-1">Tên nghệ sĩ *</label>
-                                <input 
-                                    type="text" 
+                                <input
+                                    type="text"
                                     value={newArtistData.name}
-                                    onChange={(e) => setNewArtistData({...newArtistData, name: e.target.value})}
+                                    onChange={(e) => setNewArtistData({ ...newArtistData, name: e.target.value })}
+                                    onKeyDown={(e) => {
+                                        if (e.key === "Enter") {
+                                            e.preventDefault();
+                                            handleAddNewArtist(e);
+                                        }
+                                    }}
                                     className="w-full border border-gray-300 rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-[#1F7A54]"
                                     required
                                 />
                             </div>
                             <div>
                                 <label className="block text-sm font-semibold mb-1">Mô tả nghệ sĩ</label>
-                                <textarea 
+                                <textarea
                                     value={newArtistData.description}
-                                    onChange={(e) => setNewArtistData({...newArtistData, description: e.target.value})}
+                                    onChange={(e) => setNewArtistData({ ...newArtistData, description: e.target.value })}
                                     className="w-full border border-gray-300 rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-[#1F7A54]"
                                     rows="3"
                                 ></textarea>
                             </div>
                             <div>
                                 <label className="block text-sm font-semibold mb-1">Ảnh đại diện</label>
-                                <div 
+                                <div
                                     onClick={() => fileInputRef.current?.click()}
                                     className="border-2 border-dashed border-gray-300 rounded-xl p-4 flex flex-col items-center justify-center cursor-pointer hover:bg-gray-50 relative overflow-hidden h-32"
                                 >
@@ -237,10 +246,10 @@ const ArtistSelector = ({ selectedArtists = [], onChange }) => {
                                             <span className="text-xs text-gray-500">Nhấn để tải ảnh lên</span>
                                         </>
                                     )}
-                                    <input 
-                                        type="file" 
+                                    <input
+                                        type="file"
                                         ref={fileInputRef}
-                                        className="hidden" 
+                                        className="hidden"
                                         accept="image/*"
                                         onChange={(e) => {
                                             if (e.target.files && e.target.files[0]) {
@@ -252,11 +261,11 @@ const ArtistSelector = ({ selectedArtists = [], onChange }) => {
                             </div>
                             <div className="flex gap-3 pt-2">
                                 <button type="button" onClick={() => setShowModal(false)} className="w-1/2 py-2 bg-gray-100 rounded-lg font-semibold text-gray-700 hover:bg-gray-200">Hủy</button>
-                                <button type="submit" disabled={!newArtistData.name.trim() || isCreating} className="w-1/2 py-2 bg-[#1F7A54] rounded-lg font-semibold text-white hover:bg-[#155d3e] disabled:opacity-50">
+                                <button type="button" onClick={handleAddNewArtist} disabled={!newArtistData.name.trim() || isCreating} className="w-1/2 py-2 bg-[#1F7A54] rounded-lg font-semibold text-white hover:bg-[#155d3e] disabled:opacity-50">
                                     {isCreating ? 'Đang tạo...' : 'Tạo mới'}
                                 </button>
                             </div>
-                        </form>
+                        </div>
                     </div>
                 </div>
             )}

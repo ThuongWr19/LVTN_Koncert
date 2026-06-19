@@ -49,7 +49,6 @@ const SeatmapDesigner = () => {
                             setSeatGap(layout.seatGap || 6);
                             setReservedSeats(layout.reservedSeats || []);
                             setDisabledSeats(layout.disabledSeats || []);
-                            // Đọc zones, bỏ qua ticketTypeId nếu có (dữ liệu cũ)
                             const rawZones = layout.zones || [];
                             setZones(
                                 rawZones.map(({ id, name, color, rows, cols }) => ({

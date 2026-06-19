@@ -11,6 +11,7 @@ const eventSchema = new mongoose.Schema({
     startDate: { type: Date, required: true },
     endDate: { type: Date, required: true },
     imageUrl: String,
+    seatmapImage: String,
     visibility: { type: String, enum: ["public", "unlisted"], default: "public" },
     status: {
         type: String,

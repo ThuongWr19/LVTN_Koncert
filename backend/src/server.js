@@ -64,19 +64,17 @@ import { Server } from "socket.io";
 import { setupSocketHandlers } from "./socket.js";
 
 const server = http.createServer(app);
-const io = new Server(server, {
-    cors: { origin: true, credentials: true }
-});
+const io = new Server(server, { cors: { origin: true, credentials: true } });
 
 app.set("io", io);
-global.io = io; 
+global.io = io;
 setupSocketHandlers(io);
 
 connectDB().then(() => {
     server.listen(PORT, "0.0.0.0", () => {
         console.log(`Backend link: http://localhost:${PORT}`);
         console.log(`Swagger docs: http://localhost:${PORT}/api-docs`);
-        
+
         // Bắt đầu chạy cron job tự động giải phóng ghế
         startOrderCronJob();
     });

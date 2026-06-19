@@ -61,6 +61,11 @@ export const adminService = {
         return response.data;
     },
 
+    toggleEventFeatured: async (eventId, isFeatured) => {
+        const response = await axiosInstance.put(`/admin/events/${eventId}/featured`, { isFeatured });
+        return response.data;
+    },
+
     getVenues: async (params = {}) => {
         const response = await axiosInstance.get("/admin/venues", { params });
         return response.data;
