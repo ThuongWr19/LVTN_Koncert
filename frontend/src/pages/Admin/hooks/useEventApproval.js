@@ -2,13 +2,11 @@ import { useState, useEffect } from "react";
 import { adminService } from "../../../services/adminService.js";
 
 export const useEventApproval = (defaultTab) => {
-	// 1. Quản lý State dữ liệu
 	const [events, setEvents] = useState([]);
 	const [statusFilter, setStatusFilter] = useState(defaultTab);
 	const [searchTerm, setSearchTerm] = useState("");
 	const [error, setError] = useState(null);
 
-	// 2. Quản lý State Modal
 	const [rejectModalOpen, setRejectModalOpen] = useState(false);
 	const [suspendModalOpen, setSuspendModalOpen] = useState(false);
 	const [detailModalOpen, setDetailModalOpen] = useState(false);
@@ -16,7 +14,6 @@ export const useEventApproval = (defaultTab) => {
 	const [rejectReason, setRejectReason] = useState("");
 	const [suspendReason, setSuspendReason] = useState("");
 
-	// 3. Logic Gọi API
 	useEffect(() => {
 		const fetchEvents = async () => {
 			try {
@@ -49,14 +46,12 @@ export const useEventApproval = (defaultTab) => {
 		fetchEvents();
 	}, []);
 
-	// 4. Logic Lọc dữ liệu
 	const filteredEvents = events.filter((ev) => {
 		const matchesSearch = ev.name.toLowerCase().includes(searchTerm.toLowerCase()) || ev.organizer.toLowerCase().includes(searchTerm.toLowerCase());
 		const matchesStatus = statusFilter === "All" || ev.status.toLowerCase() === statusFilter.toLowerCase();
 		return matchesSearch && matchesStatus;
 	});
 
-	// 5. Các hàm hành động (Actions)
 	const handleApprove = async (event) => {
 		try {
 			await adminService.approveEvent(event.id, true);
@@ -132,7 +127,6 @@ export const useEventApproval = (defaultTab) => {
 		}
 	};
 
-	// 6. Trả dữ liệu ra cho Giao diện sử dụng
 	return {
 		filteredEvents,
 		statusFilter,

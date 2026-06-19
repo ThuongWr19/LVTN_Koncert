@@ -79,9 +79,7 @@ const DashboardPage = () => {
 				<p className="text-sm text-gray-500 mt-1">Số liệu thống kê hoạt động của toàn sàn</p>
 			</div>
 
-			{/* Metric Cards */}
 			<div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-				{/* Card 1 */}
 				<div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
 					<div className="flex items-center justify-between mb-2">
 						<h3 className="text-sm font-medium text-gray-500">Tổng người dùng</h3>
@@ -99,7 +97,6 @@ const DashboardPage = () => {
 					</div>
 				</div>
 
-				{/* Card 2 */}
 				<div
 					onClick={() => navigate("/admin/events?tab=pending")}
 					className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm cursor-pointer hover:border-yellow-400 hover:shadow-md transition-all group">
@@ -110,8 +107,6 @@ const DashboardPage = () => {
 					<p className="text-2xl font-bold text-gray-800 group-hover:text-yellow-600">{stats.events.pending}</p>
 					<p className="text-xs text-gray-500 mt-2">Đang chờ xử lý</p>
 				</div>
-
-				{/* Card 3 */}
 				<div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
 					<div className="flex items-center justify-between mb-2">
 						<h3 className="text-sm font-medium text-gray-500">Sự kiện hoạt động</h3>
@@ -121,7 +116,6 @@ const DashboardPage = () => {
 					<p className="text-xs text-gray-500 mt-2">Đang public trên sàn</p>
 				</div>
 
-				{/* Card 4 */}
 				<div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
 					<div className="flex items-center justify-between mb-2">
 						<h3 className="text-sm font-medium text-gray-500">Sự kiện đình chỉ</h3>
@@ -131,7 +125,6 @@ const DashboardPage = () => {
 					<p className="text-xs text-gray-500 mt-2">Vi phạm / Bị khóa</p>
 				</div>
 
-				{/* Card 5 */}
 				<div
 					onClick={() => navigate("/admin/organizers")}
 					className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm cursor-pointer hover:border-purple-400 hover:shadow-md transition-all group">
@@ -143,8 +136,6 @@ const DashboardPage = () => {
 					<p className="text-xs text-gray-500 mt-2">Đơn xin làm BTC</p>
 				</div>
 			</div>
-
-			{/* Analysis Area */}
 			<div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 				<div className="lg:col-span-1 bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col min-h-75">
 					<h3 className="text-lg font-semibold text-gray-800 mb-4">Tỷ lệ Người dùng</h3>

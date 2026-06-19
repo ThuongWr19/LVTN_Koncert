@@ -1,6 +1,6 @@
 version: "3"
 agent:
-    authtoken: 3F7RkRtDUOAPnAisSOgxgqqCPDI_4meTZkt4VWskpUkuw5mef
+    authtoken: 3F8epcxpB5yfw4ReNSwMT70wSLj_26oqPkWhJiwmHvR6pcn9Z
 tunnels:
   backend:
     proto: http
