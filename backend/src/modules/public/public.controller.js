@@ -127,7 +127,7 @@ export const getEventDetail = async (req, res) => {
                 const rowLabel = rowMap[s.rowId.toString()];
                 if (!rowLabel) return null;
                 const rowIdx = rowLabel.charCodeAt(0) - 65;
-                const colIdx = parseInt(s.label.substring(1)) - 1;
+                const colIdx = parseInt(isNaN(s.label.charAt(0)) ? s.label.substring(1) : s.label) - 1;
                 return {
                     id: `${rowIdx}_${colIdx}`,
                     status: s.status,

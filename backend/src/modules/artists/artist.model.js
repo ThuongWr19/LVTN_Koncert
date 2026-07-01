@@ -5,6 +5,9 @@ const artistSchema = new mongoose.Schema(
 		name: { type: String, required: true, unique: true },
 		description: { type: String },
 		imageUrl: String,
+		status: { type: String, enum: ["pending", "approved", "rejected"], default: "approved" },
+		requestedBy: { type: mongoose.Schema.Types.ObjectId, ref: "Organization" },
+		rejectionReason: { type: String }
 	},
 	{ timestamps: true },
 );

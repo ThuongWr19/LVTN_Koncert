@@ -120,17 +120,12 @@ export const createEvent = async (req, res) => {
                             name: { $regex: `^${art.name.trim()}$`, $options: "1" },
                         }).session(session);
                         if (!artist) {
-                            const [newArtist] = await Artist.create(
-                                [
-                                    {
-                                        name: art.name.trim(),
-                                        description: art.description || "",
-                                        imageUrl: art.imageUrl || "",
-                                    },
-                                ],
-                                { session },
-                            );
-                            artist = newArtist;
+                            await session.abortTransaction();
+                            session.endSession();
+                            return res.status(400).json({
+                                success: false,
+                                message: `Nghệ sĩ '${art.name}' chưa có trên hệ thống. Vui lòng gửi yêu cầu thêm nghệ sĩ cho Admin duyệt trước khi sử dụng.`,
+                            });
                         }
                     }
                     if (artist)
@@ -206,17 +201,12 @@ export const updateEvent = async (req, res) => {
                             name: { $regex: `^${art.name.trim()}$`, $options: "1" },
                         }).session(session);
                         if (!artist) {
-                            const [newArtist] = await Artist.create(
-                                [
-                                    {
-                                        name: art.name.trim(),
-                                        description: art.description || "",
-                                        imageUrl: art.imageUrl || "",
-                                    },
-                                ],
-                                { session },
-                            );
-                            artist = newArtist;
+                            await session.abortTransaction();
+                            session.endSession();
+                            return res.status(400).json({
+                                success: false,
+                                message: `Nghệ sĩ '${art.name}' chưa có trên hệ thống. Vui lòng gửi yêu cầu thêm nghệ sĩ cho Admin duyệt trước khi sử dụng.`,
+                            });
                         }
                     }
                     if (artist) {

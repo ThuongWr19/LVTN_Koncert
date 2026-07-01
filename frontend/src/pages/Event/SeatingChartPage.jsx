@@ -8,14 +8,8 @@ import Button from "../../components/common/Button";
 import { io } from "socket.io-client";
 import { API_BASE_URL } from "../../utils/constants";
 
-// Lấy link gốc từ cấu hình chung (Cắt bỏ chữ "/api" ở cuối)
 const SOCKET_URL = API_BASE_URL.replace("/api", "");
-
-// Khởi tạo kết nối Socket ngoài component để tránh re-render liên tục
-const socket = io(SOCKET_URL, {
-    withCredentials: true,
-    autoConnect: false // Sẽ chủ động connect trong useEffect
-});
+const socket = io(SOCKET_URL, { withCredentials: true, autoConnect: false });
 
 const SeatingChartPage = () => {
     const { id } = useParams();
@@ -56,7 +50,9 @@ const SeatingChartPage = () => {
 
     useEffect(() => {
         document.body.style.backgroundColor = "#0A0E17";
-        return () => { document.body.style.backgroundColor = ""; };
+        return () => {
+            document.body.style.backgroundColor = "";
+        };
     }, []);
 
     useEffect(() => {
@@ -79,16 +75,10 @@ const SeatingChartPage = () => {
                         });
                     }
 
-                    setSections(
-                        (data.sections || []).map((s) => ({
-                            ...s,
-                            rows: s.rows || [],
-                            cols: s.cols || [],
-                        }))
-                    );
+                    setSections((data.sections || []).map((s) => ({ ...s, rows: s.rows || [], cols: s.cols || [] })));
 
                     const seatsMap = {};
-                    (data.seats || []).forEach(s => {
+                    (data.seats || []).forEach((s) => {
                         seatsMap[s.id] = s;
                     });
                     setDbSeats(seatsMap);
@@ -103,19 +93,12 @@ const SeatingChartPage = () => {
         fetchData();
     }, [id, navigate]);
 
-    // Socket.io - Lắng nghe thay đổi trạng thái ghế realtime
     useEffect(() => {
         socket.connect();
 
         socket.on("seat_status_changed", (data) => {
             if (data.eventId === id) {
-                setDbSeats((prev) => ({
-                    ...prev,
-                    [data.seatId]: {
-                        ...prev[data.seatId],
-                        status: data.status
-                    }
-                }));
+                setDbSeats((prev) => ({ ...prev, [data.seatId]: { ...prev[data.seatId], status: data.status } }));
             }
         });
 
@@ -125,25 +108,25 @@ const SeatingChartPage = () => {
                     const res = await publicService.getEventDetail(id);
                     if (res.data?.success) {
                         const seatsMap = {};
-                        (res.data.data.seats || []).forEach(s => {
+                        (res.data.data.seats || []).forEach((s) => {
                             seatsMap[s.id] = s;
                         });
-                        setDbSeats(seatsMap); 
-                        
-                        // Tự động xóa ghế khỏi giỏ hàng nếu ghế đã bị hệ thống release về "available"
-                        setSelectedSeats(prev => {
+                        setDbSeats(seatsMap);
+                        setSelectedSeats((prev) => {
                             let hasRemoved = false;
-                            const newSelected = prev.filter(seat => {
+                            const newSelected = prev.filter((seat) => {
                                 const newStatus = seatsMap[seat.seatId]?.status;
                                 if (newStatus === "available") {
                                     hasRemoved = true;
-                                    return false; // Bỏ ghế này
+                                    return false;
                                 }
                                 return true;
                             });
-                            
+
                             if (hasRemoved) {
-                                toast.error("Một số ghế trong giỏ hàng đã hết thời gian giữ và bị huỷ!", { duration: 4000 });
+                                toast.error("Một số ghế trong giỏ hàng đã hết thời gian giữ và bị huỷ!", {
+                                    duration: 4000,
+                                });
                             }
                             return newSelected;
                         });
@@ -155,16 +138,12 @@ const SeatingChartPage = () => {
         });
 
         socket.on("hold_success", (data) => {
-            toast.success(`Giữ ghế thành công! Bạn có 1 phút để thanh toán.`, { duration: 2000 });
-            setDbSeats((prev) => ({
-                ...prev,
-                [data.seatId]: { ...prev[data.seatId], status: "held" }
-            }));
+            toast.success(`Giữ ghế thành công! Bạn có 10 phút để thanh toán.`, { duration: 2000 });
+            setDbSeats((prev) => ({ ...prev, [data.seatId]: { ...prev[data.seatId], status: "held" } }));
         });
 
         socket.on("hold_failed", (data) => {
-            // Xoá ghế khỏi danh sách đang chọn vì bị người khác lấy mất
-            setSelectedSeats((prev) => prev.filter(s => s.seatId !== data.seatId));
+            setSelectedSeats((prev) => prev.filter((s) => s.seatId !== data.seatId));
             toast.error(data.message, { duration: 3000 });
         });
 
@@ -176,9 +155,12 @@ const SeatingChartPage = () => {
         };
     }, [id]);
 
-    const getSectionForSeat = (row, col) => {
-        return sections.find((sec) => sec.rows.includes(row) && sec.cols.includes(col));
-    };
+    const getSectionForSeat = useCallback(
+        (row, col) => {
+            return sections.find((sec) => sec.rows.includes(row) && sec.cols.includes(col));
+        },
+        [sections],
+    );
 
     const getTicketTypeForSeat = (row, col) => {
         const section = getSectionForSeat(row, col);
@@ -187,47 +169,73 @@ const SeatingChartPage = () => {
         return ticketTypes.find((tt) => tt._id?.toString() === ttId || tt._id === ttId) || null;
     };
 
-    // Thuật toán kiểm tra ghế lẻ (Orphan Seat Algorithm)
-    const checkOrphanSeat = (row, section, newSelectedSeatIds) => {
-        if (!section || !section.cols) return true;
-        
-        // Sắp xếp các cột theo thứ tự từ trái qua phải
-        const sortedCols = [...section.cols].sort((a, b) => a - b);
-        let rowString = ""; // Loại bỏ bức tường 2 bên để cho phép chừa ghế ngoài cùng
 
-        const { reservedSeats = [], disabledSeats = [] } = seatingLayout || {};
 
-        for (const c of sortedCols) {
-            const sId = `${row}_${c}`;
-            const dbSeat = dbSeats[sId];
-            
-            // Nếu ghế không tồn tại (chỗ trống/lối đi) -> Bỏ qua, không coi là tường để tránh lỗi "ghế lẻ" qua lối đi
-            if (!dbSeat) {
-                continue;
+    const getOrphanSeatsCausedByMe = useCallback(() => {
+        const causedOrphans = [];
+        const mySeatIds = selectedSeats.map((s) => s.seatId);
+
+        sections.forEach((section) => {
+            const { rows, cols } = section;
+            const sortedCols = [...cols].sort((a, b) => a - b);
+            const { reservedSeats = [], disabledSeats = [] } = seatingLayout || {};
+
+            for (const row of rows) {
+                let rowString = "";
+                let colMap = [];
+                for (const c of sortedCols) {
+                    const sId = `${row}_${c}`;
+                    const dbSeat = dbSeats[sId];
+                    if (!dbSeat) {
+                        rowString += "x"; // non-existent
+                        colMap.push(null);
+                        continue;
+                    }
+
+                    const isSelectedByMe = mySeatIds.includes(sId);
+                    const seatStatus = dbSeat.status || "available";
+
+                    const isOccupied =
+                        isSelectedByMe ||
+                        seatStatus === "sold" ||
+                        seatStatus === "held" ||
+                        seatStatus === "reserved" ||
+                        seatStatus === "unavailable" ||
+                        disabledSeats.includes(sId) ||
+                        reservedSeats.includes(sId);
+
+                    rowString += isOccupied ? "1" : "0";
+                    colMap.push(sId);
+                }
+
+                // Find orphans
+                for (let i = 0; i < rowString.length; i++) {
+                    if (rowString[i] === "0") {
+                        const leftIsBoundaryOrOccupied = i === 0 || rowString[i - 1] === "1" || rowString[i - 1] === "x";
+                        const rightIsBoundaryOrOccupied =
+                            i === rowString.length - 1 || rowString[i + 1] === "1" || rowString[i + 1] === "x";
+
+                        if (leftIsBoundaryOrOccupied && rightIsBoundaryOrOccupied) {
+                            const orphanSeatId = colMap[i];
+                            if (orphanSeatId) {
+                                // Check if this orphan is adjacent to any of MY selected seats
+                                const leftSeatId = i > 0 ? colMap[i - 1] : null;
+                                const rightSeatId = i < rowString.length - 1 ? colMap[i + 1] : null;
+
+                                if (
+                                    (leftSeatId && mySeatIds.includes(leftSeatId)) ||
+                                    (rightSeatId && mySeatIds.includes(rightSeatId))
+                                ) {
+                                    causedOrphans.push(orphanSeatId);
+                                }
+                            }
+                        }
+                    }
+                }
             }
-
-            const isSelectedByMe = newSelectedSeatIds.includes(sId);
-            const seatStatus = dbSeat.status || "available";
-            
-            const isOccupied = 
-                isSelectedByMe || 
-                seatStatus === "sold" || 
-                seatStatus === "held" || 
-                seatStatus === "reserved" || 
-                seatStatus === "unavailable" || 
-                disabledSeats.includes(sId) || 
-                reservedSeats.includes(sId);
-
-            rowString += isOccupied ? "1" : "0";
-        }
-
-        // Nếu chuỗi có chứa "101", tức là có đúng 1 ghế trống bị kẹt giữa 2 người
-        if (rowString.includes("101")) {
-            return false; // Phát hiện ghế lẻ
-        }
-        
-        return true; // Hợp lệ
-    };
+        });
+        return causedOrphans;
+    }, [selectedSeats, dbSeats, sections, seatingLayout]);
 
     const drawSeatmap = useCallback(() => {
         const canvas = canvasRef.current;
@@ -261,11 +269,11 @@ const SeatingChartPage = () => {
                 const x = minCol * (seatSize + seatGap) + seatGap;
                 const y = minRow * (seatSize + seatGap) + seatGap;
                 ctx.font = `bold ${Math.max(9, seatSize / 4.5)}px Arial`;
-                
+
                 const ttId = section.ticketTypeId?._id?.toString() || section.ticketTypeId?.toString();
                 const ticketType = ticketTypes.find((tt) => tt._id?.toString() === ttId || tt._id === ttId);
                 const labelText = ticketType ? `${ticketType.name} - ${section.name}` : section.name;
-                
+
                 const tw = ctx.measureText(labelText).width + 6;
                 ctx.fillStyle = color + "CC";
                 ctx.fillRect(x, y - 15, tw, 15);
@@ -276,15 +284,18 @@ const SeatingChartPage = () => {
             }
         });
 
+        const orphans = getOrphanSeatsCausedByMe();
+        
         for (let row = 0; row < rows; row++) {
             for (let col = 0; col < columns; col++) {
                 const seatId = `${row}_${col}`;
                 const x = col * (seatSize + seatGap) + seatGap;
                 const y = row * (seatSize + seatGap) + seatGap;
                 const isSelected = selectedSeats.some((s) => s.seatId === seatId);
+                const isOrphan = orphans.includes(seatId);
                 const section = getSectionForSeat(row, col);
                 const hasSection = !!section;
-                
+
                 const dbSeat = dbSeats[seatId];
                 const seatStatus = dbSeat?.status || "available";
                 const isSold = seatStatus === "sold";
@@ -294,7 +305,10 @@ const SeatingChartPage = () => {
                 const isDisabled = disabledSeats.includes(seatId) || seatStatus === "unavailable";
 
                 let bgColor, textColor;
-                if (isReserved || isSold) {
+                if (isSelected) {
+                    bgColor = "#2EB87E";
+                    textColor = "#fff";
+                } else if (isReserved || isSold) {
                     bgColor = "#ef4444";
                     textColor = "#fff";
                 } else if (isHeld) {
@@ -303,9 +317,6 @@ const SeatingChartPage = () => {
                 } else if (isDisabled) {
                     bgColor = "#374151";
                     textColor = "#6b7280";
-                } else if (isSelected) {
-                    bgColor = "#2EB87E";
-                    textColor = "#fff";
                 } else if (hasSection) {
                     bgColor = section.color + "CC";
                     textColor = "#fff";
@@ -314,10 +325,16 @@ const SeatingChartPage = () => {
                     textColor = "#374151";
                 }
 
-                ctx.lineWidth = isSelected ? 2 : 1;
+                ctx.lineWidth = isSelected || isOrphan ? 2 : 1;
                 ctx.fillStyle = bgColor;
                 ctx.fillRect(x, y, seatSize, seatSize);
-                ctx.strokeStyle = isSelected ? "#ffffff" : (hasSection && !isReserved && !isSold && !isHeld && !isDisabled ? section.color : "#ffffff10");
+                ctx.strokeStyle = isOrphan
+                    ? "#ef4444"
+                    : isSelected
+                    ? "#ffffff"
+                    : hasSection && !isReserved && !isSold && !isHeld && !isDisabled
+                        ? section.color
+                        : "#ffffff10";
                 ctx.strokeRect(x, y, seatSize, seatSize);
 
                 if (hasSection || isReserved || isSold || isHeld || isDisabled) {
@@ -336,7 +353,7 @@ const SeatingChartPage = () => {
                 }
             }
         }
-    }, [seatingLayout, canvasSize, selectedSeats, sections, dbSeats]);
+    }, [seatingLayout, canvasSize, selectedSeats, sections, dbSeats, getSectionForSeat, ticketTypes, getOrphanSeatsCausedByMe]);
 
     useEffect(() => {
         if (seatingLayout) drawSeatmap();
@@ -372,11 +389,26 @@ const SeatingChartPage = () => {
         const { reservedSeats = [], disabledSeats = [] } = seatingLayout;
 
         const dbSeat = dbSeats[id];
+        if (!dbSeat) {
+            toast.error("Ghế này chưa được mở bán !");
+            return;
+        }
         const seatStatus = dbSeat?.status || "available";
 
-        if (reservedSeats.includes(id) || seatStatus === "sold") { toast.error("Ghế này đã có người mua!"); return; }
-        if (seatStatus === "held" || seatStatus === "reserved") { toast.error("Ghế này đang được giữ!"); return; }
-        if (disabledSeats.includes(id) || seatStatus === "unavailable") { toast.error("Ghế này không thể đặt!"); return; }
+        const isSelected = selectedSeats.some((s) => s.seatId === id);
+
+        if (reservedSeats.includes(id) || seatStatus === "sold") {
+            toast.error("Ghế này đã có người mua!");
+            return;
+        }
+        if (!isSelected && (seatStatus === "held" || seatStatus === "reserved")) {
+            toast.error("Ghế này đang được giữ!");
+            return;
+        }
+        if (disabledSeats.includes(id) || seatStatus === "unavailable") {
+            toast.error("Ghế này không thể đặt!");
+            return;
+        }
 
         const ticketType = getTicketTypeForSeat(row, col);
         if (!ticketType) {
@@ -384,22 +416,10 @@ const SeatingChartPage = () => {
             return;
         }
 
-        const isSelected = selectedSeats.some((s) => s.seatId === id);
         const section = getSectionForSeat(row, col);
 
         if (isSelected) {
-            // Kiểm tra xem việc bỏ chọn có tạo ra ghế lẻ không
-            const newSelectedIds = selectedSeats.filter((s) => s.seatId !== id).map(s => s.seatId);
-            if (!checkOrphanSeat(row, section, newSelectedIds)) {
-                toast.error("Không thể bỏ chọn vì sẽ để lại 1 ghế trống lẻ loi!");
-                return;
-            }
-
             setSelectedSeats((prev) => prev.filter((s) => s.seatId !== id));
-            setDbSeats((prev) => ({
-                ...prev,
-                [id]: { ...prev[id], status: "available" }
-            }));
             socket.emit("release_seat", { seatId: id, eventId: event._id, dbSeatId: dbSeat?._id });
         } else {
             const totalChosen = selectedSeats.length;
@@ -408,18 +428,18 @@ const SeatingChartPage = () => {
                 return;
             }
 
-            // Kiểm tra xem việc chọn ghế mới có tạo ra ghế lẻ không
-            const newSelectedIds = [...selectedSeats.map(s => s.seatId), id];
-            if (!checkOrphanSeat(row, section, newSelectedIds)) {
-                toast.error("Không được để trống 1 ghế lẻ loi!");
-                return;
-            }
-
             setSelectedSeats((prev) => [
                 ...prev,
-                { seatId: id, dbSeatId: dbSeat?._id, ticketTypeId: ticketType._id, price: ticketType.price, name: ticketType.name, row, col },
+                {
+                    seatId: id,
+                    dbSeatId: dbSeat?._id,
+                    ticketTypeId: ticketType._id,
+                    price: ticketType.price,
+                    name: ticketType.name,
+                    row,
+                    col,
+                },
             ]);
-            // Gửi yêu cầu giữ ghế lên Backend
             socket.emit("hold_seat", { seatId: id, eventId: event._id, dbSeatId: dbSeat?._id });
         }
     };
@@ -454,8 +474,19 @@ const SeatingChartPage = () => {
 
     const totalPrice = selectedSeats.reduce((sum, s) => sum + s.price, 0);
 
+
     const handleConfirmOrder = () => {
-        if (selectedSeats.length === 0) { toast.error("Vui lòng chọn chỗ ngồi!"); return; }
+        if (selectedSeats.length === 0) {
+            toast.error("Vui lòng chọn chỗ ngồi!");
+            return;
+        }
+
+        const orphans = getOrphanSeatsCausedByMe();
+        if (orphans.length > 0) {
+            toast.error("Bạn đang để lại khoảng trống 1 ghế. Vui lòng chọn thêm để lấp khoảng trống!");
+            return;
+        }
+
         navigate("/checkout", {
             state: {
                 eventId: event._id,
@@ -467,15 +498,24 @@ const SeatingChartPage = () => {
         });
     };
 
-    if (loading) return <div className="mt-32 flex justify-center"><LoadingSpinner /></div>;
+    if (loading)
+        return (
+            <div className="mt-32 flex justify-center">
+                <LoadingSpinner />
+            </div>
+        );
 
     const hasSeatMap = seatingLayout?.rows && seatingLayout?.columns;
 
-    const sectionLegend = sections.map((sec) => {
-        const ttId = sec.ticketTypeId?._id?.toString() || sec.ticketTypeId?.toString();
-        const ticket = ticketTypes.find((t) => t._id?.toString() === ttId || t._id === ttId);
-        return { ...sec, ticket };
-    }).filter((s) => s.ticket);
+    const sectionLegend = sections
+        .map((sec) => {
+            const ttId = sec.ticketTypeId?._id?.toString() || sec.ticketTypeId?.toString();
+            const ticket = ticketTypes.find((t) => t._id?.toString() === ttId || t._id === ttId);
+            return { ...sec, ticket };
+        })
+        .filter((s) => s.ticket);
+
+    const orphans = getOrphanSeatsCausedByMe();
 
     return (
         <div className="min-h-screen bg-[#0A0E17] flex flex-col font-sans text-gray-100">
@@ -498,16 +538,23 @@ const SeatingChartPage = () => {
                     <div className="w-full h-[75vh] bg-[#0F1523] rounded-4xl border border-white/5 shadow-2xl overflow-hidden relative flex flex-col items-center">
                         <div
                             className="absolute inset-0 opacity-10 pointer-events-none"
-                            style={{ backgroundImage: "radial-gradient(rgba(255,255,255,0.3) 1px, transparent 1px)", backgroundSize: "24px 24px" }}
+                            style={{
+                                backgroundImage: "radial-gradient(rgba(255,255,255,0.3) 1px, transparent 1px)",
+                                backgroundSize: "24px 24px",
+                            }}
                         />
                         <div className="absolute top-4 right-4 z-20 flex flex-col gap-2 bg-[#1A2234]/80 backdrop-blur-md p-1.5 rounded-2xl border border-white/10">
-                            <button onClick={() => handleZoom("in")} className="p-2.5 hover:bg-white/10 rounded-xl"><ZoomIn /></button>
-                            <button onClick={() => handleZoom("out")} className="p-2.5 hover:bg-white/10 rounded-xl"><ZoomOut /></button>
+                            <button onClick={() => handleZoom("in")} className="p-2.5 hover:bg-white/10 rounded-xl">
+                                <ZoomIn />
+                            </button>
+                            <button onClick={() => handleZoom("out")} className="p-2.5 hover:bg-white/10 rounded-xl">
+                                <ZoomOut />
+                            </button>
                         </div>
                         <div className="absolute top-4 left-4 z-20 flex items-center gap-2 bg-[#1A2234]/80 backdrop-blur-md px-4 py-2.5 rounded-xl border border-white/10 text-xs font-bold">
                             <Move className="w-4 h-4 text-[#2EB87E]" /> Kéo thả để di chuyển
                         </div>
-                        <div className="mt-8 w-full max-w-xl bg-gradient-to-b from-[#2EB87E]/20 to-transparent text-[#2EB87E] text-center py-4 rounded-b-3xl font-black tracking-[0.3em] text-xs md:text-sm border-t-2 border-[#2EB87E]">
+                        <div className="mt-8 w-full max-w-xl bg-linear-to-b from-[#2EB87E]/20 to-transparent text-[#2EB87E] text-center py-4 rounded-b-3xl font-black tracking-[0.3em] text-xs md:text-sm border-t-2 border-[#2EB87E]">
                             SÂN KHẤU / STAGE
                         </div>
                         <div className="flex-1 w-full relative flex justify-center items-center">
@@ -531,35 +578,48 @@ const SeatingChartPage = () => {
                                     >
                                         <canvas
                                             ref={canvasRef}
-                                            style={{ display: "block", width: canvasSize.width, height: canvasSize.height }}
+                                            style={{
+                                                display: "block",
+                                                width: canvasSize.width,
+                                                height: canvasSize.height,
+                                            }}
                                         />
                                     </div>
                                 </div>
                             ) : (
-                                <div className="text-gray-400 text-center p-8">
-                                    Sự kiện này chưa có sơ đồ ghế ngồi.
-                                </div>
+                                <div className="text-gray-400 text-center p-8">Sự kiện này chưa có sơ đồ ghế ngồi.</div>
                             )}
                         </div>
                         {hoveredSeat && (
                             <div className="absolute bottom-20 left-1/2 -translate-x-1/2 z-30 bg-[#1A2234] border border-white/20 rounded-xl px-4 py-2.5 text-sm shadow-xl pointer-events-none">
                                 <p className="font-bold text-white">
-                                    Ghế <span className="text-[#2EB87E]">{String.fromCharCode(65 + hoveredSeat.row)}{hoveredSeat.col + 1}</span>
+                                    Ghế{" "}
+                                    <span className="text-[#2EB87E]">
+                                        {String.fromCharCode(65 + hoveredSeat.row)}
+                                        {hoveredSeat.col + 1}
+                                    </span>
                                 </p>
                                 <p className="text-gray-300 text-xs mt-0.5">
-                                    {hoveredSeat.ticketType.name} — <span className="text-[#2EB87E] font-bold">{hoveredSeat.ticketType.price.toLocaleString()}đ</span>
+                                    {hoveredSeat.ticketType.name} —{" "}
+                                    <span className="text-[#2EB87E] font-bold">
+                                        {hoveredSeat.ticketType.price.toLocaleString()}đ
+                                    </span>
                                 </p>
                             </div>
                         )}
                         <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex flex-wrap justify-center gap-3 md:gap-5 text-[10px] md:text-xs font-bold text-gray-300 bg-[#1A2234]/90 backdrop-blur-xl px-5 md:px-6 py-3 rounded-2xl shadow-2xl border border-white/10 z-20 max-w-[90%]">
                             {sectionLegend.map((sec) => (
                                 <div key={sec._id || sec.name} className="flex items-center gap-1.5">
-                                    <div className="w-3.5 h-3.5 rounded-sm shadow" style={{ backgroundColor: sec.color }}></div>
+                                    <div
+                                        className="w-3.5 h-3.5 rounded-sm shadow"
+                                        style={{ backgroundColor: sec.color }}
+                                    ></div>
                                     {sec.ticket.name} - {sec.name} ({sec.ticket.price.toLocaleString()}đ)
                                 </div>
                             ))}
                             <div className="flex items-center gap-1.5">
-                                <div className="w-3.5 h-3.5 rounded-sm bg-[#2EB87E] border border-white"></div> Đang chọn
+                                <div className="w-3.5 h-3.5 rounded-sm bg-[#2EB87E] border border-white"></div> Đang
+                                chọn
                             </div>
                             <div className="flex items-center gap-1.5">
                                 <div className="w-3.5 h-3.5 rounded-sm bg-[#ef4444]"></div> Đã bán
@@ -568,12 +628,13 @@ const SeatingChartPage = () => {
                                 <div className="w-3.5 h-3.5 rounded-sm bg-[#f59e0b]"></div> Đang giữ
                             </div>
                             <div className="flex items-center gap-1.5">
-                                <div className="w-3.5 h-3.5 rounded-sm bg-[#374151] border border-white/10"></div> Không bán
+                                <div className="w-3.5 h-3.5 rounded-sm bg-[#374151] border border-white/10"></div> Không
+                                bán
                             </div>
                         </div>
                     </div>
                 </div>
-                <div className="bg-[#0A0E17] border-t xl:border-t-0 xl:border-l border-white/10 p-6 md:p-8 flex flex-col justify-between h-[calc(100vh-73px)] sticky top-[73px] shadow-2xl z-30">
+                <div className="bg-[#0A0E17] border-t xl:border-t-0 xl:border-l border-white/10 p-6 md:p-8 flex flex-col justify-between h-[calc(100vh-73px)] sticky top-18.25 shadow-2xl z-30">
                     <div className="flex-1 overflow-hidden flex flex-col">
                         <div className="flex items-center justify-between pb-5 border-b border-white/10 mb-6">
                             <div className="flex items-center gap-3">
@@ -582,15 +643,20 @@ const SeatingChartPage = () => {
                                 </div>
                                 <div>
                                     <h3 className="text-lg font-black text-white">Giỏ hàng</h3>
-                                    <p className="text-[11px] uppercase text-gray-400">Đã chọn {selectedSeats.length} vé</p>
+                                    <p className="text-[11px] uppercase text-gray-400">
+                                        Đã chọn {selectedSeats.length} vé
+                                    </p>
                                 </div>
                             </div>
                             {selectedSeats.length > 0 && (
                                 <button
                                     onClick={() => {
-                                        selectedSeats.forEach(s => {
-                                            setDbSeats((prev) => ({ ...prev, [s.seatId]: { ...prev[s.seatId], status: "available" } }));
-                                            socket.emit("release_seat", { seatId: s.seatId, eventId: event._id, dbSeatId: s.dbSeatId });
+                                        selectedSeats.forEach((s) => {
+                                            socket.emit("release_seat", {
+                                                seatId: s.seatId,
+                                                eventId: event._id,
+                                                dbSeatId: s.dbSeatId,
+                                            });
                                         });
                                         setSelectedSeats([]);
                                     }}
@@ -606,13 +672,25 @@ const SeatingChartPage = () => {
                                     <Info className="w-3 h-3" /> Hạng vé
                                 </p>
                                 {sectionLegend.map((sec) => (
-                                    <div key={sec._id || sec.name} className="flex items-center gap-2.5 p-2.5 bg-[#1A2234] rounded-xl border border-white/5">
-                                        <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: sec.color }}></div>
+                                    <div
+                                        key={sec._id || sec.name}
+                                        className="flex items-center gap-2.5 p-2.5 bg-[#1A2234] rounded-xl border border-white/5"
+                                    >
+                                        <div
+                                            className="w-3 h-3 rounded-full shrink-0"
+                                            style={{ backgroundColor: sec.color }}
+                                        ></div>
                                         <div className="flex-1 min-w-0">
-                                            <p className="text-sm font-bold text-white">{sec.ticket.name} - {sec.name}</p>
-                                            <p className="text-[10px] text-gray-400">{sec.rows.length * sec.cols.length} ghế</p>
+                                            <p className="text-sm font-bold text-white">
+                                                {sec.ticket.name} - {sec.name}
+                                            </p>
+                                            <p className="text-[10px] text-gray-400">
+                                                {sec.rows.length * sec.cols.length} ghế
+                                            </p>
                                         </div>
-                                        <p className="text-[#2EB87E] font-bold text-sm">{sec.ticket.price.toLocaleString()}đ</p>
+                                        <p className="text-[#2EB87E] font-bold text-sm">
+                                            {sec.ticket.price.toLocaleString()}đ
+                                        </p>
                                     </div>
                                 ))}
                             </div>
@@ -634,9 +712,12 @@ const SeatingChartPage = () => {
                                     >
                                         <div>
                                             <p className="font-bold text-white text-sm">
-                                                Ghế <span className="text-[#2EB87E]">{`${String.fromCharCode(65 + seat.row)}${seat.col + 1}`}</span>
+                                                Ghế{" "}
+                                                <span className="text-[#2EB87E]">{`${String.fromCharCode(65 + seat.row)}${seat.col + 1}`}</span>
                                             </p>
-                                            <p className="text-[10px] font-bold text-gray-300 mt-1.5 bg-white/5 inline-block px-2 py-0.5 rounded-md">{seat.name}</p>
+                                            <p className="text-[10px] font-bold text-gray-300 mt-1.5 bg-white/5 inline-block px-2 py-0.5 rounded-md">
+                                                {seat.name}
+                                            </p>
                                         </div>
                                         <div className="flex items-center gap-3">
                                             <p className="font-black text-white group-hover:text-[#2EB87E] transition-colors">
@@ -644,9 +725,14 @@ const SeatingChartPage = () => {
                                             </p>
                                             <button
                                                 onClick={() => {
-                                                    setSelectedSeats((prev) => prev.filter((s) => s.seatId !== seat.seatId));
-                                                    setDbSeats((prev) => ({ ...prev, [seat.seatId]: { ...prev[seat.seatId], status: "available" } }));
-                                                    socket.emit("release_seat", { seatId: seat.seatId, eventId: event._id, dbSeatId: seat.dbSeatId });
+                                                    setSelectedSeats((prev) =>
+                                                        prev.filter((s) => s.seatId !== seat.seatId),
+                                                    );
+                                                    socket.emit("release_seat", {
+                                                        seatId: seat.seatId,
+                                                        eventId: event._id,
+                                                        dbSeatId: seat.dbSeatId,
+                                                    });
                                                 }}
                                                 className="text-gray-500 hover:text-red-400"
                                             >
@@ -665,10 +751,18 @@ const SeatingChartPage = () => {
                                 {totalPrice.toLocaleString()} <span className="text-xl">đ</span>
                             </span>
                         </div>
+                        {orphans.length > 0 && (
+                            <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-xl flex gap-2 text-red-400">
+                                <Info className="w-5 h-5 shrink-0" />
+                                <p className="text-xs">
+                                    Ghế bạn chọn đang để lại ghế trống lẻ loi (viền đỏ). Vui lòng chọn thêm để lấp khoảng trống.
+                                </p>
+                            </div>
+                        )}
                         <Button
                             onClick={handleConfirmOrder}
-                            disabled={selectedSeats.length === 0}
-                            className="w-full bg-gradient-to-r from-[#2EB87E] to-[#1F7A54] hover:from-[#34D399] hover:to-[#259767] text-white py-4 rounded-xl font-bold text-base transition-all shadow-lg hover:shadow-xl hover:-translate-y-1 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:translate-y-0"
+                            disabled={selectedSeats.length === 0 || orphans.length > 0}
+                            className="w-full bg-linear-to-r from-[#2EB87E] to-[#1F7A54] hover:from-[#34D399] hover:to-[#259767] text-white py-4 rounded-xl font-bold text-base transition-all shadow-lg hover:shadow-xl hover:-translate-y-1 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:translate-y-0"
                         >
                             Thanh toán ngay
                         </Button>

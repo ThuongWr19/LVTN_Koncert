@@ -20,6 +20,7 @@ import {
 import { useDispatch } from "react-redux";
 import { logout } from "../../store/slices/authSlice";
 import authService from "../../services/authService";
+import notificationService from "../../services/notificationService";
 import toaster from "react-hot-toast";
 import { DEFAULT_AVATAR } from "../../utils/constants";
 
@@ -28,15 +29,34 @@ const AdminLayout = () => {
     const dispatch = useDispatch();
     const [dropdownOpen, setDropdownOpen] = useState(false);
     const dropdownRef = useRef(null);
+    const [unreadCount, setUnreadCount] = useState(0);
 
     useEffect(() => {
+        let isMounted = true;
+        const fetchUnreadCount = async () => {
+            try {
+                const response = await notificationService.getNotifications({ limit: 1, unreadOnly: true });
+                if (isMounted && response.data.success) {
+                    setUnreadCount(response.data.data.unreadCount);
+                }
+            } catch (error) {
+                console.error("Error fetching notifications:", error);
+            }
+        };
+        fetchUnreadCount();
+        const interval = setInterval(() => { if (isMounted) fetchUnreadCount(); }, 30000);
+
         const handleClickOutside = (event) => {
             if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
                 setDropdownOpen(false);
             }
         };
         document.addEventListener("mousedown", handleClickOutside);
-        return () => document.removeEventListener("mousedown", handleClickOutside);
+        return () => {
+            isMounted = false;
+            clearInterval(interval);
+            document.removeEventListener("mousedown", handleClickOutside);
+        };
     }, []);
 
     const handleLogout = async () => {
@@ -147,7 +167,19 @@ const AdminLayout = () => {
             {/* Main Content */}
             <main className="flex-1 flex flex-col overflow-hidden">
                 <header className="bg-white border-b border-gray-200 h-16 flex items-center justify-end px-8">
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-6">
+                        <Link
+                            to="/account?tab=notifications"
+                            className="relative p-2 rounded-full text-gray-500 hover:bg-gray-100 hover:text-[#1F7A54] transition-colors group"
+                        >
+                            <Bell className="w-5 h-5" />
+                            {unreadCount > 0 && (
+                                <span className="absolute top-0 right-0 translate-x-1/4 -translate-y-1/4 bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[20px] h-[20px] flex items-center justify-center border-2 border-white shadow-sm">
+                                    {unreadCount > 9 ? "9+" : unreadCount}
+                                </span>
+                            )}
+                        </Link>
+                        
                         <div className="relative" ref={dropdownRef}>
                             <button
                                 onClick={() => setDropdownOpen(!dropdownOpen)}

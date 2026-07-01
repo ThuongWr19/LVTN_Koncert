@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Users, CheckSquare, Clock, XCircle, FileText } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { adminService } from "../../services/adminService";
+import artistService from "../../services/artistService";
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { formatDate } from "../../utils/formatters";
 
@@ -11,7 +12,8 @@ const DashboardPage = () => {
 		users: { total: 0, clients: 0, organizers: 0 },
 		events: { pending: 0, active: 0, suspended: 0 },
 		organizerRequests: 0,
-		recentPendingEvents: [],
+		organizerRequests: 0,
+		recentPendingTasks: [],
 	});
 
 	useEffect(() => {
@@ -21,20 +23,48 @@ const DashboardPage = () => {
 				if (response?.success && response.data) {
 					const data = response.data;
 
-					let pendingEventsList = [];
+					let pendingTasks = [];
 					try {
-						const eventsRes = await adminService.getEvents({ status: "pending", limit: 5 });
+						const eventsRes = await adminService.getEvents({ status: "pending", limit: 3 });
 						if (eventsRes?.success && eventsRes.data?.events) {
-							pendingEventsList = eventsRes.data.events.map((event) => ({
+							pendingTasks.push(...eventsRes.data.events.map((event) => ({
+                                type: "event",
 								id: event._id,
 								name: event.name,
-								organizer: event.orgId?.name || "N/A",
-								date: event.startDate ? new Date(event.startDate).toISOString().split("T")[0] : "N/A",
-							}));
+								requester: event.orgId?.name || "N/A",
+								date: event.createdAt ? new Date(event.createdAt).toISOString().split("T")[0] : "N/A",
+                                link: "/admin/events"
+							})));
 						}
+                        
+                        const artistsRes = await artistService.getArtistRequests({ status: "pending", limit: 3 });
+                        if (artistsRes?.success && artistsRes.data?.requests) {
+                            pendingTasks.push(...artistsRes.data.requests.map((artist) => ({
+                                type: "artist",
+                                id: artist._id,
+                                name: artist.name,
+                                requester: artist.requestedBy?.name || "N/A",
+                                date: artist.createdAt ? new Date(artist.createdAt).toISOString().split("T")[0] : "N/A",
+                                link: "/admin/artists"
+                            })));
+                        }
+                        
+                        const orgRes = await adminService.getOrganizerRequests();
+                        if (orgRes?.success && orgRes.data) {
+                            pendingTasks.push(...orgRes.data.filter(org => org.status === 'pending').slice(0,3).map(org => ({
+                                type: "organizer",
+                                id: org._id,
+                                name: org.orgName,
+                                requester: "Đăng ký mới",
+                                date: org.createdAt ? new Date(org.createdAt).toISOString().split("T")[0] : "N/A",
+                                link: "/admin/organizers"
+                            })));
+                        }
 					} catch (e) {
-						console.warn("Failed to fetch pending events list", e);
+						console.warn("Failed to fetch pending tasks list", e);
 					}
+
+                    pendingTasks.sort((a,b) => new Date(b.date) - new Date(a.date));
 
 					setStats({
 						users: {
@@ -48,7 +78,8 @@ const DashboardPage = () => {
 							suspended: data.events?.locked || 0,
 						},
 						organizerRequests: data.organizations?.pendingRequests || 0,
-						recentPendingEvents: pendingEventsList,
+						organizerRequests: data.organizations?.pendingRequests || 0,
+						recentPendingTasks: pendingTasks.slice(0, 5),
 					});
 				} else {
 					throw new Error("No data");
@@ -59,7 +90,8 @@ const DashboardPage = () => {
 					users: { total: 0, clients: 0, organizers: 0 },
 					events: { pending: 0, active: 0, suspended: 0 },
 					organizerRequests: 0,
-					recentPendingEvents: [],
+					organizerRequests: 0,
+					recentPendingTasks: [],
 				});
 			}
 		};
@@ -170,46 +202,47 @@ const DashboardPage = () => {
 				</div>
 				<div className="lg:col-span-2 bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
 					<div className="flex justify-between items-center mb-4">
-						<h3 className="text-lg font-semibold text-gray-800">Cần xử lý gấp: Sự kiện mới</h3>
-						<button
-							onClick={() => navigate("/admin/events")}
-							className="text-sm text-[#1F7A54] font-medium hover:underline">
-							Xem tất cả
-						</button>
+						<h3 className="text-lg font-semibold text-gray-800">Cần xử lý gấp: Các yêu cầu mới</h3>
 					</div>
 					<div className="overflow-x-auto">
 						<table className="w-full text-sm text-left">
 							<thead className="bg-gray-50 text-gray-600 font-medium">
 								<tr>
-									<th className="px-4 py-3 rounded-tl-lg">Tên sự kiện</th>
-									<th className="px-4 py-3">Ban tổ chức</th>
-									<th className="px-4 py-3">Ngày bắt đầu</th>
+                                    <th className="px-4 py-3 rounded-tl-lg">Loại</th>
+									<th className="px-4 py-3">Nội dung</th>
+									<th className="px-4 py-3">Người gửi</th>
+									<th className="px-4 py-3">Ngày gửi</th>
 									<th className="px-4 py-3 rounded-tr-lg text-right">Hành động</th>
 								</tr>
 							</thead>
 							<tbody>
-								{stats.recentPendingEvents.map((event, index) => (
+								{stats.recentPendingTasks.map((task, index) => (
 									<tr
 										key={index}
 										className="border-b last:border-0 hover:bg-gray-50 transition-colors">
-										<td className="px-4 py-3 font-medium text-gray-800">{event.name}</td>
-										<td className="px-4 py-3 text-gray-600">{event.organizer}</td>
-										<td className="px-4 py-3 text-gray-600">{formatDate(event.date)}</td>
+                                        <td className="px-4 py-3 font-medium text-gray-800">
+                                            {task.type === "event" ? <span className="bg-blue-100 text-blue-700 px-2 py-1 rounded text-xs">Sự kiện</span> :
+                                             task.type === "artist" ? <span className="bg-emerald-100 text-emerald-700 px-2 py-1 rounded text-xs">Nghệ sĩ</span> :
+                                             <span className="bg-purple-100 text-purple-700 px-2 py-1 rounded text-xs">Ban tổ chức</span>}
+                                        </td>
+										<td className="px-4 py-3 font-medium text-gray-800">{task.name}</td>
+										<td className="px-4 py-3 text-gray-600">{task.requester}</td>
+										<td className="px-4 py-3 text-gray-600">{formatDate(task.date)}</td>
 										<td className="px-4 py-3 text-right">
 											<button
-												onClick={() => navigate("/admin/events")}
+												onClick={() => navigate(task.link)}
 												className="px-3 py-1 bg-[#1F7A54] text-white rounded-md hover:bg-[#155d3e] transition-colors">
-												Duyệt
+												Xem & Duyệt
 											</button>
 										</td>
 									</tr>
 								))}
-								{stats.recentPendingEvents.length === 0 && (
+								{stats.recentPendingTasks.length === 0 && (
 									<tr>
 										<td
-											colSpan="4"
+											colSpan="5"
 											className="px-4 py-8 text-center text-gray-500">
-											Không có sự kiện nào cần duyệt
+											Không có yêu cầu nào cần duyệt
 										</td>
 									</tr>
 								)}

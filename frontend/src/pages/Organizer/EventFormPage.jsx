@@ -153,7 +153,13 @@ const CreateEventPage = () => {
         const { name, value, type, checked } = e.target;
 
         if (errors[name]) setErrors((prev) => ({ ...prev, [name]: "" }));
-        setFormData((prev) => ({ ...prev, [name]: type === "checkbox" ? checked : value }));
+        setFormData((prev) => {
+            const newData = { ...prev, [name]: type === "checkbox" ? checked : value };
+            if (name === "categoryId") {
+                newData.venueId = "";
+            }
+            return newData;
+        });
     };
 
     const handleImageChange = (e) => {
@@ -218,6 +224,13 @@ const CreateEventPage = () => {
     };
 
     const selectedVenue = (venues || []).find((v) => v._id === formData.venueId);
+
+    const filteredVenues = formData.categoryId
+        ? venues.filter((v) => {
+              const vCat = v.category?._id || v.category || v.categoryId?._id || v.categoryId;
+              return vCat === formData.categoryId;
+          })
+        : venues;
 
     if (fetching)
         return (
@@ -318,9 +331,10 @@ const CreateEventPage = () => {
                                     value={formData.venueId}
                                     onChange={handleChange}
                                     icon={MapPin}
-                                    defaultText="Chọn địa điểm..."
-                                    options={venues.map((v) => ({ value: v._id, label: v.name }))}
+                                    defaultText={formData.categoryId && filteredVenues.length === 0 ? "Không có địa điểm phù hợp" : "Chọn địa điểm..."}
+                                    options={filteredVenues.map((v) => ({ value: v._id, label: v.name }))}
                                     required={true}
+                                    disabled={formData.categoryId && filteredVenues.length === 0}
                                 />
                                 {errors.venueId && (
                                     <p className="text-red-500 text-xs font-medium mt-1 ml-1">{errors.venueId}</p>

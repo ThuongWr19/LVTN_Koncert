@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import crypto from "crypto";
 import { User, OTP } from "../users/user.model.js";
 import { sendOTPEmail } from "../../utils/utils.js";
+import { PendingOrgInvite, OrganizerMember } from "../organizers/organizer.model.js";
 
 // [POST] /api/auth/signup
 export const signup = async (req, res) => {
@@ -95,6 +96,28 @@ export const verifyOTP = async (req, res) => {
 		user.status = "active";
 		await user.save();
 		await OTP.deleteMany({ userId: user._id });
+		const pendingInvites = await PendingOrgInvite.find({ email, expiresAt: { $gt: new Date() } });
+		if (pendingInvites.length > 0) {
+			for (const invite of pendingInvites) {
+				const existingMember = await OrganizerMember.findOne({ orgId: invite.orgId, userId: user._id });
+				if (!existingMember) {
+					await OrganizerMember.create({
+						orgId: invite.orgId,
+						userId: user._id,
+						role: invite.role,
+						status: "active", 
+						joinedAt: new Date()
+					});
+				}
+			}
+			await PendingOrgInvite.deleteMany({ email });
+			
+			if (user.role === "user") {
+				user.role = "organizer";
+				await user.save();
+			}
+		}
+
 		return res.status(200).json({
 			success: true,
 			message: "Xác nhận thành công",

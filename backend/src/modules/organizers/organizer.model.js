@@ -17,9 +17,12 @@ const organizerMemberSchema = new mongoose.Schema({
     orgId: { type: mongoose.Schema.Types.ObjectId, ref: "Organization", required: true },
     userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     role: { type: String, enum: ["owner", "manager", "staff"], required: true },
-    status: { type: String, enum: ["active", "pending", "revoked"], default: "pending" },
+    status: { type: String, enum: ["active", "pending", "revoked", "rejected"], default: "pending" },
     invitedAt: { type: Date, default: Date.now },
     joinedAt: { type: Date },
+    rejectionReason: { type: String },
+    rejectedAt: { type: Date },
+    revokedAt: { type: Date },
 });
 
 const organizerRequestSchema = new mongoose.Schema(
@@ -38,6 +41,15 @@ const organizerRequestSchema = new mongoose.Schema(
     { timestamps: true },
 );
 
+const pendingOrgInviteSchema = new mongoose.Schema({
+    orgId: { type: mongoose.Schema.Types.ObjectId, ref: "Organization", required: true },
+    email: { type: String, required: true },
+    role: { type: String, enum: ["manager", "staff"], required: true },
+    invitedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    expiresAt: { type: Date, required: true }
+}, { timestamps: true });
+
 export const Organization = mongoose.model("Organization", organizationSchema);
 export const OrganizerMember = mongoose.model("OrganizerMember", organizerMemberSchema);
 export const OrganizerRequest = mongoose.model("OrganizerRequest", organizerRequestSchema);
+export const PendingOrgInvite = mongoose.model("PendingOrgInvite", pendingOrgInviteSchema);

@@ -1,8 +1,9 @@
-import { Organization, OrganizerMember, OrganizerRequest } from "./organizer.model.js";
+import { Organization, OrganizerMember, OrganizerRequest, PendingOrgInvite } from "./organizer.model.js";
 import { User } from "../users/user.model.js";
 import { Ticket } from "../tickets/ticket.model.js";
-import { sendInviteEmail } from "../../utils/utils.js";
-import { AuditLog } from "../admin/admin.model.js";
+import { sendInviteEmail, sendRemovalEmail } from "../../utils/utils.js";
+import { Notification } from "../notifications/notification.model.js";
+import { EventAssignment, Event } from "../events/event.model.js";
 
 //[POST] /organizer/become
 export const becomOrganizer = async (req, res) => {
@@ -134,24 +135,61 @@ export const getOrgMembers = async (req, res) => {
 //[POST] /organizer/my-org/members/invite
 export const inviteStaff = async (req, res) => {
 	try {
-		const { orgId } = req.organizer;
+		const { orgId, role: currentRole } = req.organizer;
 		const { email, role } = req.body;
 
 		if (!["manager", "staff"].includes(role)) return res.status(400).json({ success: false, message: "Vai trò không hợp lệ." });
+		
+		if (currentRole === "manager" && role !== "staff") {
+			return res.status(403).json({ success: false, message: "Quản lý chỉ có quyền mời Nhân viên (Staff)." });
+		}
 
 		const target = await User.findOne({ email: email.trim().toLowerCase() });
-		if (!target) return res.status(404).json({ success: false, message: "Hệ thống chưa tìm thấy tài khoản người dùng này." });
+		const org = await Organization.findById(orgId);
+
+		if (!target) {
+			const existingPending = await PendingOrgInvite.findOne({ email: email.trim().toLowerCase(), orgId });
+			if (existingPending) {
+				return res.status(400).json({ success: false, message: "Đã gửi lời mời đến email này trước đó." });
+			}
+
+			await PendingOrgInvite.create({
+				orgId,
+				email: email.trim().toLowerCase(),
+				role,
+				invitedBy: req.userId,
+				expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) // 7 days
+			});
+			await sendInviteEmail(email.trim().toLowerCase(), org.name, role);
+			return res.status(200).json({ success: true, message: "Đã gửi lời mời qua email cho người dùng mới." });
+		}
 
 		const existing = await OrganizerMember.findOne({ orgId, userId: target._id });
-		if (existing) return res.status(400).json({ success: false, message: "Nhân sự này đã tham gia hoặc đang chờ duyệt." });
+		if (existing) {
+			if (["revoked", "rejected"].includes(existing.status)) {
+				existing.status = "pending";
+				existing.role = role;
+				existing.invitedAt = new Date();
+				await existing.save();
+			} else {
+				return res.status(400).json({ success: false, message: "Nhân sự này đã tham gia hoặc đang chờ duyệt." });
+			}
+		} else {
+			await OrganizerMember.create({
+				orgId,
+				userId: target._id,
+				role,
+				status: "pending",
+				invitedAt: new Date(),
+			});
+		}
 
-		const org = await Organization.findById(orgId);
-		await OrganizerMember.create({
-			orgId,
+		await Notification.create({
 			userId: target._id,
-			role,
-			status: "pending",
-			invitedAt: new Date(),
+			title: "Lời mời tham gia tổ chức",
+			content: `Bạn nhận được lời mời tham gia tổ chức "${org.name}" với vai trò ${role === "manager" ? "Quản lý" : "Nhân viên"}.`,
+			type: "system",
+			metadata: { orgId }
 		});
 
 		await sendInviteEmail(target.email, org.name, role);
@@ -169,14 +207,41 @@ export const revokeStaff = async (req, res) => {
 
 		if (userId === req.userId.toString()) return res.status(400).json({ success: false, message: "Không thể tự xóa chính mình." });
 
-		const member = await OrganizerMember.findOne({ orgId, userId });
+		const member = await OrganizerMember.findOne({ orgId, userId }).populate("userId", "email full_name");
 		if (!member) return res.status(404).json({ success: false, message: "Không tìm thấy nhân sự." });
 		
 		if (member.role === "owner") {
 			return res.status(400).json({ success: false, message: "Không thể xóa quyền của Chủ tổ chức." });
 		}
 
-		await OrganizerMember.deleteOne({ _id: member._id });
+		const orgEvents = await Event.find({ 
+			orgId, 
+			status: { $nin: ["completed", "cancelled", "removed"] } 
+		}).select('_id name');
+		
+		if (orgEvents.length > 0) {
+			const orgEventIds = orgEvents.map(e => e._id);
+			const managingEvents = await EventAssignment.find({
+				managerId: userId,
+				eventId: { $in: orgEventIds }
+			}).populate("eventId", "name");
+
+			if (managingEvents.length > 0) {
+				const eventNames = managingEvents.map(m => m.eventId.name).join(", ");
+				return res.status(400).json({ 
+					success: false, 
+					message: `Thành viên này đang là Quản lý của sự kiện: ${eventNames}. Vui lòng chuyển giao sự kiện trước khi xóa.` 
+				});
+			}
+		}
+
+		member.status = "revoked";
+		member.revokedAt = new Date();
+		await member.save();
+		const org = await Organization.findById(orgId);
+		if (member.userId && member.userId.email) {
+			await sendRemovalEmail(member.userId.email, org.name);
+		}
 
 		return res.status(200).json({ success: true, message: "Đã thu hồi quyền thành viên thành công." });
 	} catch (error) {
@@ -205,5 +270,68 @@ export const changeStaffRole = async (req, res) => {
 		return res.status(200).json({ success: true, message: "Thay đổi cấp bậc thành công." });
 	} catch (error) {
 		return res.status(500).json({ success: false, message: "Lỗi điều phối nhân sự", error: error.message });
+	}
+};
+
+//[PUT] /organizer/invites/:orgId/accept
+export const acceptInvite = async (req, res) => {
+	try {
+		const { orgId } = req.params;
+		const userId = req.userId;
+
+		const member = await OrganizerMember.findOne({ orgId, userId, status: "pending" });
+		if (!member) return res.status(404).json({ success: false, message: "Không tìm thấy lời mời hoặc lời mời đã được xử lý." });
+
+		const isAlreadyOwner = await OrganizerMember.findOne({ userId, role: "owner" });
+		if (isAlreadyOwner) return res.status(400).json({ success: false, message: "Bạn đã là chủ một tổ chức, không thể tham gia tổ chức khác." });
+
+		member.status = "active";
+		member.joinedAt = new Date();
+		await member.save();
+		const user = await User.findById(userId);
+		if (user && user.role === "user") {
+			user.role = "organizer";
+			await user.save();
+		}
+
+		return res.status(200).json({ success: true, message: "Bạn đã tham gia tổ chức thành công." });
+	} catch (error) {
+		return res.status(500).json({ success: false, message: "Lỗi chấp nhận lời mời", error: error.message });
+	}
+};
+
+//[PUT] /organizer/invites/:orgId/reject
+export const rejectInvite = async (req, res) => {
+	try {
+		const { orgId } = req.params;
+		const { reason } = req.body;
+		const userId = req.userId;
+
+		const member = await OrganizerMember.findOne({ orgId, userId, status: "pending" }).populate("userId", "full_name email");
+		if (!member) return res.status(404).json({ success: false, message: "Không tìm thấy lời mời hoặc lời mời đã được xử lý." });
+
+		const org = await Organization.findById(orgId);
+		const notifiableMembers = await OrganizerMember.find({ orgId, role: { $in: ["owner", "manager"] } });
+
+		const notifications = notifiableMembers.map((m) => ({
+			userId: m.userId,
+			title: "Lời mời tham gia bị từ chối",
+			content: `Người dùng ${member.userId?.full_name || member.userId?.email} đã từ chối lời mời tham gia tổ chức "${org.name}". Lý do: ${reason || "Không có lý do"}.`,
+			type: "system",
+			metadata: { orgId }
+		}));
+
+		if (notifications.length > 0) {
+			await Notification.insertMany(notifications);
+		}
+
+		member.status = "rejected";
+		member.rejectionReason = reason;
+		member.rejectedAt = new Date();
+		await member.save();
+
+		return res.status(200).json({ success: true, message: "Đã từ chối lời mời tham gia tổ chức." });
+	} catch (error) {
+		return res.status(500).json({ success: false, message: "Lỗi từ chối lời mời", error: error.message });
 	}
 };

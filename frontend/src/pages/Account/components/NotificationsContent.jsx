@@ -1,8 +1,10 @@
 import { useState, useEffect } from "react";
-import { Bell, CheckCheck, ChevronLeft, ChevronRight, Check } from "lucide-react";
+import { Bell, CheckCheck, ChevronLeft, ChevronRight, Check, X } from "lucide-react";
 import notificationService from "../../../services/notificationService";
+import organizerService from "../../../services/organizerService";
 import { formatDateTime } from "../../../utils/formatters";
 import LoadingSpinner from "../../../components/common/LoadingSpinner";
+import toast from "react-hot-toast";
 
 const NotificationsContent = () => {
 	const [notifications, setNotifications] = useState([]);
@@ -11,6 +13,11 @@ const NotificationsContent = () => {
 	const [totalPages, setTotalPages] = useState(1);
 	const [unreadCount, setUnreadCount] = useState(0);
 	const [filterUnread, setFilterUnread] = useState(false);
+
+	const [rejectModalOpen, setRejectModalOpen] = useState(false);
+	const [rejectingOrgId, setRejectingOrgId] = useState(null);
+	const [rejectingNotifId, setRejectingNotifId] = useState(null);
+	const [rejectReason, setRejectReason] = useState("");
 
 	useEffect(() => {
 		let isMounted = true;
@@ -61,6 +68,39 @@ const NotificationsContent = () => {
 			window.dispatchEvent(new CustomEvent("notification-read"));
 		} catch (error) {
 			console.error("Lỗi đánh dấu đã đọc tất cả", error);
+		}
+	};
+
+	const handleAcceptInvite = async (orgId, notifId) => {
+		try {
+			const res = await organizerService.acceptInvite(orgId);
+			if (res.data.success) {
+				toast.success("Chấp nhận lời mời thành công! Hãy đăng nhập lại để cập nhật quyền.");
+				handleMarkAsRead(notifId);
+			}
+		} catch (error) {
+			toast.error(error.response?.data?.message || "Lỗi chấp nhận lời mời");
+		}
+	};
+
+	const handleRejectInviteClick = (orgId, notifId) => {
+		setRejectingOrgId(orgId);
+		setRejectingNotifId(notifId);
+		setRejectReason("");
+		setRejectModalOpen(true);
+	};
+
+	const confirmRejectInvite = async () => {
+		if (!rejectingOrgId) return;
+		try {
+			const res = await organizerService.rejectInvite(rejectingOrgId, rejectReason);
+			if (res.data.success) {
+				toast.success("Đã từ chối lời mời!");
+				handleMarkAsRead(rejectingNotifId);
+				setRejectModalOpen(false);
+			}
+		} catch (error) {
+			toast.error(error.response?.data?.message || "Lỗi từ chối lời mời");
 		}
 	};
 
@@ -146,6 +186,22 @@ const NotificationsContent = () => {
 									<p className={`mt-2 text-sm leading-relaxed ${!notif.isRead ? "text-gray-800 font-medium" : "text-gray-500"}`}>
 										{notif.content}
 									</p>
+									{notif.title === "Lời mời tham gia tổ chức" && notif.metadata?.orgId && !notif.isRead && (
+										<div className="flex gap-3 mt-4">
+											<button 
+												onClick={() => handleAcceptInvite(notif.metadata.orgId, notif._id)}
+												className="px-4 py-2 bg-[#1F7A54] text-white text-sm font-bold rounded-lg hover:bg-[#155d3e] transition-colors shadow-sm"
+											>
+												Chấp nhận
+											</button>
+											<button 
+												onClick={() => handleRejectInviteClick(notif.metadata.orgId, notif._id)}
+												className="px-4 py-2 bg-white border border-gray-300 text-gray-700 text-sm font-bold rounded-lg hover:bg-gray-50 transition-colors shadow-sm"
+											>
+												Từ chối
+											</button>
+										</div>
+									)}
 									<p className="text-xs text-gray-400 mt-3 font-semibold tracking-wide">
 										{formatDateTime(notif.createdAt)}
 									</p>
@@ -182,6 +238,43 @@ const NotificationsContent = () => {
 						className="p-2.5 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 hover:text-gray-900 disabled:opacity-40 disabled:hover:bg-white transition-all">
 						<ChevronRight className="w-5 h-5" />
 					</button>
+				</div>
+			)}
+
+			{rejectModalOpen && (
+				<div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in">
+					<div className="bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden animate-in zoom-in-95">
+						<div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+							<h3 className="text-lg font-bold text-gray-900">Từ chối Lời mời</h3>
+							<button onClick={() => setRejectModalOpen(false)} className="text-gray-400 hover:text-gray-600 transition-colors">
+								<X className="w-5 h-5" />
+							</button>
+						</div>
+						<div className="p-6">
+							<label className="block text-sm font-medium text-gray-700 mb-2">Lý do từ chối (tùy chọn)</label>
+							<textarea
+								value={rejectReason}
+								onChange={(e) => setRejectReason(e.target.value)}
+								className="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-red-500/50 focus:border-red-500 transition-shadow"
+								rows="3"
+								placeholder="Nhập lý do để Ban tổ chức biết (ví dụ: Không có thời gian, Nhầm người...)"
+							></textarea>
+						</div>
+						<div className="px-6 py-4 bg-gray-50 border-t border-gray-100 flex justify-end gap-3">
+							<button
+								onClick={() => setRejectModalOpen(false)}
+								className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+							>
+								Hủy
+							</button>
+							<button
+								onClick={confirmRejectInvite}
+								className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors shadow-sm"
+							>
+								Xác nhận từ chối
+							</button>
+						</div>
+					</div>
 				</div>
 			)}
 		</div>
