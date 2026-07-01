@@ -105,3 +105,58 @@ export const sendTicketGiftConfirmation = async (senderEmail, senderName, recipi
 		console.error("Lỗi gửi email xác nhận tặng vé cho người gửi:", error);
 	}
 };
+
+export const sendArtistApprovalEmail = async (to, artistName, isApproved, reason) => {
+	const statusText = isApproved ? "được ĐỒNG Ý" : "bị TỪ CHỐI";
+	const subject = `Kết quả duyệt nghệ sĩ ${artistName} - Koncert`;
+	const html = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
+            <h2 style="color: #1F7A54; text-align: center;">KONCERT</h2>
+            <h3>Xin chào,</h3>
+            <p>Yêu cầu tạo nghệ sĩ <strong>${artistName}</strong> của bạn vừa <strong>${statusText}</strong> bởi Ban quản trị.</p>
+            ${!isApproved ? `<p><strong>Lý do từ chối:</strong> ${reason || "Không có lý do cụ thể"}</p>` : `<p>Bạn đã có thể sử dụng nghệ sĩ này để tạo sự kiện mới.</p>`}
+            <br />
+            <a href="${process.env.CLIENT_URL || "http://localhost:5173"}/account?tab=notifications" style="background-color: #1F7A54; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">Xem chi tiết</a>
+            <hr style="margin-top: 30px; border: 0; border-top: 1px solid #eee;" />
+            <p style="color: #666; font-size: 12px; text-align: center;">Koncert - Nền tảng kiến tạo sự kiện</p>
+        </div>
+    `;
+
+	try {
+		await transporter.sendMail({
+			from: `"Koncert" <${process.env.EMAIL_USER}>`,
+			to,
+			subject,
+			html,
+		});
+	} catch (error) {
+		console.error("Lỗi gửi email duyệt nghệ sĩ:", error);
+	}
+};
+
+export const sendRemovalEmail = async (to, orgName) => {
+	const subject = `Thông báo hủy quyền thành viên - ${orgName}`;
+	const html = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
+            <h2 style="color: #EF4444; text-align: center;">KONCERT</h2>
+            <h3>Xin chào,</h3>
+            <p>Chúng tôi xin thông báo rằng quyền thành viên của bạn tại tổ chức <strong>${orgName}</strong> đã bị gỡ bỏ bởi Chủ tổ chức.</p>
+            <p>Kể từ thời điểm này, bạn sẽ không còn quyền truy cập vào bảng điều khiển Ban tổ chức và các sự kiện trực thuộc tổ chức này.</p>
+            <br />
+            <p>Nếu bạn có bất kỳ thắc mắc nào, vui lòng liên hệ trực tiếp với Chủ tổ chức của bạn.</p>
+            <hr style="margin-top: 30px; border: 0; border-top: 1px solid #eee;" />
+            <p style="color: #666; font-size: 12px; text-align: center;">Koncert - Nền tảng kiến tạo sự kiện</p>
+        </div>
+    `;
+
+	try {
+		await transporter.sendMail({
+			from: `"Koncert" <${process.env.EMAIL_USER}>`,
+			to,
+			subject,
+			html,
+		});
+	} catch (error) {
+		console.error("Lỗi gửi email hủy quyền thành viên:", error);
+	}
+};

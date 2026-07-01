@@ -16,7 +16,7 @@ const SeatmapDesigner = () => {
     const [seatGap, setSeatGap] = useState(6);
     const [reservedSeats, setReservedSeats] = useState([]);
     const [disabledSeats, setDisabledSeats] = useState([]);
-    const [zones, setZones] = useState([]); // các khu vực (không có ticketTypeId)
+    const [zones, setZones] = useState([]); 
 
     const [editMode, setEditMode] = useState("available");
     const [showZoneModal, setShowZoneModal] = useState(false);
@@ -82,7 +82,6 @@ const SeatmapDesigner = () => {
         ctx.clearRect(0, 0, w, h);
         ctx.imageSmoothingEnabled = false;
 
-        // Vẽ nền các zone
         zones.forEach((zone) => {
             const { rows: zRows, cols: zCols, color } = zone;
             for (const row of zRows) {
@@ -98,14 +97,12 @@ const SeatmapDesigner = () => {
             }
         });
 
-        // Vẽ ghế
         for (let row = 0; row < rows; row++) {
             for (let col = 0; col < cols; col++) {
                 const seatId = `${row}_${col}`;
                 const x = col * (seatSize + seatGap) + seatGap;
                 const y = row * (seatSize + seatGap) + seatGap;
 
-                // Kiểm tra seat có trong zone không
                 const inZone = zones.some((z) => z.rows.includes(row) && z.cols.includes(col));
 
                 let bgColor;
@@ -128,7 +125,6 @@ const SeatmapDesigner = () => {
             }
         }
 
-        // Vẽ tên zone lên góc đầu của zone
         zones.forEach((zone) => {
             if (zone.rows.length === 0 || zone.cols.length === 0) return;
             const minRow = Math.min(...zone.rows);
@@ -151,7 +147,6 @@ const SeatmapDesigner = () => {
         if (!loading) drawSeatmap();
     }, [drawSeatmap, loading]);
 
-    // Hàm xác định ô ghế từ click
     const getSeatFromClick = (clientX, clientY) => {
         const canvas = canvasRef.current;
         if (!canvas) return null;
@@ -189,7 +184,6 @@ const SeatmapDesigner = () => {
         }
     };
 
-    // Toggle row/col selection inside modal (no canvas interaction needed)
     const toggleRow = (rowIdx) => {
         setZoneForm((prev) => ({
             ...prev,
@@ -207,7 +201,6 @@ const SeatmapDesigner = () => {
     const selectAllCols = () => setZoneForm((prev) => ({ ...prev, cols: Array.from({ length: cols }, (_, i) => i) }));
     const clearAllCols = () => setZoneForm((prev) => ({ ...prev, cols: [] }));
 
-    // Pan & Zoom
     const handleMouseDown = (e) => {
         if (e.button === 1 || (e.button === 0 && e.altKey)) {
             setIsPanning(true);
@@ -238,7 +231,6 @@ const SeatmapDesigner = () => {
         else setCols((c) => Math.max(1, c + delta));
     };
 
-    // Zone management (không có ticketTypeId)
     const openZoneModal = (zone = null) => {
         if (zone) {
             setEditingZone(zone);
@@ -289,12 +281,9 @@ const SeatmapDesigner = () => {
 
     if (loading) return <div className="p-8 text-center">Đang tải dữ liệu...</div>;
 
-    // // Colors for legend
-    // const COLORS = ["#ff6b6b", "#ffd93d", "#6bcb77", "#4d96ff", "#c77dff", "#ff9f43", "#48dbfb"];
 
     return (
         <div className="h-screen w-full flex flex-col bg-gray-900">
-            {/* Header */}
             <div className="bg-gray-800 border-b border-gray-700 px-6 py-3 flex items-center justify-between shadow-sm">
                 <div className="flex items-center gap-4">
                     <button onClick={() => navigate(-1)} className="p-2 hover:bg-gray-700 rounded-lg text-gray-300">
@@ -325,9 +314,7 @@ const SeatmapDesigner = () => {
                 </div>
             </div>
 
-            {/* Toolbar */}
             <div className="bg-gray-800 border-b border-gray-700 px-6 py-3 flex flex-wrap gap-6 items-center">
-                {/* Rows */}
                 <div className="flex items-center gap-2">
                     <span className="text-sm font-medium text-gray-300">Hàng:</span>
                     <button
@@ -349,7 +336,6 @@ const SeatmapDesigner = () => {
                         <Plus className="w-4 h-4" />
                     </button>
                 </div>
-                {/* Cols */}
                 <div className="flex items-center gap-2">
                     <span className="text-sm font-medium text-gray-300">Cột:</span>
                     <button
@@ -371,7 +357,7 @@ const SeatmapDesigner = () => {
                         <Plus className="w-4 h-4" />
                     </button>
                 </div>
-                {/* Seat size */}
+
                 <div className="flex items-center gap-2">
                     <span className="text-sm font-medium text-gray-300">Kích thước ghế:</span>
                     <input
@@ -381,7 +367,6 @@ const SeatmapDesigner = () => {
                         className="w-20 text-center border border-gray-600 rounded p-1 bg-gray-700 text-white"
                     />
                 </div>
-                {/* Seat gap */}
                 <div className="flex items-center gap-2">
                     <span className="text-sm font-medium text-gray-300">Khoảng cách:</span>
                     <input
@@ -393,7 +378,6 @@ const SeatmapDesigner = () => {
                 </div>
 
                 <div className="ml-auto flex items-center gap-4">
-                    {/* Edit mode */}
                     <label className="flex items-center gap-2 cursor-pointer text-gray-300">
                         <input
                             type="radio"
@@ -421,7 +405,6 @@ const SeatmapDesigner = () => {
                 </div>
             </div>
 
-            {/* Zone list */}
             {zones.length > 0 && (
                 <div className="bg-gray-800 border-b border-gray-700 px-6 py-2 flex flex-wrap gap-2 items-center">
                     <span className="text-xs text-gray-400 font-semibold uppercase mr-2">Khu vực:</span>
@@ -544,7 +527,6 @@ const SeatmapDesigner = () => {
                                 </div>
                             </div>
 
-                            {/* ── Rows chip selector ── */}
                             <div className="bg-gray-700/40 rounded-xl p-4">
                                 <div className="flex items-center justify-between mb-3">
                                     <label className="text-sm font-semibold text-gray-200">
@@ -599,7 +581,6 @@ const SeatmapDesigner = () => {
                                 </div>
                             </div>
 
-                            {/* ── Cols chip selector ── */}
                             <div className="bg-gray-700/40 rounded-xl p-4">
                                 <div className="flex items-center justify-between mb-3">
                                     <label className="text-sm font-semibold text-gray-200">
@@ -654,7 +635,6 @@ const SeatmapDesigner = () => {
                                 </div>
                             </div>
 
-                            {/* Preview */}
                             {zoneForm.rows.length > 0 && zoneForm.cols.length > 0 && (
                                 <div
                                     className="rounded-xl p-3 text-sm border flex items-center gap-3"
@@ -678,7 +658,6 @@ const SeatmapDesigner = () => {
                             )}
                         </div>
 
-                        {/* Footer */}
                         <div className="px-6 py-4 border-t border-gray-700 flex justify-end gap-3">
                             <button
                                 onClick={() => setShowZoneModal(false)}

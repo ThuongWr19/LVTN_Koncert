@@ -3,7 +3,7 @@ import { Building2, FileText, CheckCircle, XCircle, Search, Ban, X } from 'lucid
 import { adminService } from '../../services/adminService';
 
 const OrganizerManagementPage = () => {
-    const [activeTab, setActiveTab] = useState('requests'); // 'requests' or 'active'
+    const [activeTab, setActiveTab] = useState('requests'); 
     const [requests, setRequests] = useState([]);
     const [activeOrganizers, setActiveOrganizers] = useState([]);
     const [searchTerm, setSearchTerm] = useState('');
@@ -157,7 +157,6 @@ const OrganizerManagementPage = () => {
                 </button>
             </div>
 
-            {/* Tab Content: Requests */}
             {activeTab === 'requests' && (
                 <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
                     <div className="overflow-x-auto">
@@ -218,7 +217,6 @@ const OrganizerManagementPage = () => {
                 </div>
             )}
 
-            {/* Tab Content: Active */}
             {activeTab === 'active' && (
                 <div className="space-y-4">
                     <div className="relative max-w-md">
@@ -284,7 +282,6 @@ const OrganizerManagementPage = () => {
                 </div>
             )}
 
-            {/* Reject Modal */}
             {rejectModalOpen && (
                 <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
                     <div className="bg-white rounded-xl shadow-xl w-full max-w-md mx-4 overflow-hidden">
@@ -324,8 +321,7 @@ const OrganizerManagementPage = () => {
                     </div>
                 </div>
             )}
-
-            {/* Suspend Modal */}
+            
             {suspendModalOpen && (
                 <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
                     <div className="bg-white rounded-xl shadow-xl w-full max-w-md mx-4 overflow-hidden">

@@ -21,6 +21,18 @@ const artistService = {
         const response = await axiosInstance.delete(`/artists/${id}`);
         return response.data;
     },
+    getArtistRequests: async (params) => {
+        const response = await axiosInstance.get("/artists/requests", { params });
+        return response.data;
+    },
+    approveArtist: async (id) => {
+        const response = await axiosInstance.put(`/artists/${id}/approve`);
+        return response.data;
+    },
+    rejectArtist: async (id, reason) => {
+        const response = await axiosInstance.put(`/artists/${id}/reject`, { reason });
+        return response.data;
+    },
 };
 
 export default artistService;

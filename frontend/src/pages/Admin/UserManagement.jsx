@@ -70,9 +70,7 @@ const UserManagementPage = () => {
 			setLockModalOpen(true);
 			setLockReason("");
 		} else {
-			// Unlock immediately
 			try {
-				// lock = false
 				await adminService.toggleLockUser(user.id, false, "Mở khóa");
 				setUsers(users.map((u) => (u.id === user.id ? { ...u, status: "Active" } : u)));
 			} catch (error) {
@@ -84,7 +82,6 @@ const UserManagementPage = () => {
 	const confirmLock = async () => {
 		if (!lockReason.trim()) return;
 		try {
-			// lock = true
 			await adminService.toggleLockUser(selectedUser.id, true, lockReason);
 			setUsers(users.map((u) => (u.id === selectedUser.id ? { ...u, status: "Locked" } : u)));
 		} catch (error) {
@@ -103,7 +100,6 @@ const UserManagementPage = () => {
 				</div>
 			</div>
 
-			{/* Toolbar */}
 			<div className="flex flex-col md:flex-row gap-4 bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
 				<div className="flex-1 relative">
 					<Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
@@ -143,7 +139,6 @@ const UserManagementPage = () => {
 				</div>
 			)}
 
-			{/* Data Table */}
 			<div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
 				<div className="overflow-x-auto">
 					<table className="w-full text-sm text-left">
@@ -221,7 +216,6 @@ const UserManagementPage = () => {
 				</div>
 			</div>
 
-			{/* Lock Modal */}
 			{lockModalOpen && (
 				<div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
 					<div className="bg-white rounded-xl shadow-xl w-full max-w-md mx-4 overflow-hidden">
@@ -261,7 +255,6 @@ const UserManagementPage = () => {
 				</div>
 			)}
 
-			{/* User Details Modal */}
 			{detailModalOpen && selectedUser && (
 				<div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
 					<div className="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">

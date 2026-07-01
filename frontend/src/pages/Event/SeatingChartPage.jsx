@@ -169,41 +169,73 @@ const SeatingChartPage = () => {
         return ticketTypes.find((tt) => tt._id?.toString() === ttId || tt._id === ttId) || null;
     };
 
-    const checkOrphanSeat = (row, section, newSelectedSeatIds) => {
-        if (!section || !section.cols) return true;
-        const sortedCols = [...section.cols].sort((a, b) => a - b);
-        let rowString = "";
 
-        const { reservedSeats = [], disabledSeats = [] } = seatingLayout || {};
 
-        for (const c of sortedCols) {
-            const sId = `${row}_${c}`;
-            const dbSeat = dbSeats[sId];
-            if (!dbSeat) {
-                continue;
+    const getOrphanSeatsCausedByMe = useCallback(() => {
+        const causedOrphans = [];
+        const mySeatIds = selectedSeats.map((s) => s.seatId);
+
+        sections.forEach((section) => {
+            const { rows, cols } = section;
+            const sortedCols = [...cols].sort((a, b) => a - b);
+            const { reservedSeats = [], disabledSeats = [] } = seatingLayout || {};
+
+            for (const row of rows) {
+                let rowString = "";
+                let colMap = [];
+                for (const c of sortedCols) {
+                    const sId = `${row}_${c}`;
+                    const dbSeat = dbSeats[sId];
+                    if (!dbSeat) {
+                        rowString += "x"; // non-existent
+                        colMap.push(null);
+                        continue;
+                    }
+
+                    const isSelectedByMe = mySeatIds.includes(sId);
+                    const seatStatus = dbSeat.status || "available";
+
+                    const isOccupied =
+                        isSelectedByMe ||
+                        seatStatus === "sold" ||
+                        seatStatus === "held" ||
+                        seatStatus === "reserved" ||
+                        seatStatus === "unavailable" ||
+                        disabledSeats.includes(sId) ||
+                        reservedSeats.includes(sId);
+
+                    rowString += isOccupied ? "1" : "0";
+                    colMap.push(sId);
+                }
+
+                // Find orphans
+                for (let i = 0; i < rowString.length; i++) {
+                    if (rowString[i] === "0") {
+                        const leftIsBoundaryOrOccupied = i === 0 || rowString[i - 1] === "1" || rowString[i - 1] === "x";
+                        const rightIsBoundaryOrOccupied =
+                            i === rowString.length - 1 || rowString[i + 1] === "1" || rowString[i + 1] === "x";
+
+                        if (leftIsBoundaryOrOccupied && rightIsBoundaryOrOccupied) {
+                            const orphanSeatId = colMap[i];
+                            if (orphanSeatId) {
+                                // Check if this orphan is adjacent to any of MY selected seats
+                                const leftSeatId = i > 0 ? colMap[i - 1] : null;
+                                const rightSeatId = i < rowString.length - 1 ? colMap[i + 1] : null;
+
+                                if (
+                                    (leftSeatId && mySeatIds.includes(leftSeatId)) ||
+                                    (rightSeatId && mySeatIds.includes(rightSeatId))
+                                ) {
+                                    causedOrphans.push(orphanSeatId);
+                                }
+                            }
+                        }
+                    }
+                }
             }
-
-            const isSelectedByMe = newSelectedSeatIds.includes(sId);
-            const seatStatus = dbSeat.status || "available";
-
-            const isOccupied =
-                isSelectedByMe ||
-                seatStatus === "sold" ||
-                seatStatus === "held" ||
-                seatStatus === "reserved" ||
-                seatStatus === "unavailable" ||
-                disabledSeats.includes(sId) ||
-                reservedSeats.includes(sId);
-
-            rowString += isOccupied ? "1" : "0";
-        }
-
-        if (rowString.includes("101")) {
-            return false;
-        }
-
-        return true;
-    };
+        });
+        return causedOrphans;
+    }, [selectedSeats, dbSeats, sections, seatingLayout]);
 
     const drawSeatmap = useCallback(() => {
         const canvas = canvasRef.current;
@@ -252,12 +284,15 @@ const SeatingChartPage = () => {
             }
         });
 
+        const orphans = getOrphanSeatsCausedByMe();
+        
         for (let row = 0; row < rows; row++) {
             for (let col = 0; col < columns; col++) {
                 const seatId = `${row}_${col}`;
                 const x = col * (seatSize + seatGap) + seatGap;
                 const y = row * (seatSize + seatGap) + seatGap;
                 const isSelected = selectedSeats.some((s) => s.seatId === seatId);
+                const isOrphan = orphans.includes(seatId);
                 const section = getSectionForSeat(row, col);
                 const hasSection = !!section;
 
@@ -270,7 +305,10 @@ const SeatingChartPage = () => {
                 const isDisabled = disabledSeats.includes(seatId) || seatStatus === "unavailable";
 
                 let bgColor, textColor;
-                if (isReserved || isSold) {
+                if (isSelected) {
+                    bgColor = "#2EB87E";
+                    textColor = "#fff";
+                } else if (isReserved || isSold) {
                     bgColor = "#ef4444";
                     textColor = "#fff";
                 } else if (isHeld) {
@@ -279,9 +317,6 @@ const SeatingChartPage = () => {
                 } else if (isDisabled) {
                     bgColor = "#374151";
                     textColor = "#6b7280";
-                } else if (isSelected) {
-                    bgColor = "#2EB87E";
-                    textColor = "#fff";
                 } else if (hasSection) {
                     bgColor = section.color + "CC";
                     textColor = "#fff";
@@ -290,10 +325,12 @@ const SeatingChartPage = () => {
                     textColor = "#374151";
                 }
 
-                ctx.lineWidth = isSelected ? 2 : 1;
+                ctx.lineWidth = isSelected || isOrphan ? 2 : 1;
                 ctx.fillStyle = bgColor;
                 ctx.fillRect(x, y, seatSize, seatSize);
-                ctx.strokeStyle = isSelected
+                ctx.strokeStyle = isOrphan
+                    ? "#ef4444"
+                    : isSelected
                     ? "#ffffff"
                     : hasSection && !isReserved && !isSold && !isHeld && !isDisabled
                         ? section.color
@@ -316,7 +353,7 @@ const SeatingChartPage = () => {
                 }
             }
         }
-    }, [seatingLayout, canvasSize, selectedSeats, sections, dbSeats, getSectionForSeat, ticketTypes]);
+    }, [seatingLayout, canvasSize, selectedSeats, sections, dbSeats, getSectionForSeat, ticketTypes, getOrphanSeatsCausedByMe]);
 
     useEffect(() => {
         if (seatingLayout) drawSeatmap();
@@ -358,11 +395,13 @@ const SeatingChartPage = () => {
         }
         const seatStatus = dbSeat?.status || "available";
 
+        const isSelected = selectedSeats.some((s) => s.seatId === id);
+
         if (reservedSeats.includes(id) || seatStatus === "sold") {
             toast.error("Ghế này đã có người mua!");
             return;
         }
-        if (seatStatus === "held" || seatStatus === "reserved") {
+        if (!isSelected && (seatStatus === "held" || seatStatus === "reserved")) {
             toast.error("Ghế này đang được giữ!");
             return;
         }
@@ -377,25 +416,15 @@ const SeatingChartPage = () => {
             return;
         }
 
-        const isSelected = selectedSeats.some((s) => s.seatId === id);
         const section = getSectionForSeat(row, col);
 
         if (isSelected) {
-            const newSelectedIds = selectedSeats.filter((s) => s.seatId !== id).map((s) => s.seatId);
-            if (!checkOrphanSeat(row, section, newSelectedIds)) {
-                toast.error("Không thể bỏ chọn vì sẽ để lại 1 ghế trống lẻ loi!");
-                return;
-            }
+            setSelectedSeats((prev) => prev.filter((s) => s.seatId !== id));
+            socket.emit("release_seat", { seatId: id, eventId: event._id, dbSeatId: dbSeat?._id });
         } else {
             const totalChosen = selectedSeats.length;
             if (ticketType.maxPerOrder && totalChosen >= ticketType.maxPerOrder) {
                 toast.error(`Giới hạn tối đa ${ticketType.maxPerOrder} vé.`);
-                return;
-            }
-
-            const newSelectedIds = [...selectedSeats.map((s) => s.seatId), id];
-            if (!checkOrphanSeat(row, section, newSelectedIds)) {
-                toast.error("Không được để trống 1 ghế lẻ loi!");
                 return;
             }
 
@@ -445,11 +474,19 @@ const SeatingChartPage = () => {
 
     const totalPrice = selectedSeats.reduce((sum, s) => sum + s.price, 0);
 
+
     const handleConfirmOrder = () => {
         if (selectedSeats.length === 0) {
             toast.error("Vui lòng chọn chỗ ngồi!");
             return;
         }
+
+        const orphans = getOrphanSeatsCausedByMe();
+        if (orphans.length > 0) {
+            toast.error("Bạn đang để lại khoảng trống 1 ghế. Vui lòng chọn thêm để lấp khoảng trống!");
+            return;
+        }
+
         navigate("/checkout", {
             state: {
                 eventId: event._id,
@@ -477,6 +514,8 @@ const SeatingChartPage = () => {
             return { ...sec, ticket };
         })
         .filter((s) => s.ticket);
+
+    const orphans = getOrphanSeatsCausedByMe();
 
     return (
         <div className="min-h-screen bg-[#0A0E17] flex flex-col font-sans text-gray-100">
@@ -712,9 +751,17 @@ const SeatingChartPage = () => {
                                 {totalPrice.toLocaleString()} <span className="text-xl">đ</span>
                             </span>
                         </div>
+                        {orphans.length > 0 && (
+                            <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-xl flex gap-2 text-red-400">
+                                <Info className="w-5 h-5 shrink-0" />
+                                <p className="text-xs">
+                                    Ghế bạn chọn đang để lại ghế trống lẻ loi (viền đỏ). Vui lòng chọn thêm để lấp khoảng trống.
+                                </p>
+                            </div>
+                        )}
                         <Button
                             onClick={handleConfirmOrder}
-                            disabled={selectedSeats.length === 0}
+                            disabled={selectedSeats.length === 0 || orphans.length > 0}
                             className="w-full bg-linear-to-r from-[#2EB87E] to-[#1F7A54] hover:from-[#34D399] hover:to-[#259767] text-white py-4 rounded-xl font-bold text-base transition-all shadow-lg hover:shadow-xl hover:-translate-y-1 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:translate-y-0"
                         >
                             Thanh toán ngay

@@ -6,9 +6,8 @@ import { useNavigate } from "react-router-dom";
 
 const VenueCategoryPage = () => {
     const navigate = useNavigate();
-    const [activeTab, setActiveTab] = useState("venues"); // 'venues' or 'categories'
+    const [activeTab, setActiveTab] = useState("venues"); 
 
-    // Venues state
     const [venues, setVenues] = useState([]);
     const [venueSearch, setVenueSearch] = useState("");
     const [showVenueForm, setShowVenueForm] = useState(false);
@@ -24,7 +23,6 @@ const VenueCategoryPage = () => {
         facilities: "",
     });
 
-    // Categories state
     const [categories, setCategories] = useState([]);
     const [newCategoryName, setNewCategoryName] = useState("");
     const [editingCategory, setEditingCategory] = useState(null);
@@ -60,7 +58,7 @@ const VenueCategoryPage = () => {
                         facilities: v.facilities?.join(", ") || "",
                         categoryId: v.category?._id,
                         categoryName: v.category?.name || "Không xác định",
-                        hasEvents: false, // Tạm thời
+                        hasEvents: false, 
                     }));
                     setVenues(mappedVenues);
                 } else {
@@ -226,7 +224,6 @@ const VenueCategoryPage = () => {
                 </button>
             </div>
 
-            {/* Tab Content: Venues */}
             {activeTab === "venues" && (
                 <div className="space-y-4">
                     <div className="flex justify-between items-center">
@@ -446,7 +443,6 @@ const VenueCategoryPage = () => {
                 </div>
             )}
 
-            {/* Tab Content: Categories */}
             {activeTab === "categories" && (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                     <div className="md:col-span-1">

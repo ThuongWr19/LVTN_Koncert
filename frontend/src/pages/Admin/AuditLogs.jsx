@@ -64,7 +64,7 @@ const AuditLogsPage = () => {
             case "Warning":
                 return "text-orange-600 bg-orange-50/50";
             case "Critical":
-                return "text-white bg-red-600 hover:bg-red-700"; // Đỏ chữ trắng
+                return "text-white bg-red-600 hover:bg-red-700";
             default:
                 return "text-gray-700";
         }
@@ -92,7 +92,6 @@ const AuditLogsPage = () => {
                 </p>
             </div>
 
-            {/* Toolbar */}
             <div className="flex flex-col md:flex-row gap-4 bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
                 <div className="flex-1 relative">
                     <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
@@ -118,7 +117,6 @@ const AuditLogsPage = () => {
                 </div>
             </div>
 
-            {/* Data Table */}
             <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
                 <div className="overflow-x-auto">
                     <table className="w-full text-sm text-left border-collapse">
@@ -159,7 +157,6 @@ const AuditLogsPage = () => {
                                             </button>
                                         </td>
                                     </tr>
-                                    {/* Expanded Details Row */}
                                     {expandedLogId === log.id && (
                                         <tr className="bg-gray-50 border-b border-gray-200">
                                             <td colSpan="5" className="px-6 py-4">

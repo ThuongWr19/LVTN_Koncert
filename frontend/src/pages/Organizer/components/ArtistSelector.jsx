@@ -64,13 +64,7 @@ const ArtistSelector = ({ selectedArtists = [], onChange }) => {
 
             const response = await artistService.createArtist(formData);
             if (response.success || response.data?.success) {
-                const newArtist = response.data?.data?.artist || response.data?.data || response.data;
-                setNewArtists((prev) => [newArtist, ...prev]);
-
-                onChange([
-                    ...selectedArtists,
-                    { _id: newArtist._id, name: newArtist.name, imageUrl: newArtist.imageUrl },
-                ]);
+                toast.success(response.message || response.data?.message || "Yêu cầu thêm nghệ sĩ đã được gửi thành công. Vui lòng chờ Admin duyệt.");
                 setShowModal(false);
                 setSearchTerm("");
             }

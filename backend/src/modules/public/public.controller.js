@@ -1,4 +1,14 @@
-import { Event, TicketType, SeatingChart, PromoCode, GuestList, EventArtist, Section, Row, Seat } from "../events/event.model.js";
+import {
+    Event,
+    TicketType,
+    SeatingChart,
+    PromoCode,
+    GuestList,
+    EventArtist,
+    Section,
+    Row,
+    Seat,
+} from "../events/event.model.js";
 import { Venue, Category } from "../admin/admin.model.js";
 import { Artist, FollowArtist } from "../artists/artist.model.js";
 import { Organization } from "../organizers/organizer.model.js";
@@ -7,7 +17,16 @@ import mongoose from "mongoose";
 // [GET] /api/public/events
 export const getPublicEvents = async (req, res) => {
     try {
-        const { page = 1, limit = 10, upcomming = "", keyword = "", featured = "false", categoryId = "", dateFrom = "", dateTo = "" } = req.query;
+        const {
+            page = 1,
+            limit = 10,
+            upcomming = "",
+            keyword = "",
+            featured = "false",
+            categoryId = "",
+            dateFrom = "",
+            dateTo = "",
+        } = req.query;
         const parsedPage = parseInt(page);
         const parsedLimit = parseInt(limit);
         const skip = (parsedPage - 1) * parsedLimit;
@@ -28,18 +47,14 @@ export const getPublicEvents = async (req, res) => {
             const regex = new RegExp(keyword, "i");
 
             const matchedArtists = await Artist.find({ name: regex }).select("_id");
-            const artistIds = matchedArtists.map(a => a._id);
+            const artistIds = matchedArtists.map((a) => a._id);
             const matchedEventArtists = await EventArtist.find({ artistId: { $in: artistIds } }).select("eventId");
-            const eventIdsFromArtist = matchedEventArtists.map(ea => ea.eventId);
+            const eventIdsFromArtist = matchedEventArtists.map((ea) => ea.eventId);
 
             const matchedOrgs = await Organization.find({ name: regex }).select("_id");
-            const orgIds = matchedOrgs.map(o => o._id);
+            const orgIds = matchedOrgs.map((o) => o._id);
 
-            query.$or = [
-                { name: regex },
-                { _id: { $in: eventIdsFromArtist } },
-                { orgId: { $in: orgIds } }
-            ];
+            query.$or = [{ name: regex }, { _id: { $in: eventIdsFromArtist } }, { orgId: { $in: orgIds } }];
         }
         if (categoryId) query.categoryId = categoryId;
         if (dateFrom || dateTo) {
@@ -117,20 +132,19 @@ export const getEventDetail = async (req, res) => {
             const rawSeats = await Seat.find({ rowId: { $in: rowIds } }).lean();
 
             const rowMap = {};
-            rows.forEach(r => { rowMap[r._id.toString()] = r.label; });
+            rows.forEach((r) => {
+                rowMap[r._id.toString()] = r.label;
+            });
 
-            seats = rawSeats.map(s => {
-                const rowLabel = rowMap[s.rowId.toString()];
-                if (!rowLabel) return null;
-                const rowIdx = rowLabel.charCodeAt(0) - 65;
-                const colIdx = parseInt(s.label.replace(/\D/g, "")) - 1;
-                return {
-                    id: `${rowIdx}_${colIdx}`,
-                    status: s.status,
-                    _id: s._id,
-                    price: s.price
-                };
-            }).filter(Boolean);
+            seats = rawSeats
+                .map((s) => {
+                    const rowLabel = rowMap[s.rowId.toString()];
+                    if (!rowLabel) return null;
+                    const rowIdx = rowLabel.charCodeAt(0) - 65;
+                    const colIdx = parseInt(isNaN(s.label.charAt(0)) ? s.label.substring(1) : s.label) - 1;
+                    return { id: `${rowIdx}_${colIdx}`, status: s.status, _id: s._id, price: s.price };
+                })
+                .filter(Boolean);
         }
 
         const eventArtists = await EventArtist.find({ eventId }).populate("artistId");
@@ -172,40 +186,12 @@ export const getPublicArtists = async (req, res) => {
 
         const artists = await Artist.aggregate([
             matchStage,
-            {
-                $lookup: {
-                    from: "followartists",
-                    localField: "_id",
-                    foreignField: "artistId",
-                    as: "followers"
-                }
-            },
-            {
-                $lookup: {
-                    from: "eventartists",
-                    localField: "_id",
-                    foreignField: "artistId",
-                    as: "events"
-                }
-            },
-            {
-                $addFields: {
-                    followerCount: { $size: "$followers" },
-                    eventCount: { $size: "$events" }
-                }
-            },
-            {
-                $project: {
-                    followers: 0,
-                    events: 0
-                }
-            },
-            {
-                $sort: { followerCount: -1, eventCount: -1, createdAt: -1 }
-            },
-            {
-                $limit: parseInt(limit)
-            }
+            { $lookup: { from: "followartists", localField: "_id", foreignField: "artistId", as: "followers" } },
+            { $lookup: { from: "eventartists", localField: "_id", foreignField: "artistId", as: "events" } },
+            { $addFields: { followerCount: { $size: "$followers" }, eventCount: { $size: "$events" } } },
+            { $project: { followers: 0, events: 0 } },
+            { $sort: { followerCount: -1, eventCount: -1, createdAt: -1 } },
+            { $limit: parseInt(limit) },
         ]);
 
         return res.status(200).json({ success: true, data: artists });
@@ -255,13 +241,7 @@ export const getPublicArtistDetail = async (req, res) => {
             isFeatured: event.isFeatured,
         }));
 
-        return res.status(200).json({
-            success: true,
-            data: {
-                artist,
-                events: formattedEvents
-            }
-        });
+        return res.status(200).json({ success: true, data: { artist, events: formattedEvents } });
     } catch (error) {
         return res.status(500).json({ success: false, message: error.message });
     }
@@ -301,16 +281,10 @@ export const getPublicOrganizerDetail = async (req, res) => {
             endDate: event.endDate,
             venue: event.venueId?.name || "Đang cập nhật",
             minPrice: minPriceMap[event._id.toString()] || 0,
-            isEventAvailable: new Date(event.endDate) > new Date()
+            isEventAvailable: new Date(event.endDate) > new Date(),
         }));
 
-        return res.status(200).json({
-            success: true,
-            data: {
-                ...org,
-                events: formattedEvents
-            }
-        });
+        return res.status(200).json({ success: true, data: { ...org, events: formattedEvents } });
     } catch (error) {
         return res.status(500).json({ success: false, message: error.message });
     }
@@ -326,26 +300,11 @@ export const getPublicOrganizers = async (req, res) => {
 
         const organizers = await Organization.aggregate([
             matchStage,
-            {
-                $lookup: {
-                    from: "events",
-                    localField: "_id",
-                    foreignField: "orgId",
-                    as: "events"
-                }
-            },
-            {
-                $addFields: {
-                    eventCount: { $size: "$events" }
-                }
-            },
-            {
-                $project: {
-                    events: 0
-                }
-            },
+            { $lookup: { from: "events", localField: "_id", foreignField: "orgId", as: "events" } },
+            { $addFields: { eventCount: { $size: "$events" } } },
+            { $project: { events: 0 } },
             { $sort: { eventCount: -1 } },
-            { $limit: parsedLimit }
+            { $limit: parsedLimit },
         ]);
 
         return res.status(200).json({ success: true, data: organizers });

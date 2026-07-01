@@ -14,6 +14,9 @@ const organizerService = {
     inviteStaff: (data) => axiosInstance.post("/organizers/my-org/members", data),
     revokeStaff: (userId) => axiosInstance.delete(`/organizers/my-org/members/${userId}/revoke`),
     changeStaffRole: (userId, data) => axiosInstance.put(`/organizers/my-org/members/${userId}/role`, data),
+
+    acceptInvite: (orgId) => axiosInstance.put(`/organizers/invites/${orgId}/accept`),
+    rejectInvite: (orgId, reason) => axiosInstance.put(`/organizers/invites/${orgId}/reject`, { reason }),
 };
 
 export default organizerService;

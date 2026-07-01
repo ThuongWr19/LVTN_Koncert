@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useSelector } from "react-redux";
 import { Search, UserPlus, Edit, Trash2, Mail, ShieldCheck, ChevronLeft, ChevronRight } from "lucide-react";
 import toast from "react-hot-toast";
 import organizerService from "../../services/organizerService";
@@ -7,6 +8,7 @@ import Input from "../../components/common/Input";
 import Modal from "../../components/common/Modal";
 
 const StaffPage = () => {
+	const { user } = useSelector((state) => state.auth);
 	const [members, setMembers] = useState([]);
 	const [loading, setLoading] = useState(true);
 
@@ -90,8 +92,8 @@ const StaffPage = () => {
 		}
 	};
 
-	
 	const filteredMembers = members.filter((member) => {
+		if (user && member.userId === (user.userId || user._id)) return false;
 		const matchesSearch = (member.fullName || "").toLowerCase().includes(searchTerm.toLowerCase()) || (member.email || "").toLowerCase().includes(searchTerm.toLowerCase());
 		const matchesRole = filterRole === "all" || member.role === filterRole;
 		return matchesSearch && matchesRole;
@@ -100,6 +102,8 @@ const StaffPage = () => {
 	const totalPages = Math.ceil(filteredMembers.length / itemsPerPage);
 	const currentMembers = filteredMembers.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
+	const currentUserRole = members.find(m => m.userId === (user?.userId || user?._id))?.role || "staff";
+
 	return (
 		<div className="p-6 max-w-7xl mx-auto">
 			<div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
@@ -107,12 +111,14 @@ const StaffPage = () => {
 					<h1 className="text-3xl font-black text-gray-900 tracking-tight">Quản lý nhân sự</h1>
 					<p className="text-gray-500 mt-1">Thêm, chỉnh sửa và phân quyền cho đội ngũ vận hành sự kiện của bạn.</p>
 				</div>
-				<Button
-					onClick={() => setIsInviteModalOpen(true)}
-					className="w-fit! px-3 py-1.5 mt-0 bg-[#2EB87E] hover:bg-[#259767] text-white rounded-lg flex items-center justify-center gap-2 shadow-sm font-medium">
-					<UserPlus className="w-4 h-4" />
-					Thêm nhân viên
-				</Button>
+				{["owner", "manager"].includes(currentUserRole) && (
+					<Button
+						onClick={() => setIsInviteModalOpen(true)}
+						className="w-fit! px-3 py-1.5 mt-0 bg-[#2EB87E] hover:bg-[#259767] text-white rounded-lg flex items-center justify-center gap-2 shadow-sm font-medium">
+						<UserPlus className="w-4 h-4" />
+						Thêm nhân viên
+					</Button>
+				)}
 			</div>
 
 			
@@ -197,14 +203,27 @@ const StaffPage = () => {
 										</td>
 										<td className="px-6 py-4">
 											<div className="flex items-center gap-2">
-												<span className={`w-2 h-2 rounded-full ${member.status === "pending" ? "bg-amber-400" : "bg-[#2EB87E]"}`}></span>
-												<span className={`text-sm font-medium ${member.status === "pending" ? "text-amber-600" : "text-gray-700"}`}>
-													{member.status === "pending" ? "Chờ xác nhận" : "Hoạt động"}
+												<span className={`w-2 h-2 rounded-full ${
+													member.status === "pending" ? "bg-amber-400" : 
+													member.status === "revoked" ? "bg-gray-400" : 
+													member.status === "rejected" ? "bg-red-400" : 
+													"bg-[#2EB87E]"
+												}`}></span>
+												<span className={`text-sm font-medium ${
+													member.status === "pending" ? "text-amber-600" : 
+													member.status === "revoked" ? "text-gray-500" : 
+													member.status === "rejected" ? "text-red-500" : 
+													"text-gray-700"
+												}`}>
+													{member.status === "pending" ? "Chờ xác nhận" : 
+													 member.status === "revoked" ? "Đã thu hồi" : 
+													 member.status === "rejected" ? "Đã từ chối" : 
+													 "Hoạt động"}
 												</span>
 											</div>
 										</td>
 										<td className="px-6 py-4 text-right">
-											{member.role !== "owner" && (
+											{member.role !== "owner" && !["revoked", "rejected"].includes(member.status) && (
 												<div className="flex items-center justify-end gap-3">
 													<button
 														onClick={() => {
@@ -308,7 +327,9 @@ const StaffPage = () => {
 								onChange={(e) => setInviteForm({ ...inviteForm, role: e.target.value })}
 								className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl outline-none transition-all text-sm focus:border-[#1F7A54]">
 								<option value="staff">Staff (Chỉ kiểm duyệt vé)</option>
-								<option value="manager">Manager (Quản lý sự kiện, vé)</option>
+								{currentUserRole === "owner" && (
+									<option value="manager">Manager (Quản lý sự kiện, vé)</option>
+								)}
 							</select>
 						</div>
 					</div>
@@ -351,7 +372,9 @@ const StaffPage = () => {
 								onChange={(e) => setEditForm({ ...editForm, role: e.target.value })}
 								className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl outline-none transition-all text-sm focus:border-[#1F7A54]">
 								<option value="staff">Staff (Chỉ kiểm duyệt vé)</option>
-								<option value="manager">Manager (Quản lý sự kiện, vé)</option>
+								{currentUserRole === "owner" && (
+									<option value="manager">Manager (Quản lý sự kiện, vé)</option>
+								)}
 							</select>
 						</div>
 					</div>
