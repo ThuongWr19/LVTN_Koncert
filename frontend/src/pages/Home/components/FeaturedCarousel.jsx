@@ -23,7 +23,7 @@ const FeaturedCarousel = ({ events }) => {
 
     return (
         <div
-            className="relative w-full h-[320px] md:h-[400px] rounded-3xl overflow-hidden group shadow-md"
+            className="relative w-full h-80 md:h-100 rounded-3xl overflow-hidden group shadow-md"
             onMouseEnter={() => setIsHovered(true)}
             onMouseLeave={() => setIsHovered(false)}
         >
@@ -34,15 +34,17 @@ const FeaturedCarousel = ({ events }) => {
                 {events.map((event) => (
                     <div
                         key={event._id}
-                        className="w-full min-w-full h-full flex-shrink-0 relative cursor-pointer overflow-hidden"
+                        className="w-full min-w-full h-full shrink-0 relative cursor-pointer overflow-hidden"
                         onClick={() => navigate(`/events/${event._id}`)}
                     >
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent z-10" />
+                        <div className="absolute inset-0 bg-linear-to-t from-black/85 via-black/30 to-transparent z-10" />
                         <img
                             src={event.imageUrl || "https://placehold.co/1200x400?text=Koncert"}
                             alt={event.name}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                            onError={(e) => { e.target.src = "https://placehold.co/1200x400?text=Koncert"; }}
+                            onError={(e) => {
+                                e.target.src = "https://placehold.co/1200x400?text=Koncert";
+                            }}
                         />
                         <div className="absolute bottom-0 left-0 w-full p-6 md:p-10 z-20 text-white">
                             <span className="inline-block px-4 py-1.5 bg-[#1F7A54] text-[10px] uppercase font-bold rounded-full mb-3 tracking-widest">
@@ -67,13 +69,19 @@ const FeaturedCarousel = ({ events }) => {
             </div>
 
             <button
-                onClick={(e) => { e.stopPropagation(); prevSlide(); }}
+                onClick={(e) => {
+                    e.stopPropagation();
+                    prevSlide();
+                }}
                 className="absolute left-4 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center rounded-full bg-white/10 hover:bg-[#1F7A54] text-white backdrop-blur-md transition-all opacity-0 group-hover:opacity-100 z-30"
             >
                 <ChevronLeft className="w-6 h-6" />
             </button>
             <button
-                onClick={(e) => { e.stopPropagation(); nextSlide(); }}
+                onClick={(e) => {
+                    e.stopPropagation();
+                    nextSlide();
+                }}
                 className="absolute right-4 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center rounded-full bg-white/10 hover:bg-[#1F7A54] text-white backdrop-blur-md transition-all opacity-0 group-hover:opacity-100 z-30"
             >
                 <ChevronRight className="w-6 h-6" />
@@ -83,10 +91,14 @@ const FeaturedCarousel = ({ events }) => {
                 {events.map((_, index) => (
                     <button
                         key={index}
-                        onClick={(e) => { e.stopPropagation(); setCurrentIndex(index); }}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            setCurrentIndex(index);
+                        }}
                         aria-label={`Slide ${index + 1}`}
-                        className={`h-2.5 rounded-full transition-all duration-300 ${currentIndex === index ? "w-8 bg-[#1F7A54]" : "w-2.5 bg-white/50 hover:bg-white"
-                            }`}
+                        className={`h-2.5 rounded-full transition-all duration-300 ${
+                            currentIndex === index ? "w-8 bg-[#1F7A54]" : "w-2.5 bg-white/50 hover:bg-white"
+                        }`}
                     />
                 ))}
             </div>

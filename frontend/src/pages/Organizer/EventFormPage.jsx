@@ -22,7 +22,7 @@ import {
     AlertCircle,
     Building2,
     Check,
-    ChevronRight
+    ChevronRight,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import Input from "../../components/common/Input";
@@ -88,7 +88,7 @@ const CreateEventPage = () => {
                         const responseData = eventRes.data.data;
                         const eventData = responseData.event || responseData;
                         const eventArtists = responseData.artists || [];
-                        console.log("Dữ liệu sự kiện sau khi bóc tách:", eventData);
+                        // console.log("Dữ liệu sự kiện sau khi bóc tách:", eventData);
 
                         const formatDateTimeLocal = (dateString) => {
                             if (!dateString) return "";
@@ -441,7 +441,9 @@ const CreateEventPage = () => {
                         </div>
 
                         <div>
-                            <label className="block text-xs font-bold text-gray-700 mb-1.5">Sơ đồ sân khấu (Tuỳ chọn)</label>
+                            <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                                Sơ đồ sân khấu (Tuỳ chọn)
+                            </label>
                             <div className="flex items-center justify-center w-full">
                                 <label className="flex flex-col items-center justify-center w-full h-40 border-2 border-dashed border-gray-300 rounded-xl cursor-pointer bg-gray-50 hover:bg-gray-100 transition-colors overflow-hidden relative">
                                     {(seatmapFile || existingSeatmapUrl) && (
@@ -499,276 +501,295 @@ const CreateEventPage = () => {
                 </form>
             )}
 
-            {activeTab === "preview" && (() => {
-                const venueName = selectedVenue?.name || "Chưa cập nhật";
-                const venueAddress = selectedVenue?.address || "Chưa có địa chỉ";
-                const isEventAvailable = true;
-                const ticketTypes = [];
-                const minPrice = 0;
-                const maxPrice = 0;
-                const previewStartDate = formData.startDate ? new Date(formData.startDate) : new Date();
-                const previewEndDate = formData.endDate ? new Date(formData.endDate) : new Date();
+            {activeTab === "preview" &&
+                (() => {
+                    const venueName = selectedVenue?.name || "Chưa cập nhật";
+                    const venueAddress = selectedVenue?.address || "Chưa có địa chỉ";
+                    const isEventAvailable = true;
+                    const ticketTypes = [];
+                    const minPrice = 0;
+                    const maxPrice = 0;
+                    const previewStartDate = formData.startDate ? new Date(formData.startDate) : new Date();
+                    const previewEndDate = formData.endDate ? new Date(formData.endDate) : new Date();
 
-                return (
-                <div className="space-y-6 animate-in fade-in duration-200">
-                    <div className="bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded-xl text-sm flex items-center gap-2 mb-6">
-                        <Info className="w-4 h-4 shrink-0" />
-                        <span>
-                            Màn hình xem trước mô phỏng giao diện trang chi tiết sự kiện mà khách hàng sẽ nhìn thấy.
-                        </span>
-                    </div>
-
-                    <div className="relative w-full flex flex-col md:flex-row rounded-[2rem] overflow-hidden shadow-2xl mb-12 bg-white">
-                        <div className="relative flex-1 p-8 md:p-12 text-white min-h-[400px] flex flex-col justify-end overflow-hidden group">
-                            <div className="absolute inset-0">
-                                {imageFile || existingImageUrl ? (
-                                    <img
-                                        src={imageFile ? URL.createObjectURL(imageFile) : existingImageUrl}
-                                        alt="Banner Preview"
-                                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-1000"
-                                    />
-                                ) : (
-                                    <div className="w-full h-full flex flex-col items-center justify-center text-gray-400 bg-gray-100">
-                                        <ImageIcon className="w-10 h-10 mb-2 opacity-40" />
-                                        <span className="text-sm">Chưa cập nhật ảnh bìa sự kiện</span>
-                                    </div>
-                                )}
-                                <div className="absolute inset-0 bg-gradient-to-t from-gray-900 via-gray-900/80 to-black/30" />
+                    return (
+                        <div className="space-y-6 animate-in fade-in duration-200">
+                            <div className="bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded-xl text-sm flex items-center gap-2 mb-6">
+                                <Info className="w-4 h-4 shrink-0" />
+                                <span>
+                                    Màn hình xem trước mô phỏng giao diện trang chi tiết sự kiện mà khách hàng sẽ nhìn
+                                    thấy.
+                                </span>
                             </div>
 
-                            <div className="relative z-10">
-                                <div className="flex items-center gap-3 mb-4">
-                                    <span className="inline-flex items-center justify-center px-4 py-1.5 bg-[#1F7A54] text-white text-xs font-black uppercase tracking-widest rounded-full shadow-lg">
-                                        Official Ticket
-                                    </span>
-                                    {formData.categoryId && (
-                                        <span className="inline-flex items-center justify-center px-4 py-1.5 bg-white/20 backdrop-blur-md text-white text-xs font-bold uppercase tracking-widest rounded-full border border-white/10">
-                                            {categories.find(c => c._id === formData.categoryId)?.name || "Sự kiện"}
-                                        </span>
-                                    )}
-                                </div>
+                            <div className="relative w-full flex flex-col md:flex-row rounded-4xl overflow-hidden shadow-2xl mb-12 bg-white">
+                                <div className="relative flex-1 p-8 md:p-12 text-white min-h-100 flex flex-col justify-end overflow-hidden group">
+                                    <div className="absolute inset-0">
+                                        {imageFile || existingImageUrl ? (
+                                            <img
+                                                src={imageFile ? URL.createObjectURL(imageFile) : existingImageUrl}
+                                                alt="Banner Preview"
+                                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-1000"
+                                            />
+                                        ) : (
+                                            <div className="w-full h-full flex flex-col items-center justify-center text-gray-400 bg-gray-100">
+                                                <ImageIcon className="w-10 h-10 mb-2 opacity-40" />
+                                                <span className="text-sm">Chưa cập nhật ảnh bìa sự kiện</span>
+                                            </div>
+                                        )}
+                                        <div className="absolute inset-0 bg-linear-to-t from-gray-900 via-gray-900/80 to-black/30" />
+                                    </div>
 
-                                <h1 className="text-4xl md:text-5xl lg:text-6xl font-black mb-8 leading-tight drop-shadow-lg">
-                                    {formData.name || "Tên sự kiện chưa thiết lập"}
-                                </h1>
-
-                                <div className="flex flex-wrap gap-4 md:gap-6 text-gray-200 font-medium">
-                                    <div className="flex items-center gap-3 bg-black/40 backdrop-blur-sm px-5 py-3 rounded-2xl border border-white/10 hover:bg-black/60 transition-colors">
-                                        <Calendar className="w-6 h-6 text-[#1F7A54]" />
-                                        <div className="flex flex-col">
-                                            <span className="text-[10px] text-gray-400 uppercase tracking-widest font-bold mb-0.5">
-                                                Ngày diễn ra
+                                    <div className="relative z-10">
+                                        <div className="flex items-center gap-3 mb-4">
+                                            <span className="inline-flex items-center justify-center px-4 py-1.5 bg-[#1F7A54] text-white text-xs font-black uppercase tracking-widest rounded-full shadow-lg">
+                                                Official Ticket
                                             </span>
-                                            <span className="text-sm font-bold text-white">
-                                                {formData.startDate ? previewStartDate.toLocaleDateString("vi-VN", {
-                                                    weekday: "long", year: "numeric", month: "long", day: "numeric",
-                                                }) : "N/A"}
-                                            </span>
+                                            {formData.categoryId && (
+                                                <span className="inline-flex items-center justify-center px-4 py-1.5 bg-white/20 backdrop-blur-md text-white text-xs font-bold uppercase tracking-widest rounded-full border border-white/10">
+                                                    {categories.find((c) => c._id === formData.categoryId)?.name ||
+                                                        "Sự kiện"}
+                                                </span>
+                                            )}
                                         </div>
-                                    </div>
-                                    <div className="flex items-center gap-3 bg-black/40 backdrop-blur-sm px-5 py-3 rounded-2xl border border-white/10 hover:bg-black/60 transition-colors">
-                                        <Clock className="w-6 h-6 text-[#1F7A54]" />
-                                        <div className="flex flex-col">
-                                            <span className="text-[10px] text-gray-400 uppercase tracking-widest font-bold mb-0.5">
-                                                Thời gian
-                                            </span>
-                                            <span className="text-sm font-bold text-white">
-                                                {formData.startDate ? previewStartDate.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "N/A"}
-                                                {" - "}
-                                                {formData.endDate ? previewEndDate.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "N/A"}
-                                            </span>
-                                        </div>
-                                    </div>
-                                    <div className="flex items-center gap-3 bg-black/40 backdrop-blur-sm px-5 py-3 rounded-2xl border border-white/10 hover:bg-black/60 transition-colors">
-                                        <MapPin className="w-6 h-6 text-[#1F7A54]" />
-                                        <div className="flex flex-col">
-                                            <span className="text-[10px] text-gray-400 uppercase tracking-widest font-bold mb-0.5">
-                                                Địa điểm
-                                            </span>
-                                            <span className="text-sm font-bold text-white max-w-[200px] truncate">
-                                                {venueName}
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
 
-                        {/* Ticket Divider (Desktop) */}
-                        <div className="hidden md:flex flex-col items-center justify-between relative w-8 bg-white z-20">
-                            <div className="absolute top-0 -mt-4 w-8 h-8 bg-[#F8FAFC] rounded-full shadow-inner" />
-                            <div className="w-px h-full border-l-[3px] border-dashed border-gray-200 my-4" />
-                            <div className="absolute bottom-0 -mb-4 w-8 h-8 bg-[#F8FAFC] rounded-full shadow-inner" />
-                        </div>
+                                        <h1 className="text-4xl md:text-5xl lg:text-6xl font-black mb-8 leading-tight drop-shadow-lg">
+                                            {formData.name || "Tên sự kiện chưa thiết lập"}
+                                        </h1>
 
-                        {/* Ticket Divider (Mobile) */}
-                        <div className="flex md:hidden flex-row items-center justify-between relative h-8 bg-white z-20">
-                            <div className="absolute left-0 -ml-4 w-8 h-8 bg-[#F8FAFC] rounded-full shadow-inner" />
-                            <div className="h-px w-full border-t-[3px] border-dashed border-gray-200 mx-4" />
-                            <div className="absolute right-0 -mr-4 w-8 h-8 bg-[#F8FAFC] rounded-full shadow-inner" />
-                        </div>
-
-                        {/* Right Side: Stub (Action & Price) */}
-                        <div className="w-full md:w-80 bg-white p-8 flex flex-col justify-between relative z-10">
-                            <div className="flex justify-between items-start mb-6">
-                                <div>
-                                    <h3 className="text-lg font-black text-gray-900 uppercase tracking-wider mb-1">
-                                        Admission
-                                    </h3>
-                                    <p className="text-gray-400 font-mono text-xs uppercase tracking-widest">
-                                        General Pass
-                                    </p>
-                                </div>
-                                <div className="flex gap-2">
-                                    <button className="w-10 h-10 rounded-full bg-gray-50 flex items-center justify-center text-gray-400 hover:text-gray-900 hover:bg-gray-200 transition-colors">
-                                        <Share2 className="w-4 h-4" />
-                                    </button>
-                                    <button className="w-10 h-10 rounded-full bg-gray-50 flex items-center justify-center text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors">
-                                        <Heart className="w-4 h-4" />
-                                    </button>
-                                </div>
-                            </div>
-
-                            <div className="w-full py-8 border-y border-dashed border-gray-200 my-auto text-center">
-                                <p className="text-xs text-gray-400 font-bold uppercase tracking-widest mb-3">Giá vé từ</p>
-                                <p className="text-4xl lg:text-5xl font-black text-[#1F7A54] mb-3 tracking-tight">
-                                    N/A
-                                </p>
-                            </div>
-
-                            <div className="w-full mt-8">
-                                <button
-                                    disabled
-                                    className="w-full bg-[#1F7A54] text-white py-4 rounded-2xl font-black text-lg shadow-[0_8px_30px_rgb(31,122,84,0.3)] opacity-50 cursor-not-allowed flex items-center justify-center gap-3"
-                                >
-                                    <Ticket className="w-6 h-6" />
-                                    Xem sơ đồ & Chọn vé
-                                </button>
-                                <div className="mt-8 flex justify-center opacity-40">
-                                    <Barcode className="w-56 h-14 text-gray-900 stroke-1" />
-                                </div>
-                                <p className="text-center text-[10px] text-gray-400 font-mono mt-2 uppercase tracking-widest">
-                                    PREVIEW • ADMIT ONE
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 md:gap-12 pb-8">
-                        {/* Left Column: Description & Artists */}
-                        <div className="lg:col-span-2 space-y-8 md:space-y-12">
-                            {/* Description */}
-                            <section className="bg-white rounded-3xl p-8 md:p-10 border border-gray-100 shadow-sm">
-                                <h2 className="text-2xl font-black text-gray-900 mb-6 flex items-center gap-3">
-                                    <span className="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center">
-                                        <Info className="w-5 h-5 text-[#1F7A54]" />
-                                    </span>
-                                    Giới thiệu sự kiện
-                                </h2>
-                                <div className="prose prose-lg max-w-none text-gray-600 whitespace-pre-line leading-relaxed font-medium">
-                                    {formData.description ||
-                                        "Chưa cấu hình nội dung mô tả chi tiết."}
-                                </div>
-                            </section>
-
-                            {/* Sơ đồ sân khấu */}
-                            {(seatmapFile || existingSeatmapUrl) && (
-                                <section className="bg-white rounded-3xl p-8 md:p-10 border border-gray-100 shadow-sm">
-                                    <h2 className="text-2xl font-black text-gray-900 mb-6 flex items-center gap-3">
-                                        <span className="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center">
-                                            <MapPin className="w-5 h-5 text-[#1F7A54]" />
-                                        </span>
-                                        Sơ đồ sân khấu
-                                    </h2>
-                                    <div className="w-full rounded-2xl overflow-hidden border border-gray-200">
-                                        <img
-                                            src={seatmapFile ? URL.createObjectURL(seatmapFile) : existingSeatmapUrl}
-                                            alt="Sơ đồ sân khấu"
-                                            className="w-full object-cover"
-                                        />
-                                    </div>
-                                </section>
-                            )}
-
-                            {/* Artists */}
-                            {formData.artists.length > 0 && (
-                                <section className="bg-white rounded-3xl p-8 md:p-10 border border-gray-100 shadow-sm">
-                                    <h2 className="text-2xl font-black text-gray-900 mb-6 flex items-center gap-3">
-                                        <span className="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center">
-                                            <User className="w-5 h-5 text-[#1F7A54]" />
-                                        </span>
-                                        Nghệ sĩ tham gia
-                                    </h2>
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                                        {formData.artists.map((artist) => (
-                                            <div
-                                                key={'preview-art-' + artist._id}
-                                                className="flex items-center gap-4 bg-gray-50 hover:bg-gray-100 transition-colors p-4 rounded-2xl border border-gray-100 cursor-pointer group"
-                                            >
-                                                <div className="w-16 h-16 rounded-full bg-white border-2 border-white shadow-sm overflow-hidden flex items-center justify-center shrink-0">
-                                                    {artist.imageUrl || artist.avatar ? (
-                                                        <img
-                                                            src={artist.imageUrl || artist.avatar}
-                                                            alt={artist.name}
-                                                            className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-                                                        />
-                                                    ) : (
-                                                        <User className="text-gray-400 w-6 h-6" />
-                                                    )}
-                                                </div>
-                                                <div>
-                                                    <span className="font-bold text-gray-900 text-base line-clamp-1 group-hover:text-[#1F7A54] transition-colors">
-                                                        {artist.name}
+                                        <div className="flex flex-wrap gap-4 md:gap-6 text-gray-200 font-medium">
+                                            <div className="flex items-center gap-3 bg-black/40 backdrop-blur-sm px-5 py-3 rounded-2xl border border-white/10 hover:bg-black/60 transition-colors">
+                                                <Calendar className="w-6 h-6 text-[#1F7A54]" />
+                                                <div className="flex flex-col">
+                                                    <span className="text-[10px] text-gray-400 uppercase tracking-widest font-bold mb-0.5">
+                                                        Ngày diễn ra
                                                     </span>
-                                                    <span className="text-xs text-gray-500 line-clamp-1 font-medium">
-                                                        Nghệ sĩ
+                                                    <span className="text-sm font-bold text-white">
+                                                        {formData.startDate
+                                                            ? previewStartDate.toLocaleDateString("vi-VN", {
+                                                                  weekday: "long",
+                                                                  year: "numeric",
+                                                                  month: "long",
+                                                                  day: "numeric",
+                                                              })
+                                                            : "N/A"}
                                                     </span>
                                                 </div>
                                             </div>
-                                        ))}
-                                    </div>
-                                </section>
-                            )}
-                        </div>
-
-                        {/* Right Column: Ticket Types & Venue Details */}
-                        <div className="space-y-8">
-                            <section className="bg-white rounded-3xl p-8 border border-gray-100 shadow-sm sticky top-24">
-                                <h2 className="text-xl font-black text-gray-900 mb-6 flex items-center gap-3">
-                                    <span className="w-8 h-8 rounded-full bg-emerald-50 flex items-center justify-center">
-                                        <Ticket className="w-4 h-4 text-[#1F7A54]" />
-                                    </span>
-                                    Các hạng vé
-                                </h2>
-
-                                <div className="space-y-4">
-                                    <div className="flex flex-col items-center justify-center py-10 text-center bg-gray-50 rounded-2xl border border-dashed border-gray-200">
-                                        <AlertCircle className="w-10 h-10 text-gray-400 mb-3" />
-                                        <p className="text-sm font-bold text-gray-600">Sự kiện đang thiết lập</p>
-                                        <p className="text-xs text-gray-400 mt-1">Thông tin vé sẽ hiển thị sau</p>
+                                            <div className="flex items-center gap-3 bg-black/40 backdrop-blur-sm px-5 py-3 rounded-2xl border border-white/10 hover:bg-black/60 transition-colors">
+                                                <Clock className="w-6 h-6 text-[#1F7A54]" />
+                                                <div className="flex flex-col">
+                                                    <span className="text-[10px] text-gray-400 uppercase tracking-widest font-bold mb-0.5">
+                                                        Thời gian
+                                                    </span>
+                                                    <span className="text-sm font-bold text-white">
+                                                        {formData.startDate
+                                                            ? previewStartDate.toLocaleTimeString("vi-VN", {
+                                                                  hour: "2-digit",
+                                                                  minute: "2-digit",
+                                                              })
+                                                            : "N/A"}
+                                                        {" - "}
+                                                        {formData.endDate
+                                                            ? previewEndDate.toLocaleTimeString("vi-VN", {
+                                                                  hour: "2-digit",
+                                                                  minute: "2-digit",
+                                                              })
+                                                            : "N/A"}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <div className="flex items-center gap-3 bg-black/40 backdrop-blur-sm px-5 py-3 rounded-2xl border border-white/10 hover:bg-black/60 transition-colors">
+                                                <MapPin className="w-6 h-6 text-[#1F7A54]" />
+                                                <div className="flex flex-col">
+                                                    <span className="text-[10px] text-gray-400 uppercase tracking-widest font-bold mb-0.5">
+                                                        Địa điểm
+                                                    </span>
+                                                    <span className="text-sm font-bold text-white max-w-50 truncate">
+                                                        {venueName}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
 
-                                <div className="mt-8 pt-8 border-t border-dashed border-gray-200">
-                                    <h3 className="text-sm font-black text-gray-900 mb-4 uppercase tracking-widest text-center">
-                                        Vị trí tổ chức
-                                    </h3>
-                                    <div className="bg-gray-50 p-5 rounded-2xl border border-gray-100 text-center">
-                                        <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center mx-auto mb-3 shadow-sm border border-gray-100">
-                                            <MapPin className="w-5 h-5 text-[#1F7A54]" />
+                                <div className="hidden md:flex flex-col items-center justify-between relative w-8 bg-white z-20">
+                                    <div className="absolute top-0 -mt-4 w-8 h-8 bg-[#F8FAFC] rounded-full shadow-inner" />
+                                    <div className="w-px h-full border-l-[3px] border-dashed border-gray-200 my-4" />
+                                    <div className="absolute bottom-0 -mb-4 w-8 h-8 bg-[#F8FAFC] rounded-full shadow-inner" />
+                                </div>
+
+                                <div className="flex md:hidden flex-row items-center justify-between relative h-8 bg-white z-20">
+                                    <div className="absolute left-0 -ml-4 w-8 h-8 bg-[#F8FAFC] rounded-full shadow-inner" />
+                                    <div className="h-px w-full border-t-[3px] border-dashed border-gray-200 mx-4" />
+                                    <div className="absolute right-0 -mr-4 w-8 h-8 bg-[#F8FAFC] rounded-full shadow-inner" />
+                                </div>
+
+                                <div className="w-full md:w-80 bg-white p-8 flex flex-col justify-between relative z-10">
+                                    <div className="flex justify-between items-start mb-6">
+                                        <div>
+                                            <h3 className="text-lg font-black text-gray-900 uppercase tracking-wider mb-1">
+                                                Admission
+                                            </h3>
+                                            <p className="text-gray-400 font-mono text-xs uppercase tracking-widest">
+                                                General Pass
+                                            </p>
                                         </div>
-                                        <p className="font-bold text-gray-900 text-base mb-1.5">{venueName}</p>
-                                        <p className="text-xs text-gray-500 font-medium leading-relaxed max-w-[200px] mx-auto">
-                                            {venueAddress}
+                                        <div className="flex gap-2">
+                                            <button className="w-10 h-10 rounded-full bg-gray-50 flex items-center justify-center text-gray-400 hover:text-gray-900 hover:bg-gray-200 transition-colors">
+                                                <Share2 className="w-4 h-4" />
+                                            </button>
+                                            <button className="w-10 h-10 rounded-full bg-gray-50 flex items-center justify-center text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors">
+                                                <Heart className="w-4 h-4" />
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div className="w-full py-8 border-y border-dashed border-gray-200 my-auto text-center">
+                                        <p className="text-xs text-gray-400 font-bold uppercase tracking-widest mb-3">
+                                            Giá vé từ
+                                        </p>
+                                        <p className="text-4xl lg:text-5xl font-black text-[#1F7A54] mb-3 tracking-tight">
+                                            N/A
+                                        </p>
+                                    </div>
+
+                                    <div className="w-full mt-8">
+                                        <button
+                                            disabled
+                                            className="w-full bg-[#1F7A54] text-white py-4 rounded-2xl font-black text-lg shadow-[0_8px_30px_rgb(31,122,84,0.3)] opacity-50 cursor-not-allowed flex items-center justify-center gap-3"
+                                        >
+                                            <Ticket className="w-6 h-6" />
+                                            Xem sơ đồ & Chọn vé
+                                        </button>
+                                        <div className="mt-8 flex justify-center opacity-40">
+                                            <Barcode className="w-56 h-14 text-gray-900 stroke-1" />
+                                        </div>
+                                        <p className="text-center text-[10px] text-gray-400 font-mono mt-2 uppercase tracking-widest">
+                                            PREVIEW • ADMIT ONE
                                         </p>
                                     </div>
                                 </div>
-                            </section>
+                            </div>
+
+                            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 md:gap-12 pb-8">
+                                <div className="lg:col-span-2 space-y-8 md:space-y-12">
+                                    <section className="bg-white rounded-3xl p-8 md:p-10 border border-gray-100 shadow-sm">
+                                        <h2 className="text-2xl font-black text-gray-900 mb-6 flex items-center gap-3">
+                                            <span className="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center">
+                                                <Info className="w-5 h-5 text-[#1F7A54]" />
+                                            </span>
+                                            Giới thiệu sự kiện
+                                        </h2>
+                                        <div className="prose prose-lg max-w-none text-gray-600 whitespace-pre-line leading-relaxed font-medium">
+                                            {formData.description || "Chưa cấu hình nội dung mô tả chi tiết."}
+                                        </div>
+                                    </section>
+
+                                    {(seatmapFile || existingSeatmapUrl) && (
+                                        <section className="bg-white rounded-3xl p-8 md:p-10 border border-gray-100 shadow-sm">
+                                            <h2 className="text-2xl font-black text-gray-900 mb-6 flex items-center gap-3">
+                                                <span className="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center">
+                                                    <MapPin className="w-5 h-5 text-[#1F7A54]" />
+                                                </span>
+                                                Sơ đồ sân khấu
+                                            </h2>
+                                            <div className="w-full rounded-2xl overflow-hidden border border-gray-200">
+                                                <img
+                                                    src={
+                                                        seatmapFile
+                                                            ? URL.createObjectURL(seatmapFile)
+                                                            : existingSeatmapUrl
+                                                    }
+                                                    alt="Sơ đồ sân khấu"
+                                                    className="w-full object-cover"
+                                                />
+                                            </div>
+                                        </section>
+                                    )}
+
+                                    {formData.artists.length > 0 && (
+                                        <section className="bg-white rounded-3xl p-8 md:p-10 border border-gray-100 shadow-sm">
+                                            <h2 className="text-2xl font-black text-gray-900 mb-6 flex items-center gap-3">
+                                                <span className="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center">
+                                                    <User className="w-5 h-5 text-[#1F7A54]" />
+                                                </span>
+                                                Nghệ sĩ tham gia
+                                            </h2>
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                                                {formData.artists.map((artist) => (
+                                                    <div
+                                                        key={"preview-art-" + artist._id}
+                                                        className="flex items-center gap-4 bg-gray-50 hover:bg-gray-100 transition-colors p-4 rounded-2xl border border-gray-100 cursor-pointer group"
+                                                    >
+                                                        <div className="w-16 h-16 rounded-full bg-white border-2 border-white shadow-sm overflow-hidden flex items-center justify-center shrink-0">
+                                                            {artist.imageUrl || artist.avatar ? (
+                                                                <img
+                                                                    src={artist.imageUrl || artist.avatar}
+                                                                    alt={artist.name}
+                                                                    className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                                                                />
+                                                            ) : (
+                                                                <User className="text-gray-400 w-6 h-6" />
+                                                            )}
+                                                        </div>
+                                                        <div>
+                                                            <span className="font-bold text-gray-900 text-base line-clamp-1 group-hover:text-[#1F7A54] transition-colors">
+                                                                {artist.name}
+                                                            </span>
+                                                            <span className="text-xs text-gray-500 line-clamp-1 font-medium">
+                                                                Nghệ sĩ
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </section>
+                                    )}
+                                </div>
+
+                                <div className="space-y-8">
+                                    <section className="bg-white rounded-3xl p-8 border border-gray-100 shadow-sm sticky top-24">
+                                        <h2 className="text-xl font-black text-gray-900 mb-6 flex items-center gap-3">
+                                            <span className="w-8 h-8 rounded-full bg-emerald-50 flex items-center justify-center">
+                                                <Ticket className="w-4 h-4 text-[#1F7A54]" />
+                                            </span>
+                                            Các hạng vé
+                                        </h2>
+
+                                        <div className="space-y-4">
+                                            <div className="flex flex-col items-center justify-center py-10 text-center bg-gray-50 rounded-2xl border border-dashed border-gray-200">
+                                                <AlertCircle className="w-10 h-10 text-gray-400 mb-3" />
+                                                <p className="text-sm font-bold text-gray-600">
+                                                    Sự kiện đang thiết lập
+                                                </p>
+                                                <p className="text-xs text-gray-400 mt-1">
+                                                    Thông tin vé sẽ hiển thị sau
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <div className="mt-8 pt-8 border-t border-dashed border-gray-200">
+                                            <h3 className="text-sm font-black text-gray-900 mb-4 uppercase tracking-widest text-center">
+                                                Vị trí tổ chức
+                                            </h3>
+                                            <div className="bg-gray-50 p-5 rounded-2xl border border-gray-100 text-center">
+                                                <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center mx-auto mb-3 shadow-sm border border-gray-100">
+                                                    <MapPin className="w-5 h-5 text-[#1F7A54]" />
+                                                </div>
+                                                <p className="font-bold text-gray-900 text-base mb-1.5">{venueName}</p>
+                                                <p className="text-xs text-gray-500 font-medium leading-relaxed max-w-50 mx-auto">
+                                                    {venueAddress}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </section>
+                                </div>
+                            </div>
                         </div>
-                    </div>
-                </div>
-                );
-            })()}
+                    );
+                })()}
         </div>
     );
 };

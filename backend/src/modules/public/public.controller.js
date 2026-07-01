@@ -27,17 +27,14 @@ export const getPublicEvents = async (req, res) => {
         if (keyword) {
             const regex = new RegExp(keyword, "i");
 
-            // 1. Find matched Artists
             const matchedArtists = await Artist.find({ name: regex }).select("_id");
             const artistIds = matchedArtists.map(a => a._id);
             const matchedEventArtists = await EventArtist.find({ artistId: { $in: artistIds } }).select("eventId");
             const eventIdsFromArtist = matchedEventArtists.map(ea => ea.eventId);
 
-            // 2. Find matched Organizers
             const matchedOrgs = await Organization.find({ name: regex }).select("_id");
             const orgIds = matchedOrgs.map(o => o._id);
 
-            // 3. Update query to include name, orgId, or eventIds from artists
             query.$or = [
                 { name: regex },
                 { _id: { $in: eventIdsFromArtist } },
@@ -118,8 +115,7 @@ export const getEventDetail = async (req, res) => {
             const rows = await Row.find({ sectionId: { $in: sectionIds } }).lean();
             const rowIds = rows.map((r) => r._id);
             const rawSeats = await Seat.find({ rowId: { $in: rowIds } }).lean();
-            
-            // Map seats to row_col format for frontend
+
             const rowMap = {};
             rows.forEach(r => { rowMap[r._id.toString()] = r.label; });
 
@@ -127,7 +123,7 @@ export const getEventDetail = async (req, res) => {
                 const rowLabel = rowMap[s.rowId.toString()];
                 if (!rowLabel) return null;
                 const rowIdx = rowLabel.charCodeAt(0) - 65;
-                const colIdx = parseInt(s.label.substring(1)) - 1;
+                const colIdx = parseInt(s.label.replace(/\D/g, "")) - 1;
                 return {
                     id: `${rowIdx}_${colIdx}`,
                     status: s.status,

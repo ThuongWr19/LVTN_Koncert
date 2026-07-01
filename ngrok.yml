@@ -2,6 +2,6 @@ version: "3"
 agent:
     authtoken: 3F7RkRtDUOAPnAisSOgxgqqCPDI_4meTZkt4VWskpUkuw5mef
 tunnels:
-  backend:
-    proto: http
-    addr: 5000
+    backend:
+        proto: http
+        addr: 5000

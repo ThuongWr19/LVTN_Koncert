@@ -1,7 +1,18 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate, createSearchParams, Link } from "react-router-dom";
 import { FiArrowRight, FiCalendar, FiMapPin } from "react-icons/fi";
-import { Music, Drama, BookOpen, Trophy, MapPin, ChevronLeft, ChevronRight, Users, Building2, Check } from "lucide-react";
+import {
+    Music,
+    Drama,
+    BookOpen,
+    Trophy,
+    MapPin,
+    ChevronLeft,
+    ChevronRight,
+    Users,
+    Building2,
+    Check,
+} from "lucide-react";
 import Footer from "../../components/layout/Footer";
 import Newsletter from "./components/NewsLetter";
 import FeaturedCarousel from "./components/FeaturedCarousel";
@@ -20,8 +31,12 @@ const getWeekendRange = () => {
     const now = new Date();
     const day = now.getDay();
     const toSat = (6 - day + 7) % 7 || 7;
-    const sat = new Date(now); sat.setDate(now.getDate() + toSat); sat.setHours(0, 0, 0, 0);
-    const sun = new Date(sat); sun.setDate(sat.getDate() + 1); sun.setHours(23, 59, 59, 999);
+    const sat = new Date(now);
+    sat.setDate(now.getDate() + toSat);
+    sat.setHours(0, 0, 0, 0);
+    const sun = new Date(sat);
+    sun.setDate(sat.getDate() + 1);
+    sun.setHours(23, 59, 59, 999);
     return { dateFrom: sat.toISOString(), dateTo: sun.toISOString() };
 };
 
@@ -52,8 +67,6 @@ const SectionHeader = ({ title, subtitle, onViewAll }) => (
     </div>
 );
 
-
-
 const HomePage = () => {
     const navigate = useNavigate();
     const sliderRef = useRef(null);
@@ -78,18 +91,37 @@ const HomePage = () => {
                 const weekend = getWeekendRange();
                 const month = getMonthRange();
 
-                const [featuredRes, newRes, upcomingRes, weekendRes, monthRes, artistsRes, organizersRes, categoriesRes, venuesRes] =
-                    await Promise.all([
-                        publicService.getEvents({ limit: 5, featured: "true", upcomming: "false" }),
-                        publicService.getEvents({ limit: 12, upcomming: "false" }),
-                        publicService.getEvents({ limit: 8, upcomming: "true" }),
-                        publicService.getEvents({ limit: 8, upcomming: "false", dateFrom: weekend.dateFrom, dateTo: weekend.dateTo }),
-                        publicService.getEvents({ limit: 8, upcomming: "false", dateFrom: month.dateFrom, dateTo: month.dateTo }),
-                        publicService.getArtists({ limit: 10 }),
-                        publicService.getOrganizers({ limit: 10 }),
-                        publicService.getCategories(),
-                        publicService.getVenues(),
-                    ]);
+                const [
+                    featuredRes,
+                    newRes,
+                    upcomingRes,
+                    weekendRes,
+                    monthRes,
+                    artistsRes,
+                    organizersRes,
+                    categoriesRes,
+                    venuesRes,
+                ] = await Promise.all([
+                    publicService.getEvents({ limit: 5, featured: "true", upcomming: "false" }),
+                    publicService.getEvents({ limit: 12, upcomming: "false" }),
+                    publicService.getEvents({ limit: 8, upcomming: "true" }),
+                    publicService.getEvents({
+                        limit: 8,
+                        upcomming: "false",
+                        dateFrom: weekend.dateFrom,
+                        dateTo: weekend.dateTo,
+                    }),
+                    publicService.getEvents({
+                        limit: 8,
+                        upcomming: "false",
+                        dateFrom: month.dateFrom,
+                        dateTo: month.dateTo,
+                    }),
+                    publicService.getArtists({ limit: 10 }),
+                    publicService.getOrganizers({ limit: 10 }),
+                    publicService.getCategories(),
+                    publicService.getVenues(),
+                ]);
 
                 const ev = (res) => res.data?.data?.events || res.data?.data || [];
                 setFeaturedEvents(ev(featuredRes));
@@ -106,7 +138,11 @@ const HomePage = () => {
 
                 if (cats.length > 0) {
                     setSelectedCatTab(cats[0]._id);
-                    const firstCatRes = await publicService.getEvents({ limit: 8, upcomming: "false", categoryId: cats[0]._id });
+                    const firstCatRes = await publicService.getEvents({
+                        limit: 8,
+                        upcomming: "false",
+                        categoryId: cats[0]._id,
+                    });
                     setCategoryEvents({ [cats[0]._id]: ev(firstCatRes) });
                 }
             } catch (error) {
@@ -146,19 +182,23 @@ const HomePage = () => {
         );
     }
 
-    const currentCatEvents = selectedCatTab ? (categoryEvents[selectedCatTab] || []) : [];
+    const currentCatEvents = selectedCatTab ? categoryEvents[selectedCatTab] || [] : [];
 
     return (
         <div className="min-h-screen bg-transparent font-sans selection:bg-[#1F7A54] selection:text-white flex flex-col">
             <main className="flex-1">
-
                 <section className="pt-6 pb-12 bg-transparent relative">
                     <div className="absolute top-0 left-0 w-full h-96 bg-transparent z-0" />
                     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
                         <SectionHeader
                             title="Sự kiện nổi bật"
                             subtitle="Những sự kiện được quan tâm nhất hiện nay"
-                            onViewAll={() => navigate({ pathname: "/search", search: createSearchParams({ featured: "true" }).toString() })}
+                            onViewAll={() =>
+                                navigate({
+                                    pathname: "/search",
+                                    search: createSearchParams({ featured: "true" }).toString(),
+                                })
+                            }
                         />
                         {featuredEvents.length > 0 ? (
                             <FeaturedCarousel events={featuredEvents} />
@@ -194,7 +234,12 @@ const HomePage = () => {
                         <SectionHeader
                             title="Sắp diễn ra"
                             subtitle="Đặt vé ngay để không bỏ lỡ"
-                            onViewAll={() => navigate({ pathname: "/search", search: createSearchParams({ upcomming: "true" }).toString() })}
+                            onViewAll={() =>
+                                navigate({
+                                    pathname: "/search",
+                                    search: createSearchParams({ upcomming: "true" }).toString(),
+                                })
+                            }
                         />
                         {upcomingEvents.length === 0 ? (
                             <p className="text-gray-400 text-center py-8">Chưa có sự kiện sắp diễn ra.</p>
@@ -214,12 +259,9 @@ const HomePage = () => {
                     </div>
                 </section>
 
-                <section className="py-16 bg-gradient-to-br from-emerald-50 to-teal-50">
+                <section className="py-16 bg-linear-to-br from-emerald-50 to-teal-50">
                     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                        <SectionHeader
-                            title="Cuối tuần này"
-                            subtitle="Lên kế hoạch xả stress cuối tuần hoàn hảo"
-                        />
+                        <SectionHeader title="Cuối tuần này" subtitle="Lên kế hoạch xả stress cuối tuần hoàn hảo" />
                         {weekendEvents.length === 0 ? (
                             <div className="text-center py-12 text-gray-500 bg-white/50 backdrop-blur-sm rounded-3xl border border-white/60 shadow-sm">
                                 Không có sự kiện cuối tuần này.
@@ -259,8 +301,12 @@ const HomePage = () => {
                         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                             <div className="flex justify-between items-end mb-10">
                                 <div>
-                                    <h2 className="text-2xl font-black tracking-tight text-white">Khám phá theo thể loại</h2>
-                                    <p className="text-gray-400 mt-1.5 text-sm">Tìm kiếm sự kiện phù hợp với sở thích của bạn</p>
+                                    <h2 className="text-2xl font-black tracking-tight text-white">
+                                        Khám phá theo thể loại
+                                    </h2>
+                                    <p className="text-gray-400 mt-1.5 text-sm">
+                                        Tìm kiếm sự kiện phù hợp với sở thích của bạn
+                                    </p>
                                 </div>
                             </div>
 
@@ -273,10 +319,11 @@ const HomePage = () => {
                                         <button
                                             key={cat._id}
                                             onClick={() => handleCatTabClick(cat._id)}
-                                            className={`flex items-center gap-2.5 px-6 py-3 rounded-full text-sm font-bold transition-all duration-300 ${isActive
-                                                ? "bg-white text-gray-900 shadow-lg scale-105"
-                                                : "bg-gray-800 text-gray-300 hover:bg-gray-700 hover:text-white"
-                                                }`}
+                                            className={`flex items-center gap-2.5 px-6 py-3 rounded-full text-sm font-bold transition-all duration-300 ${
+                                                isActive
+                                                    ? "bg-white text-gray-900 shadow-lg scale-105"
+                                                    : "bg-gray-800 text-gray-300 hover:bg-gray-700 hover:text-white"
+                                            }`}
                                         >
                                             {Icon && <Icon className="w-4 h-4" />}
                                             {cat.name}
@@ -286,7 +333,9 @@ const HomePage = () => {
                             </div>
 
                             {catLoading ? (
-                                <div className="flex justify-center py-16"><LoadingSpinner /></div>
+                                <div className="flex justify-center py-16">
+                                    <LoadingSpinner />
+                                </div>
                             ) : currentCatEvents.length === 0 ? (
                                 <div className="text-center py-16 text-gray-400 bg-gray-800 rounded-3xl border border-gray-700">
                                     Chưa có sự kiện thuộc thể loại này.
@@ -309,7 +358,9 @@ const HomePage = () => {
                                                     src={e.imageUrl || PLACEHOLDER}
                                                     alt={e.name}
                                                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 opacity-90 group-hover:opacity-100"
-                                                    onError={(e) => { e.target.src = PLACEHOLDER; }}
+                                                    onError={(e) => {
+                                                        e.target.src = PLACEHOLDER;
+                                                    }}
                                                 />
                                             </div>
                                             <div className="p-5 flex flex-col flex-1">
@@ -319,11 +370,19 @@ const HomePage = () => {
                                                 <div className="space-y-2.5 mt-auto pt-3 border-t border-gray-700">
                                                     <div className="flex items-center text-sm text-gray-400 gap-2 font-medium">
                                                         <FiCalendar className="w-4 h-4 text-gray-500 shrink-0" />
-                                                        <span>{new Date(e.startDate).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" })}</span>
+                                                        <span>
+                                                            {new Date(e.startDate).toLocaleDateString("vi-VN", {
+                                                                day: "2-digit",
+                                                                month: "2-digit",
+                                                                year: "numeric",
+                                                            })}
+                                                        </span>
                                                     </div>
                                                     <div className="flex items-start text-sm text-gray-400 gap-2 font-medium">
                                                         <FiMapPin className="w-4 h-4 text-gray-500 shrink-0 mt-0.5" />
-                                                        <span className="line-clamp-1">{e.venue || "Đang cập nhật"}</span>
+                                                        <span className="line-clamp-1">
+                                                            {e.venue || "Đang cập nhật"}
+                                                        </span>
                                                     </div>
                                                 </div>
                                             </div>
@@ -335,7 +394,12 @@ const HomePage = () => {
                             {selectedCatTab && currentCatEvents.length > 0 && (
                                 <div className="mt-10 text-center">
                                     <button
-                                        onClick={() => navigate({ pathname: "/search", search: createSearchParams({ categoryId: selectedCatTab }).toString() })}
+                                        onClick={() =>
+                                            navigate({
+                                                pathname: "/search",
+                                                search: createSearchParams({ categoryId: selectedCatTab }).toString(),
+                                            })
+                                        }
                                         className="inline-flex items-center gap-2 text-white font-bold hover:text-gray-300 transition-colors text-sm bg-white/10 px-6 py-3 rounded-full hover:bg-white/20"
                                     >
                                         Xem tất cả thể loại này <FiArrowRight className="w-4 h-4" />
@@ -356,76 +420,97 @@ const HomePage = () => {
                             <div className="relative group">
                                 {/* Navigation Arrows */}
                                 <button
-                                    onClick={() => scrollSlider('left')}
+                                    onClick={() => scrollSlider("left")}
                                     className="absolute left-0 top-[40%] -translate-y-1/2 -ml-4 z-10 w-10 h-10 bg-white rounded-full shadow-lg border border-gray-100 flex items-center justify-center text-gray-600 hover:text-[#1F7A54] opacity-0 group-hover:opacity-100 transition-all duration-300 disabled:opacity-0"
                                 >
                                     <ChevronLeft className="w-6 h-6" />
                                 </button>
-                                
+
                                 <button
-                                    onClick={() => scrollSlider('right')}
+                                    onClick={() => scrollSlider("right")}
                                     className="absolute right-0 top-[40%] -translate-y-1/2 -mr-4 z-10 w-10 h-10 bg-white rounded-full shadow-lg border border-gray-100 flex items-center justify-center text-gray-600 hover:text-[#1F7A54] opacity-0 group-hover:opacity-100 transition-all duration-300 disabled:opacity-0"
                                 >
                                     <ChevronRight className="w-6 h-6" />
                                 </button>
 
-                                <div ref={sliderRef} className="flex overflow-x-auto gap-6 pb-6 pt-2 snap-x scroll-smooth scrollbar-hide px-4 -mx-4" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
-                                {/* Artists */}
-                                {artists.slice(0, 10).map((artist) => (
-                                    <Link 
-                                        key={`artist-${artist._id}`} 
-                                        to={`/artists/${artist._id}`} 
-                                        className="flex flex-col items-center text-center group cursor-pointer shrink-0 snap-start w-32 sm:w-40"
-                                    >
-                                        <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden mb-4 border border-gray-100 shadow-sm group-hover:shadow-xl transition-all duration-300 group-hover:-translate-y-1 relative">
-                                            <img
-                                                src={artist.imageUrl || `https://placehold.co/128x128/f3f4f6/111827?text=${encodeURIComponent(artist.name[0])}`}
-                                                alt={artist.name}
-                                                className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-                                                onError={(e) => { e.target.src = `https://placehold.co/128x128/f3f4f6/111827?text=${encodeURIComponent(artist.name[0])}`; }}
-                                            />
-                                        </div>
-                                        <h4 className="text-sm sm:text-base font-bold text-gray-900 line-clamp-1 group-hover:text-[#1F7A54] transition-colors w-full">
-                                            {artist.name}
-                                        </h4>
-                                        <span className="text-xs text-[#1F7A54] bg-[#1F7A54]/10 px-2 py-0.5 rounded-full mt-1.5 font-bold">Nghệ sĩ</span>
-                                    </Link>
-                                ))}
-                                
-                                {/* Organizers */}
-                                {organizers.slice(0, 10).map((org) => (
-                                    <Link 
-                                        key={`org-${org._id}`} 
-                                        to={`/organizers/${org._id}`} 
-                                        className="flex flex-col items-center text-center group cursor-pointer shrink-0 snap-start w-32 sm:w-40"
-                                    >
-                                        <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden mb-4 border-2 border-white shadow-md group-hover:shadow-xl transition-all duration-300 group-hover:-translate-y-1 relative bg-gray-50 p-1">
-                                            <div className="w-full h-full rounded-full overflow-hidden flex items-center justify-center">
-                                                {org.logoUrl ? (
-                                                    <img src={org.logoUrl} alt={org.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
-                                                ) : (
-                                                    <Building2 className="w-10 h-10 text-gray-300" />
-                                                )}
+                                <div
+                                    ref={sliderRef}
+                                    className="flex overflow-x-auto gap-6 pb-6 pt-2 snap-x scroll-smooth scrollbar-hide px-4 -mx-4"
+                                    style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
+                                >
+                                    {/* Artists */}
+                                    {artists.slice(0, 10).map((artist) => (
+                                        <Link
+                                            key={`artist-${artist._id}`}
+                                            to={`/artists/${artist._id}`}
+                                            className="flex flex-col items-center text-center group cursor-pointer shrink-0 snap-start w-32 sm:w-40"
+                                        >
+                                            <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden mb-4 border border-gray-100 shadow-sm group-hover:shadow-xl transition-all duration-300 group-hover:-translate-y-1 relative">
+                                                <img
+                                                    src={
+                                                        artist.imageUrl ||
+                                                        `https://placehold.co/128x128/f3f4f6/111827?text=${encodeURIComponent(artist.name[0])}`
+                                                    }
+                                                    alt={artist.name}
+                                                    className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                                                    onError={(e) => {
+                                                        e.target.src = `https://placehold.co/128x128/f3f4f6/111827?text=${encodeURIComponent(artist.name[0])}`;
+                                                    }}
+                                                />
                                             </div>
-                                            <div className="absolute bottom-0 right-0 w-6 h-6 bg-[#1F7A54] rounded-full flex items-center justify-center border-2 border-white shadow-sm">
-                                                <Check className="w-3.5 h-3.5 text-white" />
+                                            <h4 className="text-sm sm:text-base font-bold text-gray-900 line-clamp-1 group-hover:text-[#1F7A54] transition-colors w-full">
+                                                {artist.name}
+                                            </h4>
+                                            <span className="text-xs text-[#1F7A54] bg-[#1F7A54]/10 px-2 py-0.5 rounded-full mt-1.5 font-bold">
+                                                Nghệ sĩ
+                                            </span>
+                                        </Link>
+                                    ))}
+
+                                    {/* Organizers */}
+                                    {organizers.slice(0, 10).map((org) => (
+                                        <Link
+                                            key={`org-${org._id}`}
+                                            to={`/organizers/${org._id}`}
+                                            className="flex flex-col items-center text-center group cursor-pointer shrink-0 snap-start w-32 sm:w-40"
+                                        >
+                                            <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden mb-4 border-2 border-white shadow-md group-hover:shadow-xl transition-all duration-300 group-hover:-translate-y-1 relative bg-gray-50 p-1">
+                                                <div className="w-full h-full rounded-full overflow-hidden flex items-center justify-center">
+                                                    {org.logoUrl ? (
+                                                        <img
+                                                            src={org.logoUrl}
+                                                            alt={org.name}
+                                                            className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                                                        />
+                                                    ) : (
+                                                        <Building2 className="w-10 h-10 text-gray-300" />
+                                                    )}
+                                                </div>
+                                                <div className="absolute bottom-0 right-0 w-6 h-6 bg-[#1F7A54] rounded-full flex items-center justify-center border-2 border-white shadow-sm">
+                                                    <Check className="w-3.5 h-3.5 text-white" />
+                                                </div>
                                             </div>
-                                        </div>
-                                        <h4 className="text-sm sm:text-base font-bold text-gray-900 line-clamp-1 group-hover:text-[#1F7A54] transition-colors w-full">
-                                            {org.name}
-                                        </h4>
-                                        <span className="text-xs text-[#1F7A54] bg-[#1F7A54]/10 px-2 py-0.5 rounded-full mt-1.5 font-bold">Ban tổ chức</span>
-                                    </Link>
-                                ))}
+                                            <h4 className="text-sm sm:text-base font-bold text-gray-900 line-clamp-1 group-hover:text-[#1F7A54] transition-colors w-full">
+                                                {org.name}
+                                            </h4>
+                                            <span className="text-xs text-[#1F7A54] bg-[#1F7A54]/10 px-2 py-0.5 rounded-full mt-1.5 font-bold">
+                                                Ban tổ chức
+                                            </span>
+                                        </Link>
+                                    ))}
                                 </div>
                             </div>
                         </div>
-                        
-                        <style dangerouslySetInnerHTML={{__html: `
+
+                        <style
+                            dangerouslySetInnerHTML={{
+                                __html: `
                             .scrollbar-hide::-webkit-scrollbar {
                                 display: none;
                             }
-                        `}} />
+                        `,
+                            }}
+                        />
                     </section>
                 )}
 
@@ -441,7 +526,12 @@ const HomePage = () => {
                                     <div
                                         key={venue._id}
                                         className="group cursor-pointer"
-                                        onClick={() => navigate({ pathname: "/search", search: createSearchParams({ venue: venue._id }).toString() })}
+                                        onClick={() =>
+                                            navigate({
+                                                pathname: "/search",
+                                                search: createSearchParams({ venue: venue._id }).toString(),
+                                            })
+                                        }
                                     >
                                         <div className="rounded-3xl overflow-hidden border border-gray-100 shadow-sm group-hover:shadow-xl transition-all duration-300 bg-white group-hover:-translate-y-1">
                                             <div className="h-44 overflow-hidden bg-gray-100 relative">
@@ -450,7 +540,9 @@ const HomePage = () => {
                                                     src={venue.imageUrl || VENUE_PLACEHOLDER}
                                                     alt={venue.name}
                                                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                                                    onError={(e) => { e.target.src = VENUE_PLACEHOLDER; }}
+                                                    onError={(e) => {
+                                                        e.target.src = VENUE_PLACEHOLDER;
+                                                    }}
                                                 />
                                             </div>
                                             <div className="p-5">

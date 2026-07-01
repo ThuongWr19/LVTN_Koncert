@@ -296,8 +296,8 @@ const SeatingChartPage = () => {
                 ctx.strokeStyle = isSelected
                     ? "#ffffff"
                     : hasSection && !isReserved && !isSold && !isHeld && !isDisabled
-                      ? section.color
-                      : "#ffffff10";
+                        ? section.color
+                        : "#ffffff10";
                 ctx.strokeRect(x, y, seatSize, seatSize);
 
                 if (hasSection || isReserved || isSold || isHeld || isDisabled) {

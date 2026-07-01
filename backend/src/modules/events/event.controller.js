@@ -319,7 +319,6 @@ export const updateTicketType = async (req, res) => {
                 .status(403)
                 .json({ success: false, message: "Hạng vé đã phát sinh giao dịch, chỉ Owner mới được sửa giá." });
 
-        // KIỂM TRA BẢO MẬT: Chặn thay đổi số lượng nếu hạng vé đã được gán lên sơ đồ
         if (updateData.quantity !== undefined) {
             const { Section } = await import("./event.model.js");
             const mappedSections = await Section.find({ ticketTypeId });
@@ -622,7 +621,7 @@ export const cancelEventByBTC = async (req, res) => {
             target_type: "Event",
             target_id: event._id,
             reason: reason,
-            severity: "critical", // Mức độ nghiêm trọng cao vì ảnh hưởng dòng tiền
+            severity: "critical", 
         });
         return res.status(200).json({ success: true, message: "Đã hủy sự kiện và gửi lệnh hoàn tiền." });
     } catch (error) {
@@ -708,7 +707,6 @@ export const mapTicketsToSections = async (req, res) => {
             }
         }
 
-        // Clean up old seats and rows first
         const oldSections = await Section.find({ chartId: chart._id });
         const oldSectionIds = oldSections.map((s) => s._id);
         const oldRows = await Row.find({ sectionId: { $in: oldSectionIds } });

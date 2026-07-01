@@ -549,21 +549,7 @@ components:
                 socialLinks:
                     type: object
 
-        # ---------- Order ----------
-        Order:
-            type: object
-            properties:
-                _id:
-                    type: string
-                orderNumber:
-                    type: string
-                userId:
-                    type: string
-                eventId:
-                    type: string
-                ticketTypeId:
-                    type: string
-                quantity:
+
         OrderItemInput:
             type: object
             required: [ticketTypeId, quantity, unitPrice]
@@ -1525,6 +1511,14 @@ paths:
                                 image:
                                     type: string
                                     format: binary
+                                seatmapImage:
+                                    type: string
+                                    format: binary
+                                artists:
+                                    type: array
+                                    items:
+                                        type: string
+                                    description: Có thể truyền dưới dạng JSON stringified hoặc mảng các ID/Object nghệ sĩ
             responses:
                 "201":
                     description: Tạo thành công
@@ -1576,6 +1570,14 @@ paths:
                                 image:
                                     type: string
                                     format: binary
+                                seatmapImage:
+                                    type: string
+                                    format: binary
+                                artists:
+                                    type: array
+                                    items:
+                                        type: string
+                                    description: Có thể truyền dưới dạng JSON stringified hoặc mảng các ID/Object nghệ sĩ
             responses:
                 "200":
                     description: Cập nhật thành công
@@ -2457,6 +2459,112 @@ paths:
         get:
             tags: [Public]
             summary: Lấy danh sách địa điểm
+            responses:
+                "200":
+                    description: Thành công
+
+    # ==================== MISSING PUBLIC ====================
+    /public/organizers:
+        get:
+            tags: [Public]
+            summary: Lấy danh sách BTC (public)
+            parameters:
+                - name: page
+                  in: query
+                  schema:
+                      type: integer
+                      default: 1
+                - name: limit
+                  in: query
+                  schema:
+                      type: integer
+                      default: 10
+            responses:
+                "200":
+                    description: Thành công
+
+    /public/organizers/{id}:
+        get:
+            tags: [Public]
+            summary: Lấy chi tiết một tổ chức BTC
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            responses:
+                "200":
+                    description: Thành công
+
+    /public/artists/{id}:
+        get:
+            tags: [Public]
+            summary: Lấy chi tiết nghệ sĩ public
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            responses:
+                "200":
+                    description: Thành công
+
+    # ==================== MISSING ORDER ====================
+    /orders/{orderId}/cancel:
+        post:
+            tags: [Order]
+            summary: Huỷ đơn hàng đang chờ thanh toán
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: orderId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            responses:
+                "200":
+                    description: Huỷ đơn hàng thành công
+
+    # ==================== MISSING USER ====================
+    /users/artists/{id}/follow:
+        post:
+            tags: [User]
+            summary: Theo dõi hoặc bỏ theo dõi nghệ sĩ
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            responses:
+                "200":
+                    description: Thành công
+        get:
+            tags: [User]
+            summary: Kiểm tra trạng thái theo dõi nghệ sĩ
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+            responses:
+                "200":
+                    description: Thành công
+
+    /users/artists/following:
+        get:
+            tags: [User]
+            summary: Lấy danh sách nghệ sĩ đang theo dõi
+            security:
+                - BearerAuth: []
             responses:
                 "200":
                     description: Thành công

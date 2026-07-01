@@ -1,6 +1,20 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Loader2, X, Check, ChevronDown, Ticket, AlertCircle, Plus, Edit2, Trash2, Users, Tag, Calendar } from "lucide-react";
+import {
+    ArrowLeft,
+    Loader2,
+    X,
+    Check,
+    ChevronDown,
+    Ticket,
+    AlertCircle,
+    Plus,
+    Edit2,
+    Trash2,
+    Users,
+    Tag,
+    Calendar,
+} from "lucide-react";
 import toast from "react-hot-toast";
 import eventService from "../../services/eventService";
 import Button from "../../components/common/Button";
@@ -24,15 +38,15 @@ const EventTicketsPage = () => {
     const [showModal, setShowModal] = useState(false);
     const [editingTicket, setEditingTicket] = useState(null);
     const [formData, setFormData] = useState({
-        name: '',
-        description: '',
-        price: '',
-        quantity: '',
-        type: 'standing',
+        name: "",
+        description: "",
+        price: "",
+        quantity: "",
+        type: "standing",
         minPerOrder: 1,
         maxPerOrder: 10,
-        saleStart: '',
-        saleEnd: '',
+        saleStart: "",
+        saleEnd: "",
     });
 
     const canvasRef = useRef(null);
@@ -98,38 +112,38 @@ const EventTicketsPage = () => {
         fetchData();
     }, [fetchData]);
 
-
-
     const handleOpenModal = (ticket = null) => {
         if (ticket) {
             setEditingTicket(ticket);
             setFormData({
                 name: ticket.name,
-                description: ticket.description || '',
+                description: ticket.description || "",
                 price: ticket.price,
                 quantity: ticket.quantity,
-                type: ticket.type || 'standing',
+                type: ticket.type || "standing",
                 minPerOrder: ticket.minPerOrder || 1,
                 maxPerOrder: ticket.maxPerOrder || 10,
-                saleStart: ticket.saleStart ? new Date(ticket.saleStart).toISOString().slice(0, 16) : '',
-                saleEnd: ticket.saleEnd ? new Date(ticket.saleEnd).toISOString().slice(0, 16) : '',
+                saleStart: ticket.saleStart ? new Date(ticket.saleStart).toISOString().slice(0, 16) : "",
+                saleEnd: ticket.saleEnd ? new Date(ticket.saleEnd).toISOString().slice(0, 16) : "",
             });
         } else {
             setEditingTicket(null);
             setFormData({
-                name: '',
-                description: '',
-                price: '',
-                quantity: '',
-                type: 'standing',
+                name: "",
+                description: "",
+                price: "",
+                quantity: "",
+                type: "standing",
                 minPerOrder: 1,
                 maxPerOrder: 10,
-                saleStart: event?.startDate ? new Date(new Date(event.startDate).getTime() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 16) : '',
-                saleEnd: event?.startDate ? new Date(event.startDate).toISOString().slice(0, 16) : '',
+                saleStart: event?.startDate
+                    ? new Date(new Date(event.startDate).getTime() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 16)
+                    : "",
+                saleEnd: event?.startDate ? new Date(event.startDate).toISOString().slice(0, 16) : "",
             });
         }
         setShowModal(true);
-    }
+    };
 
     const handleCloseModal = () => {
         setShowModal(false);
@@ -138,7 +152,7 @@ const EventTicketsPage = () => {
 
     const handleChange = (e) => {
         const { name, value } = e.target;
-        setFormData(prev => ({ ...prev, [name]: value }));
+        setFormData((prev) => ({ ...prev, [name]: value }));
     };
 
     const handleSaveTicket = async (e) => {
@@ -260,7 +274,9 @@ const EventTicketsPage = () => {
                 ctx.font = `bold ${Math.max(10, seatSize / 4)}px Arial`;
 
                 const mappedTicketId = zoneMappings[zone.id];
-                const mappedTicket = mappedTicketId ? ticketTypes.find(t => t._id?.toString() === mappedTicketId || t._id === mappedTicketId) : null;
+                const mappedTicket = mappedTicketId
+                    ? ticketTypes.find((t) => t._id?.toString() === mappedTicketId || t._id === mappedTicketId)
+                    : null;
                 const labelText = mappedTicket ? `✓ ${mappedTicket.name} - ${zone.name}` : zone.name;
 
                 const textWidth = ctx.measureText(labelText).width + 8;
@@ -519,10 +535,11 @@ const EventTicketsPage = () => {
                             return (
                                 <div
                                     key={zone.id}
-                                    className={`p-4 transition-all cursor-pointer ${highlightZoneId === zone.id
-                                        ? "bg-blue-50 border-l-4"
-                                        : "hover:bg-gray-50 border-l-4 border-transparent"
-                                        }`}
+                                    className={`p-4 transition-all cursor-pointer ${
+                                        highlightZoneId === zone.id
+                                            ? "bg-blue-50 border-l-4"
+                                            : "hover:bg-gray-50 border-l-4 border-transparent"
+                                    }`}
                                     style={highlightZoneId === zone.id ? { borderLeftColor: zone.color } : {}}
                                     onMouseEnter={() => setHighlightZoneId(zone.id)}
                                     onMouseLeave={() => setHighlightZoneId(null)}
@@ -551,10 +568,11 @@ const EventTicketsPage = () => {
                                             onChange={(e) =>
                                                 setZoneMappings((prev) => ({ ...prev, [zone.id]: e.target.value }))
                                             }
-                                            className={`w-full border rounded-lg px-3 py-2 text-sm appearance-none pr-8 focus:outline-none focus:ring-2 ${mapped
-                                                ? "border-[#2EB87E] bg-[#2EB87E]/5 focus:ring-[#2EB87E]/30 text-gray-900"
-                                                : "border-gray-200 bg-gray-50 focus:ring-blue-200 text-gray-500"
-                                                }`}
+                                            className={`w-full border rounded-lg px-3 py-2 text-sm appearance-none pr-8 focus:outline-none focus:ring-2 ${
+                                                mapped
+                                                    ? "border-[#2EB87E] bg-[#2EB87E]/5 focus:ring-[#2EB87E]/30 text-gray-900"
+                                                    : "border-gray-200 bg-gray-50 focus:ring-blue-200 text-gray-500"
+                                            }`}
                                         >
                                             <option value="">-- Chọn hạng vé --</option>
                                             {ticketTypes.map((tt) => (
@@ -614,7 +632,10 @@ const EventTicketsPage = () => {
                     </div>
                 ) : (
                     ticketTypes.map((ticket) => (
-                        <div key={ticket._id} className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm hover:shadow-md transition-shadow group flex flex-col md:flex-row gap-6">
+                        <div
+                            key={ticket._id}
+                            className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm hover:shadow-md transition-shadow group flex flex-col md:flex-row gap-6"
+                        >
                             <div className="flex-1">
                                 <div className="flex items-start justify-between">
                                     <div>
@@ -626,7 +647,9 @@ const EventTicketsPage = () => {
                                                 </span>
                                             )}
                                         </div>
-                                        <p className="text-gray-500 text-sm">{ticket.description || "Không có mô tả"}</p>
+                                        <p className="text-gray-500 text-sm">
+                                            {ticket.description || "Không có mô tả"}
+                                        </p>
                                     </div>
                                     <div className="text-right">
                                         <div className="text-2xl font-black text-[#1F7A54]">
@@ -637,29 +660,37 @@ const EventTicketsPage = () => {
 
                                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6 pt-6 border-t border-gray-100">
                                     <div>
-                                        <div className="text-xs text-gray-500 flex items-center gap-1.5 mb-1"><Users className="w-3.5 h-3.5" /> Tổng số lượng</div>
-                                        <div className="font-semibold text-gray-900">{ticket.quantity.toLocaleString()} vé</div>
+                                        <div className="text-xs text-gray-500 flex items-center gap-1.5 mb-1">
+                                            <Users className="w-3.5 h-3.5" /> Tổng số lượng
+                                        </div>
+                                        <div className="font-semibold text-gray-900">
+                                            {ticket.quantity.toLocaleString()} vé
+                                        </div>
                                     </div>
                                     <div>
-                                        <div className="text-xs text-gray-500 flex items-center gap-1.5 mb-1"><Tag className="w-3.5 h-3.5" /> Giới hạn mua</div>
+                                        <div className="text-xs text-gray-500 flex items-center gap-1.5 mb-1">
+                                            <Tag className="w-3.5 h-3.5" /> Giới hạn mua
+                                        </div>
                                         <div className="font-semibold text-gray-900">
                                             {ticket.maxPerOrder
                                                 ? `${ticket.minPerOrder || 3} - ${ticket.maxPerOrder} vé/đơn`
-                                                : `Tối thiểu ${ticket.minPerOrder || 3} vé/đơn`
-                                            }
+                                                : `Tối thiểu ${ticket.minPerOrder || 3} vé/đơn`}
                                         </div>
                                     </div>
                                     <div className="col-span-2">
-                                        <div className="text-xs text-gray-500 flex items-center gap-1.5 mb-1"><Calendar className="w-3.5 h-3.5" /> Thời gian bán</div>
+                                        <div className="text-xs text-gray-500 flex items-center gap-1.5 mb-1">
+                                            <Calendar className="w-3.5 h-3.5" /> Thời gian bán
+                                        </div>
                                         <div className="font-semibold text-gray-900 text-sm">
-                                            {new Date(ticket.saleStart).toLocaleString('vi-VN')} <br />
-                                            <span className="text-gray-400 font-normal">đến</span> {new Date(ticket.saleEnd).toLocaleString('vi-VN')}
+                                            {new Date(ticket.saleStart).toLocaleString("vi-VN")} <br />
+                                            <span className="text-gray-400 font-normal">đến</span>{" "}
+                                            {new Date(ticket.saleEnd).toLocaleString("vi-VN")}
                                         </div>
                                     </div>
                                 </div>
                             </div>
 
-                            <div className="flex md:flex-col gap-3 justify-center border-t md:border-t-0 md:border-l border-gray-100 pt-4 md:pt-0 md:pl-6 min-w-[120px]">
+                            <div className="flex md:flex-col gap-3 justify-center border-t md:border-t-0 md:border-l border-gray-100 pt-4 md:pt-0 md:pl-6 min-w-30">
                                 <button
                                     onClick={() => handleOpenModal(ticket)}
                                     className="py-2.5 px-4 bg-gray-50 hover:bg-gray-100 text-gray-700 font-medium rounded-xl transition-colors flex items-center justify-center gap-2 text-sm"
@@ -685,7 +716,10 @@ const EventTicketsPage = () => {
                             <h2 className="text-xl font-bold text-gray-900">
                                 {editingTicket ? "Chỉnh sửa hạng vé" : "Tạo hạng vé mới"}
                             </h2>
-                            <button onClick={handleCloseModal} className="p-2 bg-gray-100 hover:bg-gray-200 rounded-full text-gray-500 transition-colors">
+                            <button
+                                onClick={handleCloseModal}
+                                className="p-2 bg-gray-100 hover:bg-gray-200 rounded-full text-gray-500 transition-colors"
+                            >
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
@@ -704,7 +738,9 @@ const EventTicketsPage = () => {
                                         />
                                     </div>
                                     <div className="md:col-span-2">
-                                        <label className="block text-xs font-bold text-gray-700 mb-1.5">Mô tả (Tuỳ chọn)</label>
+                                        <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                                            Mô tả (Tuỳ chọn)
+                                        </label>
                                         <textarea
                                             name="description"
                                             value={formData.description}
@@ -740,7 +776,9 @@ const EventTicketsPage = () => {
                                         />
                                     </div>
                                     <div>
-                                        <label className="block text-xs font-bold text-gray-700 mb-1.5">Loại vé *</label>
+                                        <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                                            Loại vé *
+                                        </label>
                                         <select
                                             name="type"
                                             value={formData.type}
@@ -799,10 +837,19 @@ const EventTicketsPage = () => {
                         </div>
 
                         <div className="p-6 border-t border-gray-100 flex justify-end gap-3 bg-gray-50/50">
-                            <Button type="button" onClick={handleCloseModal} className="mt-0 bg-[#2EB87E] hover:bg-[#259767] text-white">
+                            <Button
+                                type="button"
+                                onClick={handleCloseModal}
+                                className="mt-0 bg-[#2EB87E] hover:bg-[#259767] text-white"
+                            >
                                 Hủy
                             </Button>
-                            <Button form="ticket-form" type="submit" disabled={saving} className="mt-0 bg-[#2EB87E] hover:bg-[#259767] text-white">
+                            <Button
+                                form="ticket-form"
+                                type="submit"
+                                disabled={saving}
+                                className="mt-0 bg-[#2EB87E] hover:bg-[#259767] text-white"
+                            >
                                 {saving ? "Đang lưu..." : "Lưu hạng vé"}
                             </Button>
                         </div>

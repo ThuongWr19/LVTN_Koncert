@@ -11,7 +11,7 @@ const ArtistSelector = ({ selectedArtists = [], onChange }) => {
     const [newArtists, setNewArtists] = useState([]);
     const [isCreating, setIsCreating] = useState(false);
     const [showModal, setShowModal] = useState(false);
-    const [newArtistData, setNewArtistData] = useState({ name: '', description: '' });
+    const [newArtistData, setNewArtistData] = useState({ name: "", description: "" });
     const [imageFile, setImageFile] = useState(null);
     const fileInputRef = useRef(null);
 
@@ -44,7 +44,7 @@ const ArtistSelector = ({ selectedArtists = [], onChange }) => {
     };
 
     const openCreateModal = () => {
-        setNewArtistData({ name: searchTerm.trim(), description: '' });
+        setNewArtistData({ name: searchTerm.trim(), description: "" });
         setImageFile(null);
         setShowModal(true);
     };
@@ -202,7 +202,10 @@ const ArtistSelector = ({ selectedArtists = [], onChange }) => {
                     <div className="bg-white rounded-2xl w-full max-w-md shadow-xl overflow-hidden">
                         <div className="p-4 border-b flex justify-between items-center">
                             <h3 className="font-bold text-lg">Thêm Nghệ Sĩ Mới</h3>
-                            <button onClick={() => setShowModal(false)} className="text-gray-400 hover:bg-gray-100 p-1.5 rounded-lg">
+                            <button
+                                onClick={() => setShowModal(false)}
+                                className="text-gray-400 hover:bg-gray-100 p-1.5 rounded-lg"
+                            >
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
@@ -227,7 +230,9 @@ const ArtistSelector = ({ selectedArtists = [], onChange }) => {
                                 <label className="block text-sm font-semibold mb-1">Mô tả nghệ sĩ</label>
                                 <textarea
                                     value={newArtistData.description}
-                                    onChange={(e) => setNewArtistData({ ...newArtistData, description: e.target.value })}
+                                    onChange={(e) =>
+                                        setNewArtistData({ ...newArtistData, description: e.target.value })
+                                    }
                                     className="w-full border border-gray-300 rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-[#1F7A54]"
                                     rows="3"
                                 ></textarea>
@@ -239,7 +244,11 @@ const ArtistSelector = ({ selectedArtists = [], onChange }) => {
                                     className="border-2 border-dashed border-gray-300 rounded-xl p-4 flex flex-col items-center justify-center cursor-pointer hover:bg-gray-50 relative overflow-hidden h-32"
                                 >
                                     {imageFile ? (
-                                        <img src={URL.createObjectURL(imageFile)} alt="Preview" className="absolute inset-0 w-full h-full object-cover" />
+                                        <img
+                                            src={URL.createObjectURL(imageFile)}
+                                            alt="Preview"
+                                            className="absolute inset-0 w-full h-full object-cover"
+                                        />
                                     ) : (
                                         <>
                                             <ImageIcon className="w-8 h-8 text-gray-400 mb-2" />
@@ -260,9 +269,20 @@ const ArtistSelector = ({ selectedArtists = [], onChange }) => {
                                 </div>
                             </div>
                             <div className="flex gap-3 pt-2">
-                                <button type="button" onClick={() => setShowModal(false)} className="w-1/2 py-2 bg-gray-100 rounded-lg font-semibold text-gray-700 hover:bg-gray-200">Hủy</button>
-                                <button type="button" onClick={handleAddNewArtist} disabled={!newArtistData.name.trim() || isCreating} className="w-1/2 py-2 bg-[#1F7A54] rounded-lg font-semibold text-white hover:bg-[#155d3e] disabled:opacity-50">
-                                    {isCreating ? 'Đang tạo...' : 'Tạo mới'}
+                                <button
+                                    type="button"
+                                    onClick={() => setShowModal(false)}
+                                    className="w-1/2 py-2 bg-gray-100 rounded-lg font-semibold text-gray-700 hover:bg-gray-200"
+                                >
+                                    Hủy
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={handleAddNewArtist}
+                                    disabled={!newArtistData.name.trim() || isCreating}
+                                    className="w-1/2 py-2 bg-[#1F7A54] rounded-lg font-semibold text-white hover:bg-[#155d3e] disabled:opacity-50"
+                                >
+                                    {isCreating ? "Đang tạo..." : "Tạo mới"}
                                 </button>
                             </div>
                         </div>

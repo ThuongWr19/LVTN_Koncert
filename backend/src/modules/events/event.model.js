@@ -27,23 +27,26 @@ const eventSchema = new mongoose.Schema({
     isFeatured: { type: Boolean, default: false },
 });
 
-const ticketTypeSchema = new mongoose.Schema({
-    eventId: { $type: mongoose.Schema.Types.ObjectId, ref: "Event", required: true },
-    name: { $type: String, required: true },
-    description: String,
-    price: { $type: Number, required: true },
-    quantity: { $type: Number, required: true },
-    type: { $type: String, enum: ["seated", "standing"], default: "standing" },
-    minPerOrder: { $type: Number, default: 1 },
-    maxPerOrder: { $type: Number },
-    saleStart: { $type: Date, required: true },
-    saleEnd: { $type: Date, required: true },
-    status: { $type: String, enum: ["available", "hidden", "locked"], default: "available" },
-    isEarlyBird: { $type: Boolean, default: false },
-    earlyBirdEnd: Date,
-    createdAt: { $type: Date, default: Date.now },
-    updatedAt: { $type: Date, default: Date.now },
-}, { typeKey: '$type' });
+const ticketTypeSchema = new mongoose.Schema(
+    {
+        eventId: { $type: mongoose.Schema.Types.ObjectId, ref: "Event", required: true },
+        name: { $type: String, required: true },
+        description: String,
+        price: { $type: Number, required: true },
+        quantity: { $type: Number, required: true },
+        type: { $type: String, enum: ["seated", "standing"], default: "standing" },
+        minPerOrder: { $type: Number, default: 1 },
+        maxPerOrder: { $type: Number },
+        saleStart: { $type: Date, required: true },
+        saleEnd: { $type: Date, required: true },
+        status: { $type: String, enum: ["available", "hidden", "locked"], default: "available" },
+        isEarlyBird: { $type: Boolean, default: false },
+        earlyBirdEnd: Date,
+        createdAt: { $type: Date, default: Date.now },
+        updatedAt: { $type: Date, default: Date.now },
+    },
+    { typeKey: "$type" },
+);
 
 const seatingChartSchema = new mongoose.Schema({
     eventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event", required: true, unique: true },
@@ -55,7 +58,7 @@ const seatingChartSchema = new mongoose.Schema({
 
 const sectionSchema = new mongoose.Schema({
     chartId: { type: mongoose.Schema.Types.ObjectId, ref: "SeatingChart", required: true },
-    zoneId: { type: String }, // Reference to zone id inside venue.seatingLayout.zones
+    zoneId: { type: String },
     name: String,
     color: String,
     ticketTypeId: { type: mongoose.Schema.Types.ObjectId, ref: "TicketType" },
