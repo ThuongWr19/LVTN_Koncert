@@ -1,16 +1,23 @@
 import { useState } from "react";
-import { Building, FileText, Upload, CheckCircle, X } from "lucide-react";
+import { useSelector } from "react-redux";
+import { Building, FileText, Upload, CheckCircle, X, Mail, Phone, MapPin, AlignLeft } from "lucide-react";
 import toast from "react-hot-toast";
 import organizerService from "../../services/organizerService";
 import Input from "../../components/common/Input";
 import Button from "../../components/common/Button";
 
 const BeComeOrganizerPage = () => {
+    const { user } = useSelector((state) => state.auth);
+    
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [IsSuccess, setIsSuccess] = useState(false);
 
     const [orgName, setOrgName] = useState("");
     const [taxCode, setTaxCode] = useState("");
+    const [email, setEmail] = useState(user?.email || "");
+    const [phone, setPhone] = useState(user?.phone || "");
+    const [address, setAddress] = useState("");
+    const [description, setDescription] = useState("");
     const [documents, setDocuments] = useState([]);
 
     const [errors, setErrors] = useState({});
@@ -18,11 +25,19 @@ const BeComeOrganizerPage = () => {
     const handleFileChange = (e) => {
         const files = Array.from(e.target.files);
 
-        const hasOversizedFile = files.some((file) => file.size > 10 * 1024 * 1024);
-        if (hasOversizedFile) {
-            toast.error("Kích thước mỗi file không được vượt quá 10MB.");
-            e.target.value = null;
-            return;
+        const validTypes = ["image/jpeg", "image/png", "application/pdf"];
+        
+        for (const file of files) {
+            if (!validTypes.includes(file.type)) {
+                toast.error(`Định dạng tệp ${file.name} không được hỗ trợ. Vui lòng chọn .jpg, .png hoặc .pdf.`);
+                e.target.value = null;
+                return;
+            }
+            if (file.size > 5 * 1024 * 1024) {
+                toast.error(`Kích thước tệp ${file.name} quá lớn. Vui lòng chọn tệp dưới 5MB.`);
+                e.target.value = null;
+                return;
+            }
         }
 
         if (files.length + documents.length > 5) {
@@ -42,6 +57,15 @@ const BeComeOrganizerPage = () => {
 
         if (!orgName || !orgName.trim()) {
             newErrors.orgName = "Vui lòng nhập tên tổ chức hoặc doanh nghiệp.";
+        }
+        if (!email || !email.trim()) {
+            newErrors.email = "Vui lòng nhập email liên hệ.";
+        }
+        if (!phone || !phone.trim()) {
+            newErrors.phone = "Vui lòng nhập số điện thoại.";
+        }
+        if (!address || !address.trim()) {
+            newErrors.address = "Vui lòng nhập địa chỉ.";
         }
         if (!documents || documents.length === 0) {
             newErrors.documents = "Vui lòng tải lên ít nhất 1 tài liệu xác minh.";
@@ -67,6 +91,10 @@ const BeComeOrganizerPage = () => {
             const formData = new FormData();
             formData.append("orgName", orgName);
             formData.append("taxCode", taxCode);
+            formData.append("email", email);
+            formData.append("phone", phone);
+            formData.append("address", address);
+            formData.append("description", description);
             documents.forEach((file) => {
                 formData.append("document", file);
             });
@@ -90,8 +118,7 @@ const BeComeOrganizerPage = () => {
                     </div>
                     <h2 className="text-2xl font-black text-gray-900 mb-2">Đã gửi yêu cầu!</h2>
                     <p className="text-gray-600 mb-8 leading-relaxed">
-                        Yêu cầu của bạn đã được ghi nhận. Vui lòng chờ Admin phê duyệt. Bạn có thể kiểm tra trạng thái
-                        trong hồ sơ cá nhân.
+                        Gửi yêu cầu thành công. Vui lòng chờ Quản trị viên phê duyệt trong vòng 24-48h. Bạn có thể kiểm tra trạng thái trong hồ sơ cá nhân.
                     </p>
                     <Button onClick={() => (window.location.href = "/")} className="bg-gray-900! hover:bg-black! mt-0!">
                         Về trang chủ
@@ -142,6 +169,68 @@ const BeComeOrganizerPage = () => {
                             placeholder="0123456789"
                             className="w-full pl-11 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl outline-none transition-all text-sm focus:border-[#1F7A54]"
                         />
+                    </div>
+                    <div>
+                        <Input
+                            label={<span className="uppercase">Email liên hệ</span>}
+                            icon={Mail}
+                            type="email"
+                            value={email}
+                            onChange={(e) => {
+                                setEmail(e.target.value);
+                                if (errors.email) setErrors((prev) => ({ ...prev, email: "" }));
+                            }}
+                            placeholder="email@example.com"
+                            className={`w-full pl-11 pr-4 py-2.5 bg-gray-50 border rounded-xl outline-none transition-all text-sm ${errors.email ? "border-red-500 focus:ring-1 focus:ring-red-500" : "border-gray-200 focus:border-[#1F7A54]"}`}
+                        />
+                        {errors.email && <p className="text-red-500 text-xs font-medium pl-1 mt-1">{errors.email}</p>}
+                    </div>
+                    <div>
+                        <Input
+                            label={<span className="uppercase">Số điện thoại</span>}
+                            icon={Phone}
+                            type="text"
+                            value={phone}
+                            onChange={(e) => {
+                                setPhone(e.target.value);
+                                if (errors.phone) setErrors((prev) => ({ ...prev, phone: "" }));
+                            }}
+                            placeholder="0912345678"
+                            className={`w-full pl-11 pr-4 py-2.5 bg-gray-50 border rounded-xl outline-none transition-all text-sm ${errors.phone ? "border-red-500 focus:ring-1 focus:ring-red-500" : "border-gray-200 focus:border-[#1F7A54]"}`}
+                        />
+                        {errors.phone && <p className="text-red-500 text-xs font-medium pl-1 mt-1">{errors.phone}</p>}
+                    </div>
+                    <div>
+                        <Input
+                            label={<span className="uppercase">Địa chỉ</span>}
+                            icon={MapPin}
+                            type="text"
+                            value={address}
+                            onChange={(e) => {
+                                setAddress(e.target.value);
+                                if (errors.address) setErrors((prev) => ({ ...prev, address: "" }));
+                            }}
+                            placeholder="Số nhà, Tên đường, Quận, Thành phố"
+                            className={`w-full pl-11 pr-4 py-2.5 bg-gray-50 border rounded-xl outline-none transition-all text-sm ${errors.address ? "border-red-500 focus:ring-1 focus:ring-red-500" : "border-gray-200 focus:border-[#1F7A54]"}`}
+                        />
+                        {errors.address && <p className="text-red-500 text-xs font-medium pl-1 mt-1">{errors.address}</p>}
+                    </div>
+                    <div>
+                        <label className="text-xs font-bold text-gray-700 uppercase mb-1 block">
+                            Mô tả ngắn gọn về tổ chức
+                        </label>
+                        <div className="relative">
+                            <div className="absolute top-3 left-3 flex items-center pointer-events-none text-gray-400">
+                                <AlignLeft className="w-5 h-5" />
+                            </div>
+                            <textarea
+                                value={description}
+                                onChange={(e) => setDescription(e.target.value)}
+                                placeholder="Tổ chức chuyên về sự kiện âm nhạc..."
+                                rows="3"
+                                className="w-full pl-11 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl outline-none transition-all text-sm focus:border-[#1F7A54] resize-none"
+                            ></textarea>
+                        </div>
                     </div>
 
                     <div className="space-y-2 pt-2">

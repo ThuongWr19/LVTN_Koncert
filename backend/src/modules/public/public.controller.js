@@ -54,7 +54,15 @@ export const getPublicEvents = async (req, res) => {
             const matchedOrgs = await Organization.find({ name: regex }).select("_id");
             const orgIds = matchedOrgs.map((o) => o._id);
 
-            query.$or = [{ name: regex }, { _id: { $in: eventIdsFromArtist } }, { orgId: { $in: orgIds } }];
+            const matchedVenues = await Venue.find({ name: regex }).select("_id");
+            const venueIds = matchedVenues.map((v) => v._id);
+
+            query.$or = [
+                { name: regex }, 
+                { _id: { $in: eventIdsFromArtist } }, 
+                { orgId: { $in: orgIds } },
+                { venueId: { $in: venueIds } }
+            ];
         }
         if (categoryId) query.categoryId = categoryId;
         if (dateFrom || dateTo) {

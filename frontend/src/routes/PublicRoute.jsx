@@ -1,8 +1,9 @@
 import { useSelector } from "react-redux";
-import { Navigate, Outlet } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 
 export default function PublicRoute() {
 	const { isAuthenticated, user } = useSelector((state) => state.auth);
+	const location = useLocation();
 
 	if (!isAuthenticated) {
 		return <Outlet />;
@@ -24,9 +25,11 @@ export default function PublicRoute() {
 		);
 	}
 
+	const redirectPath = location.state?.redirect || "/";
+
 	return (
 		<Navigate
-			to="/"
+			to={redirectPath}
 			replace
 		/>
 	);

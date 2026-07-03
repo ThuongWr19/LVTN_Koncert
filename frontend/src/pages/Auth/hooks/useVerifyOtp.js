@@ -1,12 +1,13 @@
 import { useState } from "react";
 import authService from "../../../services/authService";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 
 export const useVerifyOTP = (email) => {
 	const [otpCode, setOtpCode] = useState("");
 	const [loading, setLoading] = useState(false);
 	const [message, setMessage] = useState({ text: "", type: "" });
 	const navigate = useNavigate();
+	const location = useLocation();
 
 	const handleVerify = async (e) => {
 		e.preventDefault();
@@ -28,7 +29,7 @@ export const useVerifyOTP = (email) => {
 					type: "success",
 				});
 				setTimeout(() => {
-					navigate("/signin");
+					navigate("/signin", { state: { redirect: location.state?.redirect } });
 				}, 1500);
 			}
 		} catch (err) {

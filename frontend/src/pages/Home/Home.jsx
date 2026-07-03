@@ -416,6 +416,7 @@ const HomePage = () => {
                             <SectionHeader
                                 title="Nghệ sĩ & Ban tổ chức nổi bật"
                                 subtitle="Những gương mặt đồng hành cùng các sự kiện hàng đầu"
+                                onViewAll={() => navigate("/artists-organizers")}
                             />
                             <div className="relative group">
                                 {/* Navigation Arrows */}

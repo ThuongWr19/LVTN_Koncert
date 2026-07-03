@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useLocation } from "react-router-dom";
+import { useSelector } from "react-redux";
 import { ArrowLeft, ShoppingCart, ZoomIn, ZoomOut, Move, X, Info } from "lucide-react";
 import toast from "react-hot-toast";
 import publicService from "../../services/publicService";
@@ -14,6 +15,8 @@ const socket = io(SOCKET_URL, { withCredentials: true, autoConnect: false });
 const SeatingChartPage = () => {
     const { id } = useParams();
     const navigate = useNavigate();
+    const location = useLocation();
+    const { isAuthenticated } = useSelector((state) => state.auth);
 
     const [event, setEvent] = useState(null);
     const [ticketTypes, setTicketTypes] = useState([]);
@@ -383,6 +386,12 @@ const SeatingChartPage = () => {
     };
 
     const handleCanvasClick = (e) => {
+        if (!isAuthenticated) {
+            toast.error("Vui lòng đăng nhập để chọn ghế và đặt vé!");
+            navigate("/signin", { state: { redirect: location.pathname } });
+            return;
+        }
+        
         const seat = getSeatFromClick(e.clientX, e.clientY);
         if (!seat) return;
         const { row, col, id } = seat;

@@ -308,7 +308,9 @@ const TicketsContent = () => {
 			) : (
 				<div className="space-y-10">
 					{Object.entries(groupedTickets).map(([eventName, group]) => {
-						const { day, time } = formatDateTime(group.eventInfo?.startDate);
+						const dateTimeStr = formatDateTime(group.eventInfo?.startDate);
+						const day = dateTimeStr !== "N/A" ? dateTimeStr.split(" ")[0] : "N/A";
+						const time = dateTimeStr !== "N/A" ? dateTimeStr.split(" ")[1] : "";
 						return (
 							<div
 								key={eventName}

@@ -37,6 +37,7 @@ import ArtistDetailPage from "../pages/Artist/ArtistDetailPage.jsx";
 import OrganizerDetailPage from "../pages/Organizer/OrganizerDetailPage.jsx";
 import CheckoutPage from "../pages/Checkout/CheckoutPage.jsx";
 import PaymentSuccess from "../pages/Checkout/PaymentSuccess.jsx";
+import ArtistsOrganizersPage from "../pages/Artist/ArtistsOrganizersPage.jsx";
 
 export default function AppRoutes() {
     return (
@@ -56,6 +57,7 @@ export default function AppRoutes() {
             <Route path="/events/:id" element={<EventDetailPage />} />
             <Route path="/events/:id/seating" element={<SeatingChartPage />} />
             <Route path="/search" element={<SearchPage />} />
+            <Route path="/artists-organizers" element={<ArtistsOrganizersPage />} />
             <Route path="/artists/:id" element={<ArtistDetailPage />} />
             <Route path="/organizers/:id" element={<OrganizerDetailPage />} />
 
@@ -65,6 +67,7 @@ export default function AppRoutes() {
                 <Route path="/become" element={<BecomeOrganizerPage />} />
 
                 <Route path="/checkout" element={<CheckoutPage />} />
+                <Route path="/checkout/payment/:id" element={<CheckoutPage />} />
                 <Route path="/payment/success" element={<PaymentSuccess />} />
             </Route>
 

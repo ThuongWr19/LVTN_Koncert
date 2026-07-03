@@ -8,9 +8,12 @@ import { EventAssignment, Event } from "../events/event.model.js";
 //[POST] /organizer/become
 export const becomOrganizer = async (req, res) => {
 	try {
-		const { orgName, taxCode } = req.body;
+		const { orgName, taxCode, email, phone, address, description } = req.body;
 
 		if (!orgName) return res.status(400).json({ success: false, message: "Tên tổ chức không được bỏ trống." });
+		if (!email) return res.status(400).json({ success: false, message: "Email liên hệ không được bỏ trống." });
+		if (!phone) return res.status(400).json({ success: false, message: "Số điện thoại không được bỏ trống." });
+		if (!address) return res.status(400).json({ success: false, message: "Địa chỉ không được bỏ trống." });
 
 		const isAlreadyOwner = await OrganizerMember.findOne({ userId: req.userId, role: "owner" });
 		if (isAlreadyOwner) return res.status(400).json({ success: false, message: "Bạn đã là chủ một tổ chức khác." });
@@ -24,6 +27,10 @@ export const becomOrganizer = async (req, res) => {
 			userId: req.userId,
 			orgName,
 			taxCode,
+			email,
+			phone,
+			address,
+			description,
 			verificationDocument: verificationDocuments || [],
 			status: "pending",
 		});

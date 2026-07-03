@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import authService from "../../../services/authService.js";
 import { setCredentials } from "../../../store/slices/authSlice.js";
@@ -10,6 +10,7 @@ export const useLogin = () => {
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState("");
 	const navigate = useNavigate();
+	const location = useLocation();
 	const dispatch = useDispatch();
 
 	const handleChange = (e) => {
@@ -32,10 +33,14 @@ export const useLogin = () => {
 
 				dispatch(setCredentials({ user, accessToken }));
 
+				toaster.success("Đăng nhập thành công!");
+				
 				if (user.role === "admin") navigate("/admin");
 				else if (user.role === "organizer") navigate("/organizer");
-				else navigate("/");
-				toaster.success("Đăng nhập thành công!");
+				else {
+					const redirect = location.state?.redirect || "/";
+					navigate(redirect);
+				}
 			}
 		} catch (err) {
 			setError(err.response?.data?.message || "Đăng nhập thất bại. Vui lòng thử lại!");

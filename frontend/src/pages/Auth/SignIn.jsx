@@ -1,5 +1,5 @@
 import { Mail, Lock } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useLogin } from "./hooks/useLogin";
 import SocialLogin from "../../components/common/SocialLogin";
 import Input from "../../components/common/Input";
@@ -9,6 +9,7 @@ import home3 from "../../assets/images/home-3.jpg";
 
 const LoginPage = () => {
 	const { formData, loading, error, handleChange, handleLogin } = useLogin();
+	const location = useLocation();
 
 	return (
 		<div className=" bg-[#d9f8ef] flex items-center justify-center md:p-3 font-sans min-h-180">
@@ -105,6 +106,7 @@ const LoginPage = () => {
 							Chưa có tài khoản?{" "}
 							<Link
 								to="/signup"
+								state={{ redirect: location.state?.redirect }}
 								className="font-bold text-[#1F7A54] hover:underline">
 								Đăng ký ngay
 							</Link>

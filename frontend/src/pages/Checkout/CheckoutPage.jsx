@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import orderService from "../../services/orderService";
 import SePayQR from "./components/SePayQR";
@@ -8,6 +8,7 @@ import LoadingSpinner from "../../components/common/LoadingSpinner";
 const CheckoutPage = () => {
     const location = useLocation();
     const navigate = useNavigate();
+    const { id: orderId } = useParams();
     const { eventId, selectedSeats, totalAmount } = location.state || {};
 
     const [orderData, setOrderData] = useState(null);
@@ -16,47 +17,73 @@ const CheckoutPage = () => {
     const hasFetched = useRef(false);
 
     useEffect(() => {
-        if (!eventId || !selectedSeats || !totalAmount) {
-            toast.error("Thiếu thông tin đặt vé");
-            navigate("/");
-            return;
-        }
-
         if (hasFetched.current) return;
         hasFetched.current = true;
 
-        const createdOrder = async () => {
+        const processCheckout = async () => {
             try {
-                const itemsMap = new Map();
-                selectedSeats.forEach((seat) => {
-                    const key = seat.ticketTypeId;
-                    if (!itemsMap.has(key))
-                        itemsMap.set(key, { ticketTypeId: key, seatIds: [], quantity: 0, unitPrice: seat.price });
-                    const item = itemsMap.get(key);
-                    item.seatIds.push(seat.dbSeatId || seat.seatId);
-                    item.quantity++;
-                });
+                if (orderId) {
+                    const response = await orderService.getOrderDetail(orderId);
+                    if (response.data.success) {
+                        const { order, paymentInfo } = response.data.data;
+                        
+                        if (order.status !== "pending") {
+                            toast.error("Đơn hàng này không ở trạng thái chờ thanh toán");
+                            navigate(-1);
+                            return;
+                        }
 
-                const items = Array.from(itemsMap.values());
+                        if (order.paymentMethod === "sepay" && paymentInfo) {
+                            setOrderData({
+                                orderId: order._id,
+                                amount: order.finalAmount,
+                                paymentCode: order.paymentCode,
+                                createdAt: order.createdAt,
+                                ...paymentInfo
+                            });
+                        } else {
+                            toast.error("Phương thức thanh toán không được hỗ trợ");
+                            navigate(-1);
+                        }
+                    }
+                } else {
+                    if (!eventId || !selectedSeats || !totalAmount) {
+                        toast.error("Thiếu thông tin đặt vé");
+                        navigate("/");
+                        return;
+                    }
 
-                const response = await orderService.createOrder({
-                    eventId,
-                    items,
-                    totalAmount,
-                    paymentMethod: "sepay",
-                });
+                    const itemsMap = new Map();
+                    selectedSeats.forEach((seat) => {
+                        const key = seat.ticketTypeId;
+                        if (!itemsMap.has(key))
+                            itemsMap.set(key, { ticketTypeId: key, seatIds: [], quantity: 0, unitPrice: seat.price });
+                        const item = itemsMap.get(key);
+                        item.seatIds.push(seat.dbSeatId || seat.seatId);
+                        item.quantity++;
+                    });
 
-                if (response.data.success) setOrderData(response.data.data);
-                else setError("Không thể tạo đơn hàng");
+                    const items = Array.from(itemsMap.values());
+
+                    const response = await orderService.createOrder({
+                        eventId,
+                        items,
+                        totalAmount,
+                        paymentMethod: "sepay",
+                    });
+
+                    if (response.data.success) setOrderData(response.data.data);
+                    else setError("Không thể tạo đơn hàng");
+                }
             } catch (error) {
-                console.log(error);
-                setError(error.response?.data?.message || "Lỗi tạo đơn hàng");
+                console.error(error);
+                setError(error.response?.data?.message || "Lỗi xử lý đơn hàng");
             } finally {
                 setLoading(false);
             }
         };
-        createdOrder();
-    }, [eventId, selectedSeats, totalAmount, navigate]);
+        processCheckout();
+    }, [orderId, eventId, selectedSeats, totalAmount, navigate]);
 
     if (loading)
         return (

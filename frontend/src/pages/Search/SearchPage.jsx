@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
-import { Search, Filter, Calendar, MapPin, LayoutGrid, X, Sparkles, TrendingUp } from "lucide-react";
+import { Search, Filter, Calendar, MapPin, LayoutGrid, X, Sparkles, TrendingUp, User } from "lucide-react";
 import EventCard from "../../components/common/EventCard";
 import publicService from "../../services/publicService";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
@@ -10,7 +10,6 @@ const SearchPage = () => {
     const [searchParams, setSearchParams] = useSearchParams();
     const navigate = useNavigate();
 
-    // Filters state
     const [searchTerm, setSearchTerm] = useState(searchParams.get("keyword") || "");
     const [keyword, setKeyword] = useState(searchParams.get("keyword") || "");
     const [categoryId, setCategoryId] = useState(searchParams.get("categoryId") || "");
@@ -19,8 +18,9 @@ const SearchPage = () => {
     const [featured, setFeatured] = useState(searchParams.get("featured") || "");
     const [page, setPage] = useState(parseInt(searchParams.get("page") || "1", 10));
 
-    // Data state
     const [events, setEvents] = useState([]);
+    const [artists, setArtists] = useState([]);
+    const [organizers, setOrganizers] = useState([]);
     const [total, setTotal] = useState(0);
     const [totalPages, setTotalPages] = useState(1);
     const [categories, setCategories] = useState([]);
@@ -45,7 +45,7 @@ const SearchPage = () => {
         try {
             const params = {
                 page,
-                limit: 12, // Since it's 4 columns, 12 is perfect (3 rows)
+                limit: 12,
                 keyword,
                 categoryId,
                 venue: venueId,
@@ -53,11 +53,29 @@ const SearchPage = () => {
             if (upcomming === "true") params.upcomming = "true";
             if (featured === "true") params.featured = "true";
             
-            const res = await publicService.getEvents(params);
+            
+            const [res, artistRes, orgRes] = await Promise.all([
+                publicService.getEvents(params),
+                keyword ? publicService.getArtists({ keyword, limit: 4 }) : Promise.resolve(null),
+                keyword ? publicService.getOrganizers({ keyword, limit: 4 }) : Promise.resolve(null)
+            ]);
+            
             const data = res.data?.data;
             setEvents(data?.events || []);
             setTotal(data?.total || 0);
             setTotalPages(data?.totalPages || 1);
+            
+            if (artistRes && artistRes.data?.success) {
+                setArtists(artistRes.data.data);
+            } else {
+                setArtists([]);
+            }
+
+            if (orgRes && orgRes.data?.success) {
+                setOrganizers(orgRes.data.data);
+            } else {
+                setOrganizers([]);
+            }
         } catch (error) {
             console.error("Search failed", error);
         } finally {
@@ -69,7 +87,6 @@ const SearchPage = () => {
         fetchFilters();
     }, []);
 
-    // Sync state with URL params if they change externally (e.g. from Navbar)
     const urlKeyword = searchParams.get("keyword") || "";
     useEffect(() => {
         if (urlKeyword !== keyword && urlKeyword !== searchTerm) {
@@ -80,7 +97,6 @@ const SearchPage = () => {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [urlKeyword]);
 
-    // Auto-search when typing with debounce
     useEffect(() => {
         const delayDebounceFn = setTimeout(() => {
             if (searchTerm !== keyword) {
@@ -94,7 +110,6 @@ const SearchPage = () => {
 
     useEffect(() => {
         fetchEvents();
-        // Update URL
         const newParams = new URLSearchParams();
         if (keyword) newParams.set("keyword", keyword);
         if (categoryId) newParams.set("categoryId", categoryId);
@@ -124,9 +139,7 @@ const SearchPage = () => {
     return (
         <div className="min-h-screen flex flex-col bg-[#F8FAFC] font-sans selection:bg-[#1F7A54] selection:text-white">
             
-            {/* HERO SEARCH SECTION */}
             <div className="bg-white border-b border-gray-100 pt-10 pb-8 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
-                {/* Decorative background blurs */}
                 <div className="absolute top-0 left-1/4 w-96 h-96 bg-[#1F7A54]/5 rounded-full blur-3xl -z-10 pointer-events-none"></div>
                 <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-blue-500/5 rounded-full blur-3xl -z-10 pointer-events-none"></div>
 
@@ -134,8 +147,6 @@ const SearchPage = () => {
                     <h1 className="text-3xl md:text-4xl font-black text-gray-900 text-center mb-8 tracking-tight">
                         Khám phá Thế giới Sự kiện
                     </h1>
-                    
-                    {/* Giant Search Bar */}
                     <form onSubmit={handleSearch} className="relative shadow-xl shadow-[#1F7A54]/10 rounded-2xl mb-8 group">
                         <input
                             type="text"
@@ -157,10 +168,7 @@ const SearchPage = () => {
                         )}
                     </form>
 
-                    {/* Filter Section - Single Row */}
                     <div className="flex flex-wrap items-center justify-center gap-3">
-                        
-                        {/* Category Dropdown */}
                         <div className="relative flex items-center bg-white border border-gray-200 rounded-xl px-2 hover:border-[#1F7A54] hover:shadow-sm transition-all">
                             <div className="pl-2 pr-1 text-gray-400">
                                 <LayoutGrid className="w-4 h-4" />
@@ -180,7 +188,6 @@ const SearchPage = () => {
                             </div>
                         </div>
 
-                        {/* Venue Dropdown */}
                         <div className="relative flex items-center bg-white border border-gray-200 rounded-xl px-2 hover:border-[#1F7A54] hover:shadow-sm transition-all">
                             <div className="pl-2 pr-1 text-gray-400">
                                 <MapPin className="w-4 h-4" />
@@ -202,7 +209,6 @@ const SearchPage = () => {
 
                         <div className="w-px h-6 bg-gray-200 hidden sm:block"></div>
 
-                        {/* Toggles */}
                         <label className={`flex items-center gap-2 px-5 py-2.5 rounded-xl border cursor-pointer transition-all text-sm font-bold select-none ${upcomming === "true" ? "bg-[#1F7A54] border-[#1F7A54] text-white shadow-md shadow-[#1F7A54]/20" : "bg-white border-gray-200 text-gray-600 hover:bg-gray-50"}`}>
                             <input
                                 type="checkbox"
@@ -226,10 +232,7 @@ const SearchPage = () => {
                 </div>
             </div>
 
-            {/* MAIN CONTENT AREA */}
             <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 md:py-12">
-                
-                {/* Results Header */}
                 <div className="flex justify-between items-center mb-8">
                     <h2 className="text-xl font-bold text-gray-800 flex items-center gap-3">
                         <TrendingUp className="w-5 h-5 text-[#1F7A54]" />
@@ -254,14 +257,14 @@ const SearchPage = () => {
                     <div className="flex justify-center items-center py-20">
                         <LoadingSpinner />
                     </div>
-                ) : events.length === 0 ? (
+                ) : events.length === 0 && artists.length === 0 && organizers.length === 0 ? (
                     <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-16 text-center flex flex-col items-center">
                         <div className="w-20 h-20 bg-gray-50 rounded-full flex items-center justify-center mb-6">
                             <LayoutGrid className="w-10 h-10 text-gray-300" />
                         </div>
-                        <h3 className="text-2xl font-black text-gray-900 mb-2">Không tìm thấy sự kiện</h3>
+                        <h3 className="text-2xl font-black text-gray-900 mb-2">Không tìm thấy kết quả</h3>
                         <p className="text-gray-500 max-w-md mx-auto mb-8 font-medium">
-                            Rất tiếc, chúng tôi không tìm thấy sự kiện nào phù hợp với bộ lọc của bạn. Hãy thử thay đổi từ khoá hoặc xoá bớt bộ lọc để có thêm kết quả.
+                            Rất tiếc, chúng tôi không tìm thấy kết quả nào phù hợp với bộ lọc của bạn. Hãy thử thay đổi từ khoá hoặc xoá bớt bộ lọc để có thêm kết quả.
                         </p>
                         <button onClick={clearFilters} className="px-8 py-3.5 bg-[#1F7A54] text-white font-black rounded-full hover:bg-[#155A3E] shadow-lg shadow-[#1F7A54]/20 transition-all hover:-translate-y-0.5">
                             Xoá bộ lọc và Xem tất cả
@@ -269,13 +272,81 @@ const SearchPage = () => {
                     </div>
                 ) : (
                     <>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-                            {events.map((event) => (
-                                <EventCard key={event._id} event={event} />
-                            ))}
-                        </div>
+                        {artists.length > 0 && (
+                            <div className="mb-12">
+                                <h3 className="text-lg font-black text-gray-900 mb-6 uppercase tracking-wider">Nghệ sĩ liên quan</h3>
+                                <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+                                    {artists.map((artist) => (
+                                        <div 
+                                            key={artist._id}
+                                            onClick={() => navigate(`/artists/${artist._id}`)}
+                                            className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm hover:shadow-md hover:border-[#1F7A54]/30 cursor-pointer transition-all flex flex-col items-center group"
+                                        >
+                                            <div className="w-24 h-24 rounded-full overflow-hidden mb-4 border-4 border-gray-50 group-hover:border-emerald-100 transition-colors">
+                                                {artist.imageUrl || artist.avatar ? (
+                                                    <img src={artist.imageUrl || artist.avatar} alt={artist.name} className="w-full h-full object-cover" />
+                                                ) : (
+                                                    <div className="w-full h-full flex items-center justify-center bg-gray-100">
+                                                        <User className="w-10 h-10 text-gray-400" />
+                                                    </div>
+                                                )}
+                                            </div>
+                                            <h4 className="font-bold text-gray-900 group-hover:text-[#1F7A54] transition-colors text-center line-clamp-1">{artist.name}</h4>
+                                            <p className="text-xs text-gray-500 font-medium mt-1">{artist.followerCount || 0} người theo dõi</p>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
 
-                        {/* Pagination */}
+                        {organizers.length > 0 && (
+                            <div className="mb-12">
+                                <h3 className="text-lg font-black text-gray-900 mb-6 uppercase tracking-wider">Ban tổ chức liên quan</h3>
+                                <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+                                    {organizers.map((org) => (
+                                        <div 
+                                            key={org._id}
+                                            onClick={() => navigate(`/organizers/${org._id}`)}
+                                            className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm hover:shadow-md hover:border-[#1F7A54]/30 cursor-pointer transition-all flex flex-col items-center group"
+                                        >
+                                            <div className="w-24 h-24 rounded-full overflow-hidden mb-4 border-4 border-gray-50 group-hover:border-emerald-100 transition-colors">
+                                                {org.logo ? (
+                                                    <img src={org.logo} alt={org.name} className="w-full h-full object-cover" />
+                                                ) : (
+                                                    <div className="w-full h-full flex items-center justify-center bg-gray-100 text-gray-500 text-2xl font-black">
+                                                        {org.name?.charAt(0).toUpperCase()}
+                                                    </div>
+                                                )}
+                                            </div>
+                                            <h4 className="font-bold text-gray-900 group-hover:text-[#1F7A54] transition-colors text-center line-clamp-1">{org.name}</h4>
+                                            <p className="text-xs text-gray-500 font-medium mt-1">{org.eventCount || 0} sự kiện</p>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {events.length > 0 ? (
+                            <>
+                                {(artists.length > 0 || organizers.length > 0) && <h3 className="text-lg font-black text-gray-900 mb-6 uppercase tracking-wider">Sự kiện</h3>}
+                                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+                                    {events.map((event) => (
+                                        <EventCard key={event._id} event={event} />
+                                    ))}
+                                </div>
+                            </>
+                        ) : (
+                            <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-16 text-center flex flex-col items-center">
+                                <div className="w-20 h-20 bg-gray-50 rounded-full flex items-center justify-center mb-6">
+                                    <LayoutGrid className="w-10 h-10 text-gray-300" />
+                                </div>
+                                <h3 className="text-2xl font-black text-gray-900 mb-2">Không tìm thấy sự kiện</h3>
+                                <p className="text-gray-500 max-w-md mx-auto font-medium">
+                                    Rất tiếc, chúng tôi không tìm thấy sự kiện nào phù hợp với bộ lọc của bạn. Hãy thử thay đổi từ khoá hoặc xoá bớt bộ lọc để có thêm kết quả.
+                                </p>
+                            </div>
+                        )}
+
                         {totalPages > 1 && (
                             <div className="flex justify-center items-center gap-2 mt-16 mb-8">
                                 {Array.from({ length: totalPages }).map((_, i) => (

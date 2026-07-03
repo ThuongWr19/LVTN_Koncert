@@ -258,14 +258,46 @@ export const getOrderDetail = async (req, res) => {
 
         if (!order) return res.status(404).json({ success: false, message: "Không tìm thấy đơn hàng" });
 
-        if (order.userId.toString() !== req.userId)
+        if (order.userId._id.toString() !== req.userId)
             return res.status(403).json({ success: false, message: "Không có quyền truy cập" });
 
         const items = await OrderItem.find({ orderId: order._id }).populate("ticketTypeId", "name price");
 
-        return res.status(200).json({ success: true, data: { order, items } });
+        let paymentInfo = null;
+        if (order.paymentMethod === "sepay" && order.status === "pending") {
+            const bankAccount = process.env.SEPAY_BANK_ACCOUNT;
+            const bankName = process.env.SEPAY_BANK_NAME;
+            const qrUrl = `https://qr.sepay.vn/img?acc=${bankAccount}&bank=${bankName}&amount=${order.finalAmount}&des=${order.paymentCode}`;
+            
+            const { SystemSetting } = await import("../admin/admin.model.js");
+            const settings = await SystemSetting.findOne({});
+            const ticketHoldTime = settings?.ticketHoldTime || 10;
+            
+            paymentInfo = {
+                qrCodeUrl: qrUrl,
+                bankAccount,
+                bankName,
+                ticketHoldTime
+            };
+        }
+
+        return res.status(200).json({ success: true, data: { order, items, paymentInfo } });
     } catch (error) {
         return res.status(500).json({ success: false, message: "Lỗi lấy chi tiết đơn hàng" });
+    }
+};
+
+// [GET] /api/orders/my-orders
+export const getMyOrders = async (req, res) => {
+    try {
+        const userId = req.userId;
+        const orders = await Order.find({ userId })
+            .populate("eventId", "name startDate")
+            .sort({ createdAt: -1 });
+
+        return res.status(200).json({ success: true, data: orders });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi lấy lịch sử giao dịch", error: error.message });
     }
 };
 

@@ -1,4 +1,4 @@
-import { Link, useNavigate, createSearchParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, createSearchParams, useSearchParams, useLocation } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
 import { useState, useRef, useEffect } from "react";
 import { logout } from "../../store/slices/authSlice";
@@ -12,6 +12,7 @@ const Navbar = () => {
     const { isAuthenticated, user } = useSelector((state) => state.auth);
     const dispatch = useDispatch();
     const navigate = useNavigate();
+    const location = useLocation();
     const [dropdownOpen, setDropdownOpen] = useState(false);
     const dropdownRef = useRef(null);
     const [unreadCount, setUnreadCount] = useState(0);
@@ -78,6 +79,7 @@ const Navbar = () => {
             localStorage.removeItem("accessToken");
             localStorage.removeItem("user");
             dispatch(logout());
+            setDropdownOpen(false);
             navigate("/");
             toaster.success("Đăng xuất thành công!");
         }
@@ -199,6 +201,7 @@ const Navbar = () => {
                     ) : (
                         <Link
                             to="/signin"
+                            state={{ redirect: location.pathname + location.search }}
                             className="text-sm font-bold text-gray-300 hover:text-white transition-colors px-2"
                         >
                             Đăng nhập

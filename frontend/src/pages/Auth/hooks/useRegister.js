@@ -1,6 +1,6 @@
 import { useState } from "react";
 import authService from "../../../services/authService.js";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { isValidPhone, isStrongPassword, doPasswordsMatch } from "../../../utils/validators.js";
 export const useRegister = () => {
 	const [formData, setFormData] = useState({
@@ -13,6 +13,7 @@ export const useRegister = () => {
 	const [loading, setLoading] = useState(false);
 	const [message, setMessage] = useState({ text: "", type: "" });
 	const navigate = useNavigate();
+	const location = useLocation();
 
 	const handleChange = (e) => {
 		const { name, value } = e.target;
@@ -60,7 +61,7 @@ export const useRegister = () => {
 				});
 
 				setTimeout(() => {
-					navigate("/verify-otp", { state: { email: registeredEmail } });
+					navigate("/verify-otp", { state: { email: registeredEmail, redirect: location.state?.redirect } });
 				}, 1500);
 			}
 		} catch (err) {

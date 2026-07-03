@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { ArrowLeft, User, Calendar, Info, MapPin, Clock } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
@@ -11,6 +11,7 @@ import Footer from '../../components/layout/Footer';
 const ArtistDetailPage = () => {
     const { id } = useParams();
     const navigate = useNavigate();
+    const location = useLocation();
     const [artist, setArtist] = useState(null);
     const [events, setEvents] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -76,7 +77,7 @@ const ArtistDetailPage = () => {
     const handleFollowToggle = async () => {
         if (!isAuthenticated) {
             toast.error("Vui lòng đăng nhập để theo dõi nghệ sĩ!");
-            navigate("/signin");
+            navigate("/signin", { state: { redirect: location.pathname } });
             return;
         }
 
