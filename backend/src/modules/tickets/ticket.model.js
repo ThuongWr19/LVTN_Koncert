@@ -29,7 +29,7 @@ const ticketTransferSchema = new mongoose.Schema({
 
 const ticketHistorySchema = new mongoose.Schema({
 	ticketId: { type: mongoose.Schema.Types.ObjectId, ref: "Ticket", required: true },
-	action: { type: String, enum: ["issued", "transferred", "locked", "cancelled"], required: true },
+	action: { type: String, enum: ["issued", "transferred", "locked", "cancelled", "rejected", "expired"], required: true },
 	performedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
 	reason: String,
 	createdAt: { type: Date, default: Date.now },

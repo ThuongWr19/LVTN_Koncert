@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { User, Building2, Check } from "lucide-react";
+import { User, Building2, Check, Search } from "lucide-react";
 import publicService from "../../services/publicService";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 import Footer from "../../components/layout/Footer";
@@ -9,6 +9,7 @@ const ArtistsOrganizersPage = () => {
     const [artists, setArtists] = useState([]);
     const [organizers, setOrganizers] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [searchTerm, setSearchTerm] = useState("");
 
     useEffect(() => {
         const fetchData = async () => {
@@ -40,6 +41,19 @@ const ArtistsOrganizersPage = () => {
                     <p className="text-gray-500 mt-3 text-base font-medium max-w-2xl mx-auto">
                         Khám phá và theo dõi những gương mặt đồng hành cùng các sự kiện hàng đầu trên hệ thống của chúng tôi.
                     </p>
+                    
+                    <div className="mt-8 max-w-xl mx-auto relative">
+                        <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                            <Search className="h-5 w-5 text-gray-400" />
+                        </div>
+                        <input
+                            type="text"
+                            placeholder="Tìm kiếm nghệ sĩ hoặc ban tổ chức..."
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            className="block w-full pl-11 pr-4 py-3.5 bg-white border border-gray-200 rounded-full text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#1F7A54] focus:border-transparent shadow-sm transition-all text-sm"
+                        />
+                    </div>
                 </div>
             </div>
 
@@ -50,14 +64,28 @@ const ArtistsOrganizersPage = () => {
                     </div>
                 ) : (
                     <div className="space-y-16">
-                        {artists?.length > 0 && (
+                        {(() => {
+                            const filteredArtists = artists.filter(a => a.name.toLowerCase().includes(searchTerm.toLowerCase()));
+                            const filteredOrganizers = organizers.filter(o => o.name.toLowerCase().includes(searchTerm.toLowerCase()));
+                            
+                            if (filteredArtists.length === 0 && filteredOrganizers.length === 0) {
+                                return (
+                                    <div className="text-center py-20 text-gray-500">
+                                        Không tìm thấy nghệ sĩ hay ban tổ chức nào khớp với "{searchTerm}"
+                                    </div>
+                                );
+                            }
+
+                            return (
+                                <>
+                                    {filteredArtists.length > 0 && (
                             <div>
                                 <h3 className="text-xl font-black text-gray-900 mb-8 uppercase tracking-wider flex items-center gap-3">
                                     <span className="w-10 h-1.5 bg-[#1F7A54] rounded-full"></span>
                                     Nghệ sĩ nổi bật
                                 </h3>
                                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
-                                    {artists.map((artist) => (
+                                    {filteredArtists.map((artist) => (
                                         <Link
                                             key={artist._id}
                                             to={`/artists/${artist._id}`}
@@ -80,14 +108,14 @@ const ArtistsOrganizersPage = () => {
                             </div>
                         )}
 
-                        {organizers?.length > 0 && (
+                        {filteredOrganizers.length > 0 && (
                             <div>
                                 <h3 className="text-xl font-black text-gray-900 mb-8 uppercase tracking-wider flex items-center gap-3">
                                     <span className="w-10 h-1.5 bg-[#1F7A54] rounded-full"></span>
                                     Ban tổ chức uy tín
                                 </h3>
                                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
-                                    {organizers.map((org) => (
+                                    {filteredOrganizers.map((org) => (
                                         <Link
                                             key={org._id}
                                             to={`/organizers/${org._id}`}
@@ -106,12 +134,16 @@ const ArtistsOrganizersPage = () => {
                                                 </div>
                                             </div>
                                             <h4 className="font-bold text-gray-900 group-hover:text-[#1F7A54] transition-colors text-center line-clamp-1 w-full text-base">{org.name}</h4>
-                                            <p className="text-sm text-gray-500 font-medium mt-1.5">{org.eventCount || 0} sự kiện</p>
+                                            <p className="text-sm text-gray-500 font-medium mt-1.5">{org.followerCount || 0} người theo dõi</p>
+                                            <p className="text-sm text-gray-400 font-medium mt-0.5">{org.eventCount || 0} sự kiện</p>
                                         </Link>
                                     ))}
                                 </div>
                             </div>
                         )}
+                        </>
+                    );
+                })()}
                     </div>
                 )}
             </main>

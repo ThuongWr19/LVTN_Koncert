@@ -11,7 +11,7 @@ import {
 } from "../events/event.model.js";
 import { Venue, Category } from "../admin/admin.model.js";
 import { Artist, FollowArtist } from "../artists/artist.model.js";
-import { Organization } from "../organizers/organizer.model.js";
+import { Organization, FollowOrganization } from "../organizers/organizer.model.js";
 import mongoose from "mongoose";
 
 // [GET] /api/public/events
@@ -21,9 +21,11 @@ export const getPublicEvents = async (req, res) => {
             page = 1,
             limit = 10,
             upcomming = "",
+            past = "",
             keyword = "",
             featured = "false",
             categoryId = "",
+            venue = "",
             dateFrom = "",
             dateTo = "",
         } = req.query;
@@ -32,13 +34,17 @@ export const getPublicEvents = async (req, res) => {
         const skip = (parsedPage - 1) * parsedLimit;
 
         const now = new Date();
-        let query = { status: "published" };
+        let query = { status: { $in: ["published", "completed"] } };
 
         let sortObj = { startDate: 1 };
         if (featured === "true") {
             query.isFeatured = true;
-        } else if (upcomming === "true") {
+        } 
+        
+        if (upcomming === "true") {
             query.startDate = { $gte: now };
+        } else if (past === "true") {
+            query.endDate = { $lt: now };
         } else {
             sortObj = { createdAt: -1 };
         }
@@ -58,13 +64,14 @@ export const getPublicEvents = async (req, res) => {
             const venueIds = matchedVenues.map((v) => v._id);
 
             query.$or = [
-                { name: regex }, 
-                { _id: { $in: eventIdsFromArtist } }, 
+                { name: regex },
+                { _id: { $in: eventIdsFromArtist } },
                 { orgId: { $in: orgIds } },
                 { venueId: { $in: venueIds } }
             ];
         }
         if (categoryId) query.categoryId = categoryId;
+        if (venue) query.venueId = venue;
         if (dateFrom || dateTo) {
             query.startDate = {};
             if (dateFrom) query.startDate.$gte = new Date(dateFrom);
@@ -222,7 +229,7 @@ export const getPublicArtistDetail = async (req, res) => {
 
         const eventArtists = await EventArtist.find({ artistId: new mongoose.Types.ObjectId(id) }).lean();
         const eventIds = eventArtists.map((ea) => ea.eventId);
-        const events = await Event.find({ _id: { $in: eventIds }, status: "published" })
+        const events = await Event.find({ _id: { $in: eventIds }, status: { $in: ["published", "completed"] } })
             .populate("venueId", "name address city")
             .sort({ startDate: 1 })
             .lean();
@@ -264,7 +271,10 @@ export const getPublicOrganizerDetail = async (req, res) => {
             return res.status(404).json({ success: false, message: "Không tìm thấy ban tổ chức" });
         }
 
-        const events = await Event.find({ orgId: id, status: "published" })
+        const followerCount = await FollowOrganization.countDocuments({ orgId: new mongoose.Types.ObjectId(id) });
+        org.followerCount = followerCount;
+
+        const events = await Event.find({ orgId: id, status: { $in: ["published", "completed"] } })
             .populate("venueId", "name address city")
             .sort({ startDate: 1 })
             .lean();
@@ -309,13 +319,60 @@ export const getPublicOrganizers = async (req, res) => {
         const organizers = await Organization.aggregate([
             matchStage,
             { $lookup: { from: "events", localField: "_id", foreignField: "orgId", as: "events" } },
-            { $addFields: { eventCount: { $size: "$events" } } },
-            { $project: { events: 0 } },
+            { $lookup: { from: "followorganizations", localField: "_id", foreignField: "orgId", as: "followers" } },
+            { $addFields: { eventCount: { $size: "$events" }, followerCount: { $size: "$followers" } } },
+            { $project: { events: 0, followers: 0 } },
             { $sort: { eventCount: -1 } },
             { $limit: parsedLimit },
         ]);
 
         return res.status(200).json({ success: true, data: organizers });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+// [GET] /api/public/events/:eventId/reviews
+export const getEventReviews = async (req, res) => {
+    try {
+        const { eventId } = req.params;
+        const { page = 1, limit = 10 } = req.query;
+        const skip = (parseInt(page) - 1) * parseInt(limit);
+        
+        // Dynamic import to avoid circular dependency issues if any
+        const { Review } = await import("../events/event.model.js");
+        
+        const reviews = await Review.find({ eventId })
+            .populate("userId", "full_name avatarUrl")
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(parseInt(limit));
+            
+        const total = await Review.countDocuments({ eventId });
+        
+        // Calculate average rating
+        const aggResult = await Review.aggregate([
+            { $match: { eventId: new mongoose.Types.ObjectId(eventId) } },
+            { $group: { _id: null, avgRating: { $avg: "$rating" }, count: { $sum: 1 } } }
+        ]);
+        
+        const stats = aggResult.length > 0 ? {
+            averageRating: Number(aggResult[0].avgRating.toFixed(1)),
+            totalReviews: aggResult[0].count
+        } : { averageRating: 0, totalReviews: 0 };
+        
+        return res.status(200).json({ 
+            success: true, 
+            data: {
+                reviews,
+                stats,
+                pagination: {
+                    total,
+                    page: parseInt(page),
+                    totalPages: Math.ceil(total / parseInt(limit))
+                }
+            }
+        });
     } catch (error) {
         return res.status(500).json({ success: false, message: error.message });
     }

@@ -1,18 +1,23 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { ArrowLeft, UserPlus, Star, Calendar, Check, Building2, Clock, MapPin } from "lucide-react";
+import { useSelector } from "react-redux";
 import toast from "react-hot-toast";
 import publicService from "../../services/publicService";
+import userServices from "../../services/userServices";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 import Footer from "../../components/layout/Footer";
 
 const OrganizerDetailPage = () => {
     const { id } = useParams();
     const navigate = useNavigate();
+    const { isAuthenticated } = useSelector((state) => state.auth);
 
     const [organizer, setOrganizer] = useState(null);
     const [events, setEvents] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [isFollowing, setIsFollowing] = useState(false);
+    const [followLoading, setFollowLoading] = useState(false);
 
     useEffect(() => {
         const fetchDetail = async () => {
@@ -21,6 +26,15 @@ const OrganizerDetailPage = () => {
                 if (res.data.success) {
                     setOrganizer(res.data.data);
                     setEvents(res.data.data.events || []);
+                }
+                
+                if (isAuthenticated) {
+                    try {
+                        const followRes = await userServices.checkFollowOrganization(id);
+                        setIsFollowing(followRes.data.isFollowing);
+                    } catch (e) {
+                        console.error("Lỗi kiểm tra theo dõi:", e);
+                    }
                 }
             } catch (error) {
                 console.error("Lỗi lấy thông tin ban tổ chức:", error);
@@ -42,6 +56,33 @@ const OrganizerDetailPage = () => {
         );
     if (!organizer)
         return <div className="text-center mt-20 text-gray-500 font-medium">Không tìm thấy Ban tổ chức!</div>;
+
+    const handleFollow = async () => {
+        if (!isAuthenticated) {
+            toast.error("Vui lòng đăng nhập để theo dõi ban tổ chức");
+            navigate("/signin");
+            return;
+        }
+
+        try {
+            setFollowLoading(true);
+            const res = await userServices.toggleFollowOrganization(id);
+            if (res.data.success) {
+                setIsFollowing(res.data.isFollowing);
+                toast.success(res.data.message);
+                setOrganizer(prev => ({
+                    ...prev,
+                    followerCount: res.data.isFollowing 
+                        ? (prev.followerCount || 0) + 1 
+                        : Math.max(0, (prev.followerCount || 0) - 1)
+                }));
+            }
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Lỗi khi cập nhật theo dõi");
+        } finally {
+            setFollowLoading(false);
+        }
+    };
 
     const getEventStatus = (e) => {
         if (!e.startDate) return "upcoming";
@@ -99,13 +140,34 @@ const OrganizerDetailPage = () => {
                                     </div>
                                 </div>
 
-                                <span className="inline-block bg-[#1F7A54]/10 text-[#1F7A54] text-xs font-black px-3.5 py-1.5 rounded-full uppercase tracking-widest mb-8">
+                                <span className="inline-block bg-[#1F7A54]/10 text-[#1F7A54] text-xs font-black px-3.5 py-1.5 rounded-full uppercase tracking-widest mb-4">
                                     Ban tổ chức
                                 </span>
+                                
+                                <p className="text-sm text-gray-500 font-bold mb-8">
+                                    {organizer.followerCount || 0} người theo dõi
+                                </p>
 
-                                <button className="w-full bg-[#1F7A54] hover:bg-[#155A3E] text-white font-black py-4 rounded-2xl transition-all duration-300 shadow-[0_8px_30px_rgb(31,122,84,0.3)] hover:shadow-[0_8px_30px_rgb(31,122,84,0.5)] hover:-translate-y-1 flex items-center justify-center gap-2 text-lg">
-                                    <UserPlus className="w-5 h-5" />
-                                    Theo dõi
+                                <button 
+                                    onClick={handleFollow}
+                                    disabled={followLoading}
+                                    className={`w-full font-black py-4 rounded-2xl transition-all duration-300 shadow-[0_8px_30px_rgb(31,122,84,0.3)] hover:-translate-y-1 flex items-center justify-center gap-2 text-lg ${
+                                        isFollowing 
+                                            ? "bg-gray-100 text-gray-700 hover:bg-gray-200 hover:shadow-none"
+                                            : "bg-[#1F7A54] hover:bg-[#155A3E] text-white hover:shadow-[0_8px_30px_rgb(31,122,84,0.5)]"
+                                    } ${followLoading ? "opacity-70 cursor-not-allowed" : ""}`}
+                                >
+                                    {isFollowing ? (
+                                        <>
+                                            <Check className="w-5 h-5" />
+                                            Đã theo dõi
+                                        </>
+                                    ) : (
+                                        <>
+                                            <UserPlus className="w-5 h-5" />
+                                            Theo dõi
+                                        </>
+                                    )}
                                 </button>
                             </div>
                         </div>

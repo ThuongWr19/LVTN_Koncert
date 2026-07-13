@@ -6,7 +6,7 @@ import { useLocation } from "react-router-dom";
 function App() {
     const location = useLocation();
     const isAdminRoute = location.pathname.startsWith("/admin");
-    const isOrganizerRoute = location.pathname.startsWith("/organizer");
+    const isOrganizerRoute = location.pathname === "/organizer" || location.pathname.startsWith("/organizer/");
     const showNavBar = !isAdminRoute && !isOrganizerRoute;
 
     return (

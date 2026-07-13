@@ -19,6 +19,7 @@ import toast from "react-hot-toast";
 import publicService from "../../services/publicService";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 import Footer from "../../components/layout/Footer";
+import EventReviews from "./components/EventReviews";
 
 const EventDetailPage = () => {
     const { id } = useParams();
@@ -342,6 +343,9 @@ const EventDetailPage = () => {
                                 </div>
                             </section>
                         )}
+                        
+                        {/* Rating & Reviews Section */}
+                        <EventReviews eventId={event._id} endDate={event.endDate} />
                     </div>
 
                     <div className="space-y-8">

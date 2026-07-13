@@ -9,6 +9,7 @@ const publicService = {
     getArtistDetail: (id) => axiosInstance.get(`/public/artists/${id}`),
     getOrganizers: (params) => axiosInstance.get("/public/organizers", { params }),
     getOrganizerDetail: (id) => axiosInstance.get(`/public/organizers/${id}`),
+    getEventReviews: (eventId, params) => axiosInstance.get(`/public/events/${eventId}/reviews`, { params }),
 };
 
 export default publicService;

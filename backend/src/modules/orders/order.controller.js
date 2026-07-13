@@ -340,6 +340,10 @@ export const cancelOrder = async (req, res) => {
                 { _id: { $in: seatIdsToRelease } },
                 { $set: { status: "available" } }
             );
+
+            if (global.io) {
+                global.io.emit("force_refresh_seats", { eventId: order.eventId });
+            }
         }
 
         return res.status(200).json({ success: true, message: "Đã huỷ đơn hàng và nhả vé thành công" });

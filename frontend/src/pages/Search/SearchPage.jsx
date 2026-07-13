@@ -15,6 +15,7 @@ const SearchPage = () => {
     const [categoryId, setCategoryId] = useState(searchParams.get("categoryId") || "");
     const [venueId, setVenueId] = useState(searchParams.get("venue") || "");
     const [upcomming, setUpcomming] = useState(searchParams.get("upcomming") || "");
+    const [past, setPast] = useState(searchParams.get("past") || "");
     const [featured, setFeatured] = useState(searchParams.get("featured") || "");
     const [page, setPage] = useState(parseInt(searchParams.get("page") || "1", 10));
 
@@ -51,6 +52,7 @@ const SearchPage = () => {
                 venue: venueId,
             };
             if (upcomming === "true") params.upcomming = "true";
+            if (past === "true") params.past = "true";
             if (featured === "true") params.featured = "true";
             
             
@@ -81,7 +83,7 @@ const SearchPage = () => {
         } finally {
             setLoading(false);
         }
-    }, [page, keyword, categoryId, venueId, upcomming, featured]);
+    }, [page, keyword, categoryId, venueId, upcomming, past, featured]);
 
     useEffect(() => {
         fetchFilters();
@@ -115,10 +117,11 @@ const SearchPage = () => {
         if (categoryId) newParams.set("categoryId", categoryId);
         if (venueId) newParams.set("venue", venueId);
         if (upcomming) newParams.set("upcomming", upcomming);
+        if (past) newParams.set("past", past);
         if (featured) newParams.set("featured", featured);
         if (page > 1) newParams.set("page", page.toString());
         setSearchParams(newParams, { replace: true });
-    }, [fetchEvents, setSearchParams, keyword, categoryId, venueId, upcomming, featured, page]);
+    }, [fetchEvents, setSearchParams, keyword, categoryId, venueId, upcomming, past, featured, page]);
 
     const handleSearch = (e) => {
         e.preventDefault();
@@ -132,6 +135,7 @@ const SearchPage = () => {
         setCategoryId("");
         setVenueId("");
         setUpcomming("");
+        setPast("");
         setFeatured("");
         setPage(1);
     };
@@ -213,10 +217,28 @@ const SearchPage = () => {
                             <input
                                 type="checkbox"
                                 checked={upcomming === "true"}
-                                onChange={(e) => { setUpcomming(e.target.checked ? "true" : ""); setPage(1); }}
+                                onChange={(e) => { 
+                                    setUpcomming(e.target.checked ? "true" : ""); 
+                                    if (e.target.checked) setPast(""); 
+                                    setPage(1); 
+                                }}
                                 className="hidden"
                             />
                             <Calendar className="w-4 h-4" /> Sắp diễn ra
+                        </label>
+
+                        <label className={`flex items-center gap-2 px-5 py-2.5 rounded-xl border cursor-pointer transition-all text-sm font-bold select-none ${past === "true" ? "bg-purple-600 border-purple-600 text-white shadow-md shadow-purple-600/20" : "bg-white border-gray-200 text-gray-600 hover:bg-gray-50"}`}>
+                            <input
+                                type="checkbox"
+                                checked={past === "true"}
+                                onChange={(e) => { 
+                                    setPast(e.target.checked ? "true" : ""); 
+                                    if (e.target.checked) setUpcomming(""); 
+                                    setPage(1); 
+                                }}
+                                className="hidden"
+                            />
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg> Đã kết thúc
                         </label>
 
                         <label className={`flex items-center gap-2 px-5 py-2.5 rounded-xl border cursor-pointer transition-all text-sm font-bold select-none ${featured === "true" ? "bg-orange-500 border-orange-500 text-white shadow-md shadow-orange-500/20" : "bg-white border-gray-200 text-gray-600 hover:bg-gray-50"}`}>
@@ -330,9 +352,24 @@ const SearchPage = () => {
                             <>
                                 {(artists.length > 0 || organizers.length > 0) && <h3 className="text-lg font-black text-gray-900 mb-6 uppercase tracking-wider">Sự kiện</h3>}
                                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-                                    {events.map((event) => (
-                                        <EventCard key={event._id} event={event} />
-                                    ))}
+                                    {events.map((event) => {
+                                        const now = new Date();
+                                        const startDate = new Date(event.startDate);
+                                        const endDate = new Date(event.endDate);
+                                        
+                                        let badgeText = "Sắp diễn ra";
+                                        let badgeColor = "bg-blue-600";
+                                        
+                                        if (endDate < now || event.status === "completed") {
+                                            badgeText = "Đã kết thúc";
+                                            badgeColor = "bg-gray-600";
+                                        } else if (startDate <= now && endDate >= now) {
+                                            badgeText = "Đang diễn ra";
+                                            badgeColor = "bg-emerald-600";
+                                        }
+                                        
+                                        return <EventCard key={event._id} event={event} badge={badgeText} badgeColor={badgeColor} />;
+                                    })}
                                 </div>
                             </>
                         ) : (

@@ -1,5 +1,5 @@
 import express from "express";
-import { getMe, updateMe, changePassword, toggleFollowArtist, checkFollowArtist, getFollowedArtists } from "./user.controller.js";
+import { getMe, updateMe, changePassword, toggleFollowArtist, checkFollowArtist, getFollowedArtists, toggleFollowOrganization, checkFollowOrganization, getFollowedOrganizations, addEventReview, getMyEventReview } from "./user.controller.js";
 import { verifyToken } from "../../middleware/middleware.js";
 import { uploadCloud } from "../../middleware/upload.middleware.js";
 
@@ -11,5 +11,12 @@ router.post("/me/change-password", verifyToken, changePassword);
 router.post("/artists/:id/follow", verifyToken, toggleFollowArtist);
 router.get("/artists/:id/follow", verifyToken, checkFollowArtist);
 router.get("/artists/following", verifyToken, getFollowedArtists);
+
+router.post("/organizers/:id/follow", verifyToken, toggleFollowOrganization);
+router.get("/organizers/:id/follow", verifyToken, checkFollowOrganization);
+router.get("/organizers/following", verifyToken, getFollowedOrganizations);
+
+router.post("/events/:eventId/reviews", verifyToken, addEventReview);
+router.get("/events/:eventId/reviews/me", verifyToken, getMyEventReview);
 
 export default router;

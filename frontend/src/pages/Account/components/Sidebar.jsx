@@ -42,7 +42,7 @@ const Sidebar = ({ activeTabId, onTabChange }) => {
 		},
 		{
 			id: "artists-follow",
-			label: "Danh sách nghệ sĩ theo dõi",
+			label: "Đang theo dõi",
 			icon: BookUser,
 		},
 		{

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Receipt, Calendar, CreditCard, Loader2Icon, CheckCircle2, Clock, XCircle } from "lucide-react";
+import { Receipt, Calendar, CreditCard, Loader2Icon, CheckCircle2, Clock, XCircle, Info } from "lucide-react";
 import orderService from "../../../services/orderService";
 import { formatCurrency, formatDateTime } from "../../../utils/formatters";
 import toast from "react-hot-toast";
@@ -10,7 +10,22 @@ const TransactionContent = () => {
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
     const [cancelModal, setCancelModal] = useState({ isOpen: false, orderId: null });
+    const [detailsModal, setDetailsModal] = useState({ isOpen: false, data: null, loading: false });
     const navigate = useNavigate();
+
+    const handleViewDetails = async (orderId) => {
+        setDetailsModal({ isOpen: true, data: null, loading: true });
+        try {
+            const response = await orderService.getOrderDetail(orderId);
+            if (response.data.success) {
+                setDetailsModal({ isOpen: true, data: response.data.data, loading: false });
+            }
+        } catch (error) {
+            console.error("View detail error", error);
+            toast.error("Không thể tải chi tiết đơn hàng");
+            setDetailsModal({ isOpen: false, data: null, loading: false });
+        }
+    };
 
     useEffect(() => {
         const fetchOrders = async () => {
@@ -151,6 +166,12 @@ const TransactionContent = () => {
                                             {formatCurrency(order.finalAmount)}
                                         </div>
                                         <div className="flex items-center gap-2">
+                                            <button 
+                                                onClick={() => handleViewDetails(order._id)}
+                                                className="px-4 py-2 bg-blue-50 hover:bg-blue-100 text-blue-600 border border-blue-200 text-xs font-bold rounded-xl transition-colors shadow-sm"
+                                            >
+                                                Chi tiết
+                                            </button>
                                             {order.status === "pending" ? (
                                                 <div className="flex items-center gap-2">
                                                     <button 
@@ -209,6 +230,56 @@ const TransactionContent = () => {
                 <p className="text-gray-600 text-sm">
                     Bạn có chắc chắn muốn huỷ đơn hàng này không? Quá trình này không thể hoàn tác và các vé trong đơn hàng sẽ được hệ thống trả lại.
                 </p>
+            </Modal>
+
+            <Modal
+                isOpen={detailsModal.isOpen}
+                onClose={() => setDetailsModal({ isOpen: false, data: null, loading: false })}
+                title="Chi tiết đơn hàng"
+                icon={Info}
+                iconColor="text-blue-500"
+                footer={
+                    <button
+                        onClick={() => setDetailsModal({ isOpen: false, data: null, loading: false })}
+                        className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-bold transition-colors w-full"
+                    >
+                        Đóng
+                    </button>
+                }
+            >
+                {detailsModal.loading ? (
+                    <div className="flex justify-center p-8"><Loader2Icon className="w-8 h-8 animate-spin text-[#1F7A54]" /></div>
+                ) : detailsModal.data ? (
+                    <div className="space-y-4 text-sm text-gray-700">
+                        <div className="bg-gray-50 p-4 rounded-xl border border-gray-100 space-y-2">
+                            <p><strong>Mã đơn:</strong> #{detailsModal.data.order.paymentCode || detailsModal.data.order._id.slice(-8).toUpperCase()}</p>
+                            <p><strong>Ngày đặt:</strong> {formatDateTime(detailsModal.data.order.createdAt)}</p>
+                            <p><strong>Trạng thái:</strong> <span className={getStatusInfo(detailsModal.data.order.status).style + " px-2 py-0.5 rounded-md inline-flex items-center gap-1 text-xs"}>{getStatusInfo(detailsModal.data.order.status).icon} {getStatusInfo(detailsModal.data.order.status).label}</span></p>
+                        </div>
+                        
+                        <div>
+                            <h4 className="font-bold text-gray-900 mb-2 border-b pb-2">Danh sách vé đã đặt</h4>
+                            <div className="space-y-3">
+                                {detailsModal.data.items.map((item, idx) => (
+                                    <div key={idx} className="flex justify-between items-center bg-white p-3 rounded-lg border shadow-sm">
+                                        <div>
+                                            <p className="font-bold text-gray-800">{item.ticketTypeId?.name || "Vé"}</p>
+                                            <p className="text-xs text-gray-500">Số lượng: {item.quantity}</p>
+                                        </div>
+                                        <p className="font-bold text-[#1F7A54]">{formatCurrency(item.subTotal)}</p>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                        
+                        <div className="flex justify-between items-center bg-[#1F7A54]/10 p-4 rounded-xl border border-[#1F7A54]/20 mt-4">
+                            <span className="font-bold text-gray-800">Tổng thanh toán:</span>
+                            <span className="text-xl font-black text-[#1F7A54]">{formatCurrency(detailsModal.data.order.finalAmount)}</span>
+                        </div>
+                    </div>
+                ) : (
+                    <p className="text-center text-red-500">Không tìm thấy dữ liệu.</p>
+                )}
             </Modal>
         </div>
     );

@@ -1,12 +1,15 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { Bell, CheckCheck, ChevronLeft, ChevronRight, Check, X } from "lucide-react";
 import notificationService from "../../../services/notificationService";
 import organizerService from "../../../services/organizerService";
+import ticketService from "../../../services/ticketService";
 import { formatDateTime } from "../../../utils/formatters";
 import LoadingSpinner from "../../../components/common/LoadingSpinner";
 import toast from "react-hot-toast";
 
 const NotificationsContent = () => {
+	const navigate = useNavigate();
 	const [notifications, setNotifications] = useState([]);
 	const [loading, setLoading] = useState(true);
 	const [page, setPage] = useState(1);
@@ -18,6 +21,10 @@ const NotificationsContent = () => {
 	const [rejectingOrgId, setRejectingOrgId] = useState(null);
 	const [rejectingNotifId, setRejectingNotifId] = useState(null);
 	const [rejectReason, setRejectReason] = useState("");
+
+	const [inviteModalOpen, setInviteModalOpen] = useState(false);
+	const [selectedInvite, setSelectedInvite] = useState(null);
+	const [isProcessing, setIsProcessing] = useState(false);
 
 	useEffect(() => {
 		let isMounted = true;
@@ -72,6 +79,7 @@ const NotificationsContent = () => {
 	};
 
 	const handleAcceptInvite = async (orgId, notifId) => {
+		setIsProcessing(true);
 		try {
 			const res = await organizerService.acceptInvite(orgId);
 			if (res.data.success) {
@@ -80,6 +88,8 @@ const NotificationsContent = () => {
 			}
 		} catch (error) {
 			toast.error(error.response?.data?.message || "Lỗi chấp nhận lời mời");
+		} finally {
+			setIsProcessing(false);
 		}
 	};
 
@@ -92,6 +102,7 @@ const NotificationsContent = () => {
 
 	const confirmRejectInvite = async () => {
 		if (!rejectingOrgId) return;
+		setIsProcessing(true);
 		try {
 			const res = await organizerService.rejectInvite(rejectingOrgId, rejectReason);
 			if (res.data.success) {
@@ -101,6 +112,40 @@ const NotificationsContent = () => {
 			}
 		} catch (error) {
 			toast.error(error.response?.data?.message || "Lỗi từ chối lời mời");
+		} finally {
+			setIsProcessing(false);
+		}
+	};
+
+	const handleAcceptTicket = async (transferId, notifId) => {
+		setIsProcessing(true);
+		try {
+			const res = await ticketService.acceptTicketTransfer(transferId);
+			if (res.data.success) {
+				toast.success(res.data.message);
+				handleMarkAsRead(notifId);
+				setInviteModalOpen(false);
+			}
+		} catch (error) {
+			toast.error(error.response?.data?.message || "Lỗi nhận vé");
+		} finally {
+			setIsProcessing(false);
+		}
+	};
+
+	const handleRejectTicket = async (transferId, notifId) => {
+		setIsProcessing(true);
+		try {
+			const res = await ticketService.rejectTicketTransfer(transferId);
+			if (res.data.success) {
+				toast.success(res.data.message);
+				handleMarkAsRead(notifId);
+				setInviteModalOpen(false);
+			}
+		} catch (error) {
+			toast.error(error.response?.data?.message || "Lỗi từ chối vé");
+		} finally {
+			setIsProcessing(false);
 		}
 	};
 
@@ -186,22 +231,19 @@ const NotificationsContent = () => {
 									<p className={`mt-2 text-sm leading-relaxed ${!notif.isRead ? "text-gray-800 font-medium" : "text-gray-500"}`}>
 										{notif.content}
 									</p>
-									{notif.title === "Lời mời tham gia tổ chức" && notif.metadata?.orgId && !notif.isRead && (
+									{(notif.title === "Lời mời tham gia tổ chức" && notif.metadata?.orgId && !notif.isRead) || (notif.title === "Lời mời nhận vé tặng" && notif.metadata?.transferId && !notif.isRead) ? (
 										<div className="flex gap-3 mt-4">
 											<button 
-												onClick={() => handleAcceptInvite(notif.metadata.orgId, notif._id)}
-												className="px-4 py-2 bg-[#1F7A54] text-white text-sm font-bold rounded-lg hover:bg-[#155d3e] transition-colors shadow-sm"
+												onClick={() => {
+													setSelectedInvite(notif);
+													setInviteModalOpen(true);
+												}}
+												className="px-4 py-2 bg-[#1F7A54] text-white text-sm font-bold rounded-lg hover:bg-[#155d3e] transition-colors shadow-sm flex items-center gap-2"
 											>
-												Chấp nhận
-											</button>
-											<button 
-												onClick={() => handleRejectInviteClick(notif.metadata.orgId, notif._id)}
-												className="px-4 py-2 bg-white border border-gray-300 text-gray-700 text-sm font-bold rounded-lg hover:bg-gray-50 transition-colors shadow-sm"
-											>
-												Từ chối
+												{notif.title === "Lời mời tham gia tổ chức" ? "Xem chi tiết lời mời" : "Xem chi tiết vé tặng"}
 											</button>
 										</div>
-									)}
+									) : null}
 									<p className="text-xs text-gray-400 mt-3 font-semibold tracking-wide">
 										{formatDateTime(notif.createdAt)}
 									</p>
@@ -263,15 +305,94 @@ const NotificationsContent = () => {
 						<div className="px-6 py-4 bg-gray-50 border-t border-gray-100 flex justify-end gap-3">
 							<button
 								onClick={() => setRejectModalOpen(false)}
-								className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+								disabled={isProcessing}
+								className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50"
 							>
 								Hủy
 							</button>
 							<button
 								onClick={confirmRejectInvite}
-								className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors shadow-sm"
+								disabled={isProcessing}
+								className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors shadow-sm disabled:opacity-50 flex items-center gap-2"
 							>
+								{isProcessing && <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>}
 								Xác nhận từ chối
+							</button>
+						</div>
+					</div>
+				</div>
+			)}
+
+			{inviteModalOpen && selectedInvite && (
+				<div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in">
+					<div className="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden animate-in zoom-in-95">
+						<div className="px-6 py-5 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+							<h3 className="text-xl font-bold text-gray-900">Chi tiết lời mời</h3>
+							<button onClick={() => setInviteModalOpen(false)} className="text-gray-400 hover:text-gray-600 transition-colors">
+								<X className="w-5 h-5" />
+							</button>
+						</div>
+						<div className="p-6">
+							<div className="mb-6 flex justify-center">
+								<div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center">
+									<Bell className="w-8 h-8 text-[#1F7A54]" />
+								</div>
+							</div>
+							<h4 className="text-lg font-bold text-center text-gray-900 mb-2">{selectedInvite.title}</h4>
+							<p className="text-gray-600 text-center mb-6">{selectedInvite.content}</p>
+							
+							{selectedInvite.title === "Lời mời tham gia tổ chức" && (
+								<div className="bg-gray-50 rounded-xl p-4 mb-6 border border-gray-100">
+									<h5 className="text-sm font-bold text-gray-700 mb-2">Thông tin Tổ chức:</h5>
+									<p className="text-sm text-gray-600 mb-3">Bạn đã được mời tham gia vào ban tổ chức với tư cách thành viên. Bạn có thể xem hồ sơ tổ chức để biết thêm chi tiết trước khi quyết định.</p>
+									<button 
+										onClick={() => {
+											setInviteModalOpen(false);
+											navigate(`/organizers/${selectedInvite.metadata.orgId}`);
+										}}
+										className="text-[#1F7A54] text-sm font-bold hover:underline flex items-center gap-1"
+									>
+										Xem hồ sơ tổ chức
+									</button>
+								</div>
+							)}
+
+							{selectedInvite.title === "Lời mời nhận vé tặng" && (
+								<div className="bg-gray-50 rounded-xl p-4 mb-6 border border-gray-100">
+									<h5 className="text-sm font-bold text-gray-700 mb-2">Lưu ý:</h5>
+									<p className="text-sm text-gray-600">Bạn có 48 giờ kể từ lúc nhận được thông báo này để quyết định. Khi bạn chấp nhận, vé sẽ được tự động thêm vào danh sách vé của bạn.</p>
+								</div>
+							)}
+						</div>
+						<div className="px-6 py-4 bg-gray-50 border-t border-gray-100 flex justify-end gap-3">
+							<button
+								onClick={() => {
+									if (selectedInvite.title === "Lời mời tham gia tổ chức") {
+										setInviteModalOpen(false);
+										handleRejectInviteClick(selectedInvite.metadata.orgId, selectedInvite._id);
+									} else {
+										handleRejectTicket(selectedInvite.metadata.transferId, selectedInvite._id);
+									}
+								}}
+								disabled={isProcessing}
+								className="px-5 py-2.5 text-sm font-bold text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors shadow-sm disabled:opacity-50 flex items-center gap-2"
+							>
+								{isProcessing && <span className="w-4 h-4 border-2 border-gray-300 border-t-gray-600 rounded-full animate-spin"></span>}
+								Từ chối
+							</button>
+							<button
+								onClick={() => {
+									if (selectedInvite.title === "Lời mời tham gia tổ chức") {
+										handleAcceptInvite(selectedInvite.metadata.orgId, selectedInvite._id);
+									} else {
+										handleAcceptTicket(selectedInvite.metadata.transferId, selectedInvite._id);
+									}
+								}}
+								disabled={isProcessing}
+								className="px-5 py-2.5 text-sm font-bold text-white bg-[#1F7A54] rounded-xl hover:bg-[#155d3e] transition-colors shadow-sm disabled:opacity-50 flex items-center gap-2"
+							>
+								{isProcessing && <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>}
+								{selectedInvite.title === "Lời mời tham gia tổ chức" ? "Chấp nhận tham gia" : "Chấp nhận nhận"}
 							</button>
 						</div>
 					</div>

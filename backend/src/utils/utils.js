@@ -160,3 +160,86 @@ export const sendRemovalEmail = async (to, orgName) => {
 		console.error("Lỗi gửi email hủy quyền thành viên:", error);
 	}
 };
+
+export const sendTicketGiftResultEmail = async (senderEmail, receiverEmail, senderName, receiverName, eventName, status) => {
+	const isAccepted = status === "accepted";
+	const isExpired = status === "expired";
+	
+	let subjectSender, htmlSender;
+	let subjectReceiver, htmlReceiver;
+
+	if (isAccepted) {
+		subjectSender = `${receiverName} đã CHẤP NHẬN vé sự kiện ${eventName} - Koncert`;
+		htmlSender = `
+			<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
+				<h2 style="color: #1F7A54; text-align: center;">KONCERT</h2>
+				<h3>Xin chào ${senderName},</h3>
+				<p>Tuyệt vời! <strong>${receiverName}</strong> đã chấp nhận lời mời nhận vé sự kiện <strong>${eventName}</strong> từ bạn.</p>
+				<p>Vé đã được chuyển thành công sang tài khoản của người nhận. Cảm ơn bạn đã sử dụng tính năng tặng vé của Koncert!</p>
+				<hr style="margin-top: 30px; border: 0; border-top: 1px solid #eee;" />
+				<p style="color: #666; font-size: 12px; text-align: center;">Koncert - Nền tảng kiến tạo sự kiện</p>
+			</div>
+		`;
+
+		subjectReceiver = `Nhận vé sự kiện ${eventName} THÀNH CÔNG - Koncert`;
+		htmlReceiver = `
+			<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
+				<h2 style="color: #1F7A54; text-align: center;">KONCERT</h2>
+				<h3>Xin chào ${receiverName},</h3>
+				<p>Bạn đã nhận thành công vé sự kiện <strong>${eventName}</strong> từ <strong>${senderName}</strong>.</p>
+				<p>Vé hiện đã có sẵn trong danh mục "Vé của tôi". Bạn có thể xem thông tin chi tiết và mã QR Check-in bất cứ lúc nào.</p>
+				<div style="text-align: center; margin-top: 20px;">
+					<a href="${process.env.CLIENT_URL || "http://localhost:5173"}/account" style="background-color: #1F7A54; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">Xem Vé Của Tôi</a>
+				</div>
+				<hr style="margin-top: 30px; border: 0; border-top: 1px solid #eee;" />
+				<p style="color: #666; font-size: 12px; text-align: center;">Koncert - Nền tảng kiến tạo sự kiện</p>
+			</div>
+		`;
+	} else if (isExpired) {
+		subjectSender = `Lời mời tặng vé sự kiện ${eventName} ĐÃ HẾT HẠN - Koncert`;
+		htmlSender = `
+			<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
+				<h2 style="color: #1F7A54; text-align: center;">KONCERT</h2>
+				<h3>Xin chào ${senderName},</h3>
+				<p>Lời mời tặng vé sự kiện <strong>${eventName}</strong> mà bạn gửi cho <strong>${receiverEmail}</strong> đã hết hạn (quá 48 giờ).</p>
+				<p>Vé đã được hệ thống tự động hoàn lại vào danh sách "Vé của tôi" của bạn.</p>
+				<hr style="margin-top: 30px; border: 0; border-top: 1px solid #eee;" />
+				<p style="color: #666; font-size: 12px; text-align: center;">Koncert - Nền tảng kiến tạo sự kiện</p>
+			</div>
+		`;
+	} else {
+		// rejected
+		subjectSender = `${receiverName} đã TỪ CHỐI vé sự kiện ${eventName} - Koncert`;
+		htmlSender = `
+			<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
+				<h2 style="color: #EF4444; text-align: center;">KONCERT</h2>
+				<h3>Xin chào ${senderName},</h3>
+				<p>Rất tiếc, <strong>${receiverName}</strong> đã từ chối nhận món quà là vé sự kiện <strong>${eventName}</strong> từ bạn.</p>
+				<p>Vé đã được hoàn lại an toàn vào danh sách "Vé của tôi" của bạn.</p>
+				<hr style="margin-top: 30px; border: 0; border-top: 1px solid #eee;" />
+				<p style="color: #666; font-size: 12px; text-align: center;">Koncert - Nền tảng kiến tạo sự kiện</p>
+			</div>
+		`;
+
+		subjectReceiver = `Từ chối vé sự kiện ${eventName} THÀNH CÔNG - Koncert`;
+		htmlReceiver = `
+			<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
+				<h2 style="color: #EF4444; text-align: center;">KONCERT</h2>
+				<h3>Xin chào ${receiverName},</h3>
+				<p>Bạn đã thao tác từ chối nhận vé sự kiện <strong>${eventName}</strong> từ <strong>${senderName}</strong>.</p>
+				<p>Vé đã được hệ thống hoàn trả lại cho người gửi. Chúng tôi cũng đã gửi một thông báo cho họ về việc này.</p>
+				<hr style="margin-top: 30px; border: 0; border-top: 1px solid #eee;" />
+				<p style="color: #666; font-size: 12px; text-align: center;">Koncert - Nền tảng kiến tạo sự kiện</p>
+			</div>
+		`;
+	}
+
+	try {
+		await transporter.sendMail({ from: `"Koncert" <${process.env.EMAIL_USER}>`, to: senderEmail, subject: subjectSender, html: htmlSender });
+		if (!isExpired) {
+			await transporter.sendMail({ from: `"Koncert" <${process.env.EMAIL_USER}>`, to: receiverEmail, subject: subjectReceiver, html: htmlReceiver });
+		}
+	} catch (error) {
+		console.error("Lỗi gửi email kết quả tặng vé:", error);
+	}
+};

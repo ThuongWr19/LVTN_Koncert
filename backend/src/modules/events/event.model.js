@@ -153,6 +153,14 @@ const eventArtistSchema = new mongoose.Schema(
     { timestamps: true },
 );
 
+const reviewSchema = new mongoose.Schema({
+    eventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event", required: true },
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    rating: { type: Number, required: true, min: 1, max: 5 },
+    comment: { type: String, required: true },
+    createdAt: { type: Date, default: Date.now },
+});
+
 export const Event = mongoose.model("Event", eventSchema);
 export const TicketType = mongoose.model("TicketType", ticketTypeSchema);
 export const SeatingChart = mongoose.model("SeatingChart", seatingChartSchema);
@@ -166,3 +174,4 @@ export const EventGate = mongoose.model("EventGate", eventGateSchema);
 export const GateAssignment = mongoose.model("GateAssignment", gateAssignmentSchema);
 export const EventAssignment = mongoose.model("EventAssignment", eventAssignmentSchema);
 export const EventArtist = mongoose.model("EventArtist", eventArtistSchema);
+export const Review = mongoose.model("Review", reviewSchema);

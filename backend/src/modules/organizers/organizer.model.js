@@ -55,7 +55,17 @@ const pendingOrgInviteSchema = new mongoose.Schema({
     expiresAt: { type: Date, required: true }
 }, { timestamps: true });
 
+const followOrganizationSchema = new mongoose.Schema(
+    {
+        userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+        orgId: { type: mongoose.Schema.Types.ObjectId, ref: "Organization", required: true },
+    },
+    { timestamps: true },
+);
+followOrganizationSchema.index({ userId: 1, orgId: 1 }, { unique: true });
+
 export const Organization = mongoose.model("Organization", organizationSchema);
+export const FollowOrganization = mongoose.model("FollowOrganization", followOrganizationSchema);
 export const OrganizerMember = mongoose.model("OrganizerMember", organizerMemberSchema);
 export const OrganizerRequest = mongoose.model("OrganizerRequest", organizerRequestSchema);
 export const PendingOrgInvite = mongoose.model("PendingOrgInvite", pendingOrgInviteSchema);

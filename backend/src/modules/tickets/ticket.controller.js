@@ -1,7 +1,8 @@
 import { Ticket, TicketHistory, TicketTransfer } from "./ticket.model.js";
 import { User } from "../users/user.model.js";
 import { Event, RefundRequest, TicketType } from "../events/event.model.js";
-import { sendTicketGiftInvitation, sendTicketGiftConfirmation } from "../../utils/utils.js";
+import { Notification } from "../notifications/notification.model.js";
+import { sendTicketGiftInvitation, sendTicketGiftConfirmation, sendTicketGiftResultEmail } from "../../utils/utils.js";
 import mongoose from "mongoose";
 // [GET] /api/tickets/my-tickets
 export const getMyTickets = async (req, res) => {
@@ -189,6 +190,15 @@ export const giftTicket = async (req, res) => {
 		});
 
 		const eventName = ticket.eventId?.name || "Koncert";
+
+		await Notification.create({
+			userId: toUser._id,
+			title: "Lời mời nhận vé tặng",
+			content: `${fromUser.full_name} muốn tặng cho bạn 1 vé tham gia sự kiện ${eventName}. Lời mời sẽ hết hạn sau 48 giờ.`,
+			type: "ticket",
+			metadata: { transferId: transfer._id, ticketId: ticket._id },
+		});
+
 		try {
 			await sendTicketGiftInvitation(toUser.email, fromUser.full_name, eventName);
 			await sendTicketGiftConfirmation(fromUser.email, fromUser.full_name, toUser.email, eventName);
@@ -224,3 +234,93 @@ export const mockBuyTicket = async (req, res) => {
 		return res.status(500).json({ success: false, error: error.message });
 	}
 };
+
+// [POST] /api/tickets/transfers/:transferId/accept
+export const acceptTransfer = async (req, res) => {
+	try {
+		const { transferId } = req.params;
+		const userId = req.userId;
+
+		const transfer = await TicketTransfer.findOne({ _id: transferId, toUserId: userId, status: "pending" });
+		if (!transfer) return res.status(404).json({ success: false, message: "Không tìm thấy lời mời tặng vé hoặc lời mời đã hết hạn/được xử lý." });
+
+		const ticket = await Ticket.findById(transfer.ticketId);
+		if (!ticket) return res.status(404).json({ success: false, message: "Không tìm thấy vé." });
+
+		transfer.status = "accepted";
+		await transfer.save();
+
+		const fromUser = await User.findById(transfer.fromUserId);
+
+		ticket.userId = userId;
+		ticket.status = "active";
+		await ticket.save();
+
+		await TicketHistory.create({
+			ticketId: ticket._id,
+			action: "transferred",
+			performedBy: userId,
+			reason: `Đã nhận vé tặng từ user ${fromUser?.email || transfer.fromUserId}`,
+		});
+
+		await Notification.create({
+			userId: transfer.fromUserId,
+			title: "Vé tặng đã được nhận",
+			content: `Lời mời tặng vé của bạn đã được chấp nhận.`,
+			type: "ticket",
+		});
+
+		const toUser = await User.findById(userId);
+		await ticket.populate("eventId", "name");
+		await sendTicketGiftResultEmail(fromUser.email, toUser.email, fromUser.full_name, toUser.full_name, ticket.eventId?.name || "Sự kiện", "accepted");
+
+		return res.status(200).json({ success: true, message: "Đã nhận vé thành công. Bạn có thể kiểm tra trong Danh sách vé." });
+	} catch (error) {
+		return res.status(500).json({ success: false, message: "Lỗi hệ thống", error: error.message });
+	}
+};
+
+// [POST] /api/tickets/transfers/:transferId/reject
+export const rejectTransfer = async (req, res) => {
+	try {
+		const { transferId } = req.params;
+		const userId = req.userId;
+
+		const transfer = await TicketTransfer.findOne({ _id: transferId, toUserId: userId, status: "pending" });
+		if (!transfer) return res.status(404).json({ success: false, message: "Không tìm thấy lời mời tặng vé hoặc lời mời đã hết hạn/được xử lý." });
+
+		const ticket = await Ticket.findById(transfer.ticketId);
+		if (!ticket) return res.status(404).json({ success: false, message: "Không tìm thấy vé." });
+
+		transfer.status = "rejected";
+		await transfer.save();
+
+		ticket.status = "active";
+		await ticket.save();
+
+		const toUser = await User.findById(userId);
+
+		await TicketHistory.create({
+			ticketId: ticket._id,
+			action: "rejected",
+			performedBy: userId,
+			reason: `Từ chối nhận vé tặng từ user ${toUser?.email || userId}`,
+		});
+
+		await Notification.create({
+			userId: transfer.fromUserId,
+			title: "Vé tặng bị từ chối",
+			content: `Lời mời tặng vé của bạn đã bị từ chối. Vé đã được hoàn lại vào danh sách của bạn.`,
+			type: "ticket",
+		});
+
+		const fromUser = await User.findById(transfer.fromUserId);
+		await ticket.populate("eventId", "name");
+		await sendTicketGiftResultEmail(fromUser.email, toUser.email, fromUser.full_name, toUser.full_name, ticket.eventId?.name || "Sự kiện", "rejected");
+
+		return res.status(200).json({ success: true, message: "Đã từ chối lời mời nhận vé." });
+	} catch (error) {
+		return res.status(500).json({ success: false, message: "Lỗi hệ thống", error: error.message });
+	}
+};
+
