@@ -1,7 +1,7 @@
 import { Organization, OrganizerMember, OrganizerRequest, PendingOrgInvite } from "./organizer.model.js";
 import { User } from "../users/user.model.js";
 import { Ticket } from "../tickets/ticket.model.js";
-import { sendInviteEmail, sendRemovalEmail } from "../../utils/utils.js";
+import { sendInviteEmail, sendRemovalEmail, sendInviteResultEmail } from "../../utils/utils.js";
 import { Notification } from "../notifications/notification.model.js";
 import { EventAssignment, Event } from "../events/event.model.js";
 
@@ -296,9 +296,28 @@ export const acceptInvite = async (req, res) => {
 		member.joinedAt = new Date();
 		await member.save();
 		const user = await User.findById(userId);
-		if (user && user.role === "user") {
+		if (user && user.role === "customer") {
 			user.role = "organizer";
 			await user.save();
+		}
+
+		const org = await Organization.findById(orgId);
+		const notifiableMembers = await OrganizerMember.find({ orgId, role: { $in: ["owner", "manager"] } });
+		
+		const notifications = notifiableMembers.map((m) => ({
+			userId: m.userId,
+			title: "Lời mời tham gia được chấp nhận",
+			content: `Người dùng ${user?.full_name || user?.email} đã chấp nhận lời mời tham gia tổ chức "${org.name}".`,
+			type: "system",
+			metadata: { orgId }
+		}));
+
+		if (notifications.length > 0) {
+			await Notification.insertMany(notifications);
+		}
+
+		if (user && user.email) {
+			await sendInviteResultEmail(user.email, org.name, true);
 		}
 
 		return res.status(200).json({ success: true, message: "Bạn đã tham gia tổ chức thành công." });
@@ -336,6 +355,10 @@ export const rejectInvite = async (req, res) => {
 		member.rejectionReason = reason;
 		member.rejectedAt = new Date();
 		await member.save();
+
+		if (member.userId && member.userId.email) {
+			await sendInviteResultEmail(member.userId.email, org.name, false);
+		}
 
 		return res.status(200).json({ success: true, message: "Đã từ chối lời mời tham gia tổ chức." });
 	} catch (error) {

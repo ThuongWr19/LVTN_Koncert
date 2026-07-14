@@ -85,6 +85,7 @@ const NotificationsContent = () => {
 			if (res.data.success) {
 				toast.success("Chấp nhận lời mời thành công! Hãy đăng nhập lại để cập nhật quyền.");
 				handleMarkAsRead(notifId);
+				setInviteModalOpen(false);
 			}
 		} catch (error) {
 			toast.error(error.response?.data?.message || "Lỗi chấp nhận lời mời");

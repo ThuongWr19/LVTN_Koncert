@@ -11,11 +11,18 @@ export const signup = async (req, res) => {
 		const { email, password, full_name, phone } = req.body;
 
 		let userExisting = await User.findOne({ email });
-		if (userExisting && userExisting.status === "active") {
-			return res.status(400).json({
-				success: false,
-				message: "Email này đã được sử dụng.",
-			});
+		if (userExisting) {
+			if (userExisting.status === "active") {
+				return res.status(400).json({
+					success: false,
+					message: "Email này đã được sử dụng.",
+				});
+			} else {
+				return res.status(400).json({
+					success: false,
+					message: "Tài khoản chưa được xác thực. Vui lòng yêu cầu cấp lại mã OTP.",
+				});
+			}
 		}
 
 		const passwordRegex = /^(?=.*[A-Z])(?=.*[!@#$%^&*(),.?":{}|<>\-_]).{7,}$/;
@@ -112,7 +119,7 @@ export const verifyOTP = async (req, res) => {
 			}
 			await PendingOrgInvite.deleteMany({ email });
 			
-			if (user.role === "user") {
+			if (user.role === "customer") {
 				user.role = "organizer";
 				await user.save();
 			}
