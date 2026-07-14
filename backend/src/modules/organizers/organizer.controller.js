@@ -234,17 +234,23 @@ export const revokeStaff = async (req, res) => {
 			}).populate("eventId", "name");
 
 			if (managingEvents.length > 0) {
-				const eventNames = managingEvents.map(m => m.eventId.name).join(", ");
-				return res.status(400).json({
-					success: false,
-					message: `Thành viên này đang là Quản lý của sự kiện: ${eventNames}. Vui lòng chuyển giao sự kiện trước khi xóa.`
-				});
+				// Tự động bàn giao sự kiện cho Owner (người thực hiện lệnh xóa này)
+				await EventAssignment.updateMany(
+					{ managerId: userId, eventId: { $in: orgEventIds } },
+					{ $set: { managerId: req.userId } }
+				);
 			}
 		}
 
 		member.status = "revoked";
 		member.revokedAt = new Date();
 		await member.save();
+
+		// Downgrade user role to 'customer' if they have no other active memberships
+		const activeMemberships = await OrganizerMember.countDocuments({ userId, status: "active" });
+		if (activeMemberships === 0) {
+			await User.findByIdAndUpdate(userId, { role: "customer" });
+		}
 		const org = await Organization.findById(orgId);
 		if (member.userId && member.userId.email) {
 			await sendRemovalEmail(member.userId.email, org.name);
@@ -271,12 +277,121 @@ export const changeStaffRole = async (req, res) => {
 			return res.status(400).json({ success: false, message: "Không thể thay đổi cấp bậc của Chủ tổ chức." });
 		}
 
+		if (member.role === "manager" && role === "staff") {
+			const orgEvents = await Event.find({ orgId, status: { $nin: ["completed", "cancelled", "removed"] } }).select('_id');
+			if (orgEvents.length > 0) {
+				const orgEventIds = orgEvents.map(e => e._id);
+				await EventAssignment.updateMany(
+					{ managerId: userId, eventId: { $in: orgEventIds } },
+					{ $set: { managerId: req.userId } }
+				);
+			}
+		}
+
 		member.role = role;
 		await member.save();
 
 		return res.status(200).json({ success: true, message: "Thay đổi cấp bậc thành công." });
 	} catch (error) {
 		return res.status(500).json({ success: false, message: "Lỗi điều phối nhân sự", error: error.message });
+	}
+};
+
+//[GET] /organizer/my-org/members/:userId/events
+export const getAssignedEvents = async (req, res) => {
+	try {
+		const { orgId } = req.organizer;
+		const { userId } = req.params;
+
+		const member = await OrganizerMember.findOne({ orgId, userId, status: "active" });
+		if (!member) return res.status(404).json({ success: false, message: "Nhân viên không tồn tại." });
+
+		const assignments = await EventAssignment.find({ managerId: userId }).populate({
+			path: "eventId",
+			match: { orgId }
+		});
+
+		const eventIds = assignments.filter(a => a.eventId).map(a => a.eventId._id);
+		return res.status(200).json({ success: true, data: eventIds });
+	} catch (error) {
+		return res.status(500).json({ success: false, message: "Lỗi lấy danh sách sự kiện phân công", error: error.message });
+	}
+};
+
+//[PUT] /organizer/my-org/members/:userId/events
+export const assignEventsToStaff = async (req, res) => {
+	try {
+		const { orgId } = req.organizer;
+		const { userId } = req.params;
+		const { eventIds } = req.body;
+
+		const member = await OrganizerMember.findOne({ orgId, userId, status: "active", role: { $in: ["manager", "owner"] } });
+		if (!member) return res.status(400).json({ success: false, message: "Nhân sự không tồn tại hoặc không có quyền quản lý." });
+
+		const orgEvents = await Event.find({ orgId, _id: { $in: eventIds }, status: { $nin: ["completed", "cancelled", "removed"] } }).select('_id');
+		const validEventIds = orgEvents.map(e => e._id.toString());
+
+		const currentAssignments = await EventAssignment.find({ managerId: userId }).populate('eventId');
+		const currentOrgAssignments = currentAssignments.filter(a => a.eventId && a.eventId.orgId.toString() === orgId.toString());
+		const currentEventIds = currentOrgAssignments.map(a => a.eventId._id.toString());
+
+		const toRemove = currentEventIds.filter(id => !validEventIds.includes(id));
+		const toAdd = validEventIds.filter(id => !currentEventIds.includes(id));
+
+		if (toRemove.length > 0) {
+			await EventAssignment.deleteMany({ managerId: userId, eventId: { $in: toRemove } });
+		}
+
+		if (toAdd.length > 0) {
+			const newAssignments = toAdd.map(eventId => ({ managerId: userId, eventId }));
+			await EventAssignment.insertMany(newAssignments);
+		}
+
+		return res.status(200).json({ success: true, message: "Cập nhật phân công sự kiện thành công." });
+	} catch (error) {
+		return res.status(500).json({ success: false, message: "Lỗi phân công sự kiện", error: error.message });
+	}
+};
+
+//[DELETE] /organizer/my-org/leave
+export const leaveOrganization = async (req, res) => {
+	try {
+		const { orgId } = req.organizer;
+		const userId = req.userId;
+
+		const member = await OrganizerMember.findOne({ orgId, userId, status: "active" });
+		if (!member) return res.status(404).json({ success: false, message: "Bạn không phải là thành viên của tổ chức này." });
+
+		if (member.role === "owner") {
+			return res.status(400).json({ success: false, message: "Chủ tổ chức không thể tự rời khỏi tổ chức. Vui lòng giải tán tổ chức hoặc chuyển nhượng quyền sở hữu." });
+		}
+
+		if (member.role === "manager") {
+			const orgEvents = await Event.find({ orgId, status: { $nin: ["completed", "cancelled", "removed"] } }).select('_id');
+			if (orgEvents.length > 0) {
+				const orgEventIds = orgEvents.map(e => e._id);
+				const ownerMember = await OrganizerMember.findOne({ orgId, role: "owner" });
+				if (ownerMember) {
+					await EventAssignment.updateMany(
+						{ managerId: userId, eventId: { $in: orgEventIds } },
+						{ $set: { managerId: ownerMember.userId } }
+					);
+				}
+			}
+		}
+
+		member.status = "revoked";
+		member.revokedAt = new Date();
+		await member.save();
+
+		const activeMemberships = await OrganizerMember.countDocuments({ userId, status: "active" });
+		if (activeMemberships === 0) {
+			await User.findByIdAndUpdate(userId, { role: "customer" });
+		}
+
+		return res.status(200).json({ success: true, message: "Bạn đã rời khỏi tổ chức thành công." });
+	} catch (error) {
+		return res.status(500).json({ success: false, message: "Lỗi rời khỏi tổ chức", error: error.message });
 	}
 };
 
@@ -289,14 +404,14 @@ export const acceptInvite = async (req, res) => {
 		const member = await OrganizerMember.findOne({ orgId, userId, status: "pending" });
 		if (!member) return res.status(404).json({ success: false, message: "Không tìm thấy lời mời hoặc lời mời đã được xử lý." });
 
-		const isAlreadyOwner = await OrganizerMember.findOne({ userId, role: "owner" });
-		if (isAlreadyOwner) return res.status(400).json({ success: false, message: "Bạn đã là chủ một tổ chức, không thể tham gia tổ chức khác." });
+		const isAlreadyMember = await OrganizerMember.findOne({ userId, status: "active" });
+		if (isAlreadyMember) return res.status(400).json({ success: false, message: "Bạn đã là thành viên của một tổ chức khác, không thể tham gia tổ chức mới." });
 
 		member.status = "active";
 		member.joinedAt = new Date();
 		await member.save();
 		const user = await User.findById(userId);
-		if (user && user.role === "user") {
+		if (user && user.role === "customer") {
 			user.role = "organizer";
 			await user.save();
 		}

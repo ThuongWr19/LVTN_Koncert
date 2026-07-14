@@ -1,5 +1,5 @@
 import express from "express";
-import { becomOrganizer, getMyOrgInfo, updateMyOrganization, configBankAccount, getOrgMembers, inviteStaff, revokeStaff, changeStaffRole, acceptInvite, rejectInvite } from "./organizer.controller.js";
+import { becomOrganizer, getMyOrgInfo, updateMyOrganization, configBankAccount, getOrgMembers, inviteStaff, revokeStaff, changeStaffRole, acceptInvite, rejectInvite, leaveOrganization, getAssignedEvents, assignEventsToStaff } from "./organizer.controller.js";
 import { role } from "../../middleware/role.js";
 import { uploadOrg } from "../../middleware/upload.middleware.js";
 import { verifyToken } from "../../middleware/middleware.js";
@@ -16,6 +16,9 @@ router.get("/my-org/members", verifyToken, role(["owner", "manager"]), getOrgMem
 router.post("/my-org/members", verifyToken, role(["owner", "manager"]), inviteStaff);
 router.delete("/my-org/members/:userId/revoke", verifyToken, role(["owner"]), revokeStaff);
 router.put("/my-org/members/:userId/role", verifyToken, role(["owner"]), changeStaffRole);
+router.get("/my-org/members/:userId/events", verifyToken, role(["owner", "manager"]), getAssignedEvents);
+router.put("/my-org/members/:userId/events", verifyToken, role(["owner"]), assignEventsToStaff);
+router.delete("/my-org/leave", verifyToken, role(["manager", "staff"]), leaveOrganization);
 
 router.put("/invites/:orgId/accept", verifyToken, acceptInvite);
 router.put("/invites/:orgId/reject", verifyToken, rejectInvite);

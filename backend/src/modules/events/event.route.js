@@ -20,6 +20,9 @@ import {
     publishEvent,
     cancelEventByBTC,
     mapTicketsToSections,
+    assignEvent,
+    removeAssignEvent,
+    getAssignees,
 } from "./event.controller.js";
 import { role, checkEventPermission } from "../../middleware/role.js";
 import { uploadEvent } from "../../middleware/upload.middleware.js";
@@ -60,4 +63,9 @@ router.put("/:eventId/tickets/:ticketId/lock", verifyToken, checkEventPermission
 router.post("/:eventId/publish", verifyToken, checkEventPermission("manager"), publishEvent);
 router.post("/:eventId/cancel", verifyToken, checkEventPermission("owner"), cancelEventByBTC);
 router.post("/:eventId/seating/mapping", verifyToken, checkEventPermission("manager"), mapTicketsToSections);
+
+router.get("/:eventId/assignees", verifyToken, checkEventPermission("manager"), getAssignees);
+router.post("/:eventId/assign", verifyToken, checkEventPermission("owner"), assignEvent);
+router.delete("/:eventId/assign/:userId", verifyToken, checkEventPermission("owner"), removeAssignEvent);
+
 export default router;

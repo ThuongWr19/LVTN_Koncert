@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
 import { useSelector } from "react-redux";
-import { Search, UserPlus, Edit, Trash2, Mail, ShieldCheck, ChevronLeft, ChevronRight } from "lucide-react";
+import { Search, UserPlus, Edit, Trash2, Mail, ShieldCheck, ChevronLeft, ChevronRight, CalendarPlus } from "lucide-react";
 import toast from "react-hot-toast";
 import organizerService from "../../services/organizerService";
+import eventService from "../../services/eventService";
 import Button from "../../components/common/Button";
 import Input from "../../components/common/Input";
 import Modal from "../../components/common/Modal";
@@ -22,6 +23,9 @@ const StaffPage = () => {
 	const [inviteForm, setInviteForm] = useState({ email: "", role: "staff" });
 	const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 	const [editForm, setEditForm] = useState({ userId: "", role: "" });
+	const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
+	const [assignForm, setAssignForm] = useState({ userId: "", eventIds: [] });
+	const [orgEvents, setOrgEvents] = useState([]);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 
 	const fetchMembers = async () => {
@@ -38,8 +42,21 @@ const StaffPage = () => {
 		}
 	};
 
+	const fetchOrgEvents = async () => {
+		try {
+			const response = await eventService.getOrgEvents({ limit: 1000 });
+			if (response.data.success) {
+				const validEvents = response.data.data.events.filter(e => !["completed", "cancelled", "removed"].includes(e.status));
+				setOrgEvents(validEvents);
+			}
+		} catch (error) {
+			console.log("Error fetching events:", error);
+		}
+	};
+
 	useEffect(() => {
 		Promise.resolve().then(() => fetchMembers());
+		fetchOrgEvents();
 	}, []);
 
 	const handleInvite = async (e) => {
@@ -79,7 +96,7 @@ const StaffPage = () => {
 	};
 
 	const handleDelete = async (userId) => {
-		if (window.confirm("Bạn có chắc chắn muốn xóa nhân viên này khỏi tổ chức?")) {
+		if (window.confirm("Bạn có chắc chắn muốn xóa nhân viên này khỏi tổ chức? Các sự kiện (nếu có) sẽ được bàn giao lại cho bạn.")) {
 			try {
 				const response = await organizerService.revokeStaff(userId);
 				if (response.data.success) {
@@ -90,6 +107,45 @@ const StaffPage = () => {
 				toast.error(error.response?.data?.message || "Lỗi khi xóa nhân viên");
 			}
 		}
+	};
+
+	const handleOpenAssignModal = async (member) => {
+		setAssignForm({ userId: member.userId, eventIds: [] });
+		setIsAssignModalOpen(true);
+		try {
+			const response = await organizerService.getAssignedEvents(member.userId);
+			if (response.data.success) {
+				setAssignForm({ userId: member.userId, eventIds: response.data.data });
+			}
+		} catch (error) {
+			toast.error("Không thể lấy danh sách sự kiện đã phân công");
+		}
+	};
+
+	const handleSaveAssignments = async (e) => {
+		e.preventDefault();
+		try {
+			setIsSubmitting(true);
+			const response = await organizerService.assignEventsToStaff(assignForm.userId, assignForm.eventIds);
+			if (response.data.success) {
+				toast.success("Phân công sự kiện thành công");
+				setIsAssignModalOpen(false);
+			}
+		} catch (error) {
+			toast.error(error.response?.data?.message || "Lỗi phân công sự kiện");
+		} finally {
+			setIsSubmitting(false);
+		}
+	};
+
+	const toggleEventSelection = (eventId) => {
+		setAssignForm(prev => {
+			if (prev.eventIds.includes(eventId)) {
+				return { ...prev, eventIds: prev.eventIds.filter(id => id !== eventId) };
+			} else {
+				return { ...prev, eventIds: [...prev.eventIds, eventId] };
+			}
+		});
 	};
 
 	const filteredMembers = members.filter((member) => {
@@ -225,6 +281,14 @@ const StaffPage = () => {
 										<td className="px-6 py-4 text-right">
 											{member.role !== "owner" && !["revoked", "rejected"].includes(member.status) && (
 												<div className="flex items-center justify-end gap-3">
+													{member.role === "manager" && currentUserRole === "owner" && (
+														<button
+															onClick={() => handleOpenAssignModal(member)}
+															className="text-gray-400 hover:text-emerald-600 transition-colors"
+															title="Phân công sự kiện">
+															<CalendarPlus className="w-4 h-4" />
+														</button>
+													)}
 													<button
 														onClick={() => {
 															setEditForm({ userId: member.userId, role: member.role });
@@ -379,6 +443,52 @@ const StaffPage = () => {
 						</div>
 					</div>
 				</form>
+			</Modal>
+			<Modal
+				isOpen={isAssignModalOpen}
+				onClose={() => !isSubmitting && setIsAssignModalOpen(false)}
+				title="Phân công sự kiện"
+				icon={CalendarPlus}
+				iconColor="text-emerald-600"
+				footer={
+					<>
+						<Button
+							type="button"
+							onClick={() => setIsAssignModalOpen(false)}
+							disabled={isSubmitting}
+							className="mt-0! bg-gray-200! text-gray-700 hover:bg-gray-300!">
+							Hủy
+						</Button>
+						<Button
+							onClick={handleSaveAssignments}
+							disabled={isSubmitting}
+							className="mt-0!">
+							{isSubmitting ? "Đang lưu..." : "Lưu phân công"}
+						</Button>
+					</>
+				}>
+				<div className="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
+					{orgEvents.length === 0 ? (
+						<p className="text-gray-500 text-center py-4">Chưa có sự kiện nào đang hoạt động.</p>
+					) : (
+						orgEvents.map(event => (
+							<label key={event._id} className="flex items-center gap-3 p-3 border border-gray-200 rounded-xl hover:bg-gray-50 cursor-pointer transition-colors">
+								<input
+									type="checkbox"
+									checked={assignForm.eventIds.includes(event._id)}
+									onChange={() => toggleEventSelection(event._id)}
+									className="w-4 h-4 text-emerald-600 rounded border-gray-300 focus:ring-emerald-500"
+								/>
+								<div className="flex-1">
+									<div className="font-bold text-gray-900 line-clamp-1">{event.name}</div>
+									<div className="text-xs text-gray-500 capitalize">
+										Trạng thái: <span className="font-medium text-gray-700">{event.status === "published" ? "Đang bán" : event.status === "draft" ? "Nháp" : event.status === "pending" ? "Chờ duyệt" : event.status}</span>
+									</div>
+								</div>
+							</label>
+						))
+					)}
+				</div>
 			</Modal>
 		</div>
 	);

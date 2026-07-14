@@ -3,6 +3,7 @@ import { Ticket } from "../tickets/ticket.model.js";
 import { EventAssignment, Section, Row, Seat } from "./event.model.js";
 import { AuditLog, Venue } from "../admin/admin.model.js";
 import { Artist } from "../artists/artist.model.js";
+import { OrganizerMember } from "../organizers/organizer.model.js";
 import mongoose from "mongoose";
 
 //[GET] /organizer/events/
@@ -104,7 +105,7 @@ export const createEvent = async (req, res) => {
             if (typeof artists === "string") {
                 try {
                     parsedArtists = JSON.parse(artists);
-                } catch (e) {}
+                } catch (e) { }
             } else if (Array.isArray(artists)) {
                 parsedArtists = artists;
             }
@@ -186,7 +187,7 @@ export const updateEvent = async (req, res) => {
             if (typeof artists === "string") {
                 try {
                     parsedArtists = JSON.parse(artists);
-                } catch (e) {}
+                } catch (e) { }
             } else if (Array.isArray(artists)) {
                 parsedArtists = artists;
             }
@@ -611,7 +612,7 @@ export const cancelEventByBTC = async (req, res) => {
             target_type: "Event",
             target_id: event._id,
             reason: reason,
-            severity: "critical", 
+            severity: "critical",
         });
         return res.status(200).json({ success: true, message: "Đã hủy sự kiện và gửi lệnh hoàn tiền." });
     } catch (error) {
@@ -753,5 +754,75 @@ export const mapTicketsToSections = async (req, res) => {
         return res.status(200).json({ success: true, message: "Đã lưu map vé thành công." });
     } catch (error) {
         return res.status(500).json({ success: false, message: "Lỗi lưu cấu hình map vé", error: error.message });
+    }
+};
+
+//[POST] /organizer/events/:eventId/assign
+export const assignEvent = async (req, res) => {
+    try {
+        const { eventId } = req.params;
+        const { managerId } = req.body;
+        const { orgId } = req.organizer;
+
+        if (!managerId) return res.status(400).json({ success: false, message: "Vui lòng chọn nhân sự." });
+
+        const event = await Event.findOne({ _id: eventId, orgId });
+        if (!event) return res.status(404).json({ success: false, message: "Sự kiện không tồn tại." });
+
+        const member = await OrganizerMember.findOne({ orgId, userId: managerId, status: "active", role: { $in: ["manager", "owner"] } });
+        if (!member) return res.status(400).json({ success: false, message: "Nhân sự không tồn tại hoặc không có quyền quản lý." });
+
+        const existing = await EventAssignment.findOne({ eventId, managerId });
+        if (existing) return res.status(400).json({ success: false, message: "Nhân sự này đã được phân công." });
+
+        await EventAssignment.create({ eventId, managerId });
+        return res.status(200).json({ success: true, message: "Phân công sự kiện thành công." });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi phân công sự kiện", error: error.message });
+    }
+};
+
+//[DELETE] /organizer/events/:eventId/assign/:userId
+export const removeAssignEvent = async (req, res) => {
+    try {
+        const { eventId, userId } = req.params;
+        const { orgId } = req.organizer;
+
+        const event = await Event.findOne({ _id: eventId, orgId });
+        if (!event) return res.status(404).json({ success: false, message: "Sự kiện không tồn tại." });
+
+        const assignment = await EventAssignment.findOne({ eventId, managerId: userId });
+        if (!assignment) return res.status(404).json({ success: false, message: "Nhân sự này chưa được phân công quản lý sự kiện này." });
+
+        await EventAssignment.deleteOne({ _id: assignment._id });
+        return res.status(200).json({ success: true, message: "Gỡ phân công thành công." });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi gỡ phân công", error: error.message });
+    }
+};
+
+//[GET] /organizer/events/:eventId/assignees
+export const getAssignees = async (req, res) => {
+    try {
+        const { eventId } = req.params;
+        const { orgId } = req.organizer;
+
+        const event = await Event.findOne({ _id: eventId, orgId });
+        if (!event) return res.status(404).json({ success: false, message: "Sự kiện không tồn tại." });
+
+        const assignments = await EventAssignment.find({ eventId }).populate("managerId", "full_name email avatarUrl");
+
+        return res.status(200).json({
+            success: true,
+            data: assignments.map(a => ({
+                userId: a.managerId?._id,
+                fullName: a.managerId?.full_name,
+                email: a.managerId?.email,
+                avatarUrl: a.managerId?.avatarUrl,
+                assignedAt: a.assignedAt
+            }))
+        });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi lấy danh sách phân công", error: error.message });
     }
 };

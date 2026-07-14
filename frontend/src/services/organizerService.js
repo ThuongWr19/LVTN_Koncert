@@ -17,6 +17,10 @@ const organizerService = {
 
     acceptInvite: (orgId) => axiosInstance.put(`/organizers/invites/${orgId}/accept`),
     rejectInvite: (orgId, reason) => axiosInstance.put(`/organizers/invites/${orgId}/reject`, { reason }),
+
+    leaveOrganization: () => axiosInstance.delete("/organizers/my-org/leave"),
+    getAssignedEvents: (userId) => axiosInstance.get(`/organizers/my-org/members/${userId}/events`),
+    assignEventsToStaff: (userId, eventIds) => axiosInstance.put(`/organizers/my-org/members/${userId}/events`, { eventIds }),
 };
 
 export default organizerService;

@@ -270,6 +270,11 @@ export const acceptTransfer = async (req, res) => {
 			type: "ticket",
 		});
 
+		await Notification.updateMany(
+			{ userId, "metadata.transferId": transferId, title: "Lời mời nhận vé tặng" },
+			{ $set: { "metadata.status": "accepted" } }
+		);
+
 		const toUser = await User.findById(userId);
 		await ticket.populate("eventId", "name");
 		await sendTicketGiftResultEmail(fromUser.email, toUser.email, fromUser.full_name, toUser.full_name, ticket.eventId?.name || "Sự kiện", "accepted");
@@ -313,6 +318,11 @@ export const rejectTransfer = async (req, res) => {
 			content: `Lời mời tặng vé của bạn đã bị từ chối. Vé đã được hoàn lại vào danh sách của bạn.`,
 			type: "ticket",
 		});
+
+		await Notification.updateMany(
+			{ userId, "metadata.transferId": transferId, title: "Lời mời nhận vé tặng" },
+			{ $set: { "metadata.status": "rejected" } }
+		);
 
 		const fromUser = await User.findById(transfer.fromUserId);
 		await ticket.populate("eventId", "name");
