@@ -154,7 +154,7 @@ const NotificationsContent = () => {
 		return (
 			<div className="w-full bg-white/50 backdrop-blur-sm rounded-2xl p-6 sm:p-8 shadow-[0_2px_20px_rgba(0,0,0,0.04)] border border-gray-100">
 				<div className="mb-8 flex items-center gap-4 border-b border-gray-100 pb-6">
-					<button 
+					<button
 						onClick={() => {
 							setViewingNotif(null);
 							setShowRejectInput(false);
@@ -178,12 +178,12 @@ const NotificationsContent = () => {
 					</div>
 					<h4 className="text-xl font-bold text-center text-gray-900 mb-2">{viewingNotif.title}</h4>
 					<p className="text-gray-600 text-center mb-8">{viewingNotif.content}</p>
-					
+
 					{viewingNotif.title === "Lời mời tham gia tổ chức" && (
 						<div className="bg-gray-50 rounded-xl p-5 mb-6 border border-gray-100">
 							<h5 className="text-sm font-bold text-gray-700 mb-2">Thông tin Tổ chức:</h5>
 							<p className="text-sm text-gray-600 mb-4">Bạn đã được mời tham gia vào ban tổ chức với tư cách thành viên. Bạn có thể xem hồ sơ tổ chức để biết thêm chi tiết trước khi quyết định.</p>
-							<button 
+							<button
 								onClick={() => {
 									navigate(`/organizers/${viewingNotif.metadata.orgId}`);
 								}}
@@ -288,9 +288,8 @@ const NotificationsContent = () => {
 								setFilterUnread(false);
 								setPage(1);
 							}}
-							className={`text-sm font-bold px-4 py-2 rounded-lg transition-all duration-300 ${
-								!filterUnread ? "bg-white text-[#1F7A54] shadow-sm" : "text-gray-500 hover:text-gray-700 hover:bg-gray-200/50"
-							}`}>
+							className={`text-sm font-bold px-4 py-2 rounded-lg transition-all duration-300 ${!filterUnread ? "bg-white text-[#1F7A54] shadow-sm" : "text-gray-500 hover:text-gray-700 hover:bg-gray-200/50"
+								}`}>
 							Tất cả
 						</button>
 						<button
@@ -298,9 +297,8 @@ const NotificationsContent = () => {
 								setFilterUnread(true);
 								setPage(1);
 							}}
-							className={`text-sm font-bold px-4 py-2 rounded-lg transition-all duration-300 flex items-center gap-2 ${
-								filterUnread ? "bg-white text-[#1F7A54] shadow-sm" : "text-gray-500 hover:text-gray-700 hover:bg-gray-200/50"
-							}`}>
+							className={`text-sm font-bold px-4 py-2 rounded-lg transition-all duration-300 flex items-center gap-2 ${filterUnread ? "bg-white text-[#1F7A54] shadow-sm" : "text-gray-500 hover:text-gray-700 hover:bg-gray-200/50"
+								}`}>
 							Chưa đọc
 							{unreadCount > 0 && (
 								<span className="bg-red-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-black">
@@ -314,7 +312,7 @@ const NotificationsContent = () => {
 						<button
 							onClick={handleMarkAllAsRead}
 							className="inline-flex shrink-0 items-center gap-1.5 text-sm font-bold px-4 py-2 rounded-xl border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 hover:border-gray-300 transition-all shadow-sm group">
-							<CheckCheck className="w-4 h-4 text-gray-400 group-hover:text-[#1F7A54] transition-colors" /> 
+							<CheckCheck className="w-4 h-4 text-gray-400 group-hover:text-[#1F7A54] transition-colors" />
 							Đánh dấu tất cả đã đọc
 						</button>
 					)}
@@ -340,7 +338,7 @@ const NotificationsContent = () => {
 						<div
 							key={notif._id}
 							className={`relative overflow-hidden bg-white rounded-2xl border p-5 sm:p-6 transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 group ${!notif.isRead ? "border-emerald-200 bg-emerald-50/30 shadow-sm" : "border-gray-100"}`}>
-							
+
 							{!notif.isRead && (
 								<div className="absolute top-0 left-0 w-1.5 h-full bg-[#1F7A54]"></div>
 							)}
@@ -355,7 +353,7 @@ const NotificationsContent = () => {
 									</p>
 									{(notif.title === "Lời mời tham gia tổ chức" && notif.metadata?.orgId) || (notif.title === "Lời mời nhận vé tặng" && notif.metadata?.transferId) ? (
 										<div className="flex gap-3 mt-4">
-											<button 
+											<button
 												onClick={() => {
 													setViewingNotif(notif);
 													setShowRejectInput(false);
@@ -374,7 +372,7 @@ const NotificationsContent = () => {
 										{formatDateTime(notif.createdAt)}
 									</p>
 								</div>
-								
+
 								{!notif.isRead && (
 									<button
 										onClick={() => handleMarkAsRead(notif._id)}

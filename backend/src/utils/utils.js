@@ -243,3 +243,28 @@ export const sendTicketGiftResultEmail = async (senderEmail, receiverEmail, send
 		console.error("Lỗi gửi email kết quả tặng vé:", error);
 	}
 };
+
+export const sendInviteResultEmail = async (to, orgName, isAccepted) => {
+	const subject = `Kết quả phản hồi lời mời tham gia tổ chức ${orgName} - Koncert`;
+	const statusText = isAccepted ? "CHẤP NHẬN" : "TỪ CHỐI";
+	const html = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
+            <h2 style="color: ${isAccepted ? '#1F7A54' : '#EF4444'}; text-align: center;">KONCERT</h2>
+            <h3>Xin chào,</h3>
+            <p>Bạn đã thao tác <strong>${statusText}</strong> lời mời tham gia tổ chức <strong>${orgName}</strong>.</p>
+            <p>Hệ thống đã ghi nhận phản hồi của bạn và thông báo cho Ban tổ chức.</p>
+            <hr style="margin-top: 30px; border: 0; border-top: 1px solid #eee;" />
+            <p style="color: #666; font-size: 12px; text-align: center;">Koncert - Nền tảng kiến tạo sự kiện</p>
+        </div>
+    `;
+	try {
+		await transporter.sendMail({
+			from: `"Koncert" <${process.env.EMAIL_USER}>`,
+			to,
+			subject,
+			html,
+		});
+	} catch (error) {
+		console.error("Lỗi gửi email kết quả lời mời:", error);
+	}
+};

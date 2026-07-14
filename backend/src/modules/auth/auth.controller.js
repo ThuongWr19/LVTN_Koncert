@@ -106,10 +106,10 @@ export const verifyOTP = async (req, res) => {
 						orgId: invite.orgId,
 						userId: user._id,
 						role: invite.role,
-						status: "pending", 
+						status: "pending",
 						invitedAt: new Date()
 					});
-					
+
 					const org = await Organization.findById(invite.orgId);
 					await Notification.create({
 						userId: user._id,

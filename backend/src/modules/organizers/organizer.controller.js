@@ -146,7 +146,7 @@ export const inviteStaff = async (req, res) => {
 		const { email, role } = req.body;
 
 		if (!["manager", "staff"].includes(role)) return res.status(400).json({ success: false, message: "Vai trò không hợp lệ." });
-		
+
 		if (currentRole === "manager" && role !== "staff") {
 			return res.status(403).json({ success: false, message: "Quản lý chỉ có quyền mời Nhân viên (Staff)." });
 		}
@@ -216,16 +216,16 @@ export const revokeStaff = async (req, res) => {
 
 		const member = await OrganizerMember.findOne({ orgId, userId }).populate("userId", "email full_name");
 		if (!member) return res.status(404).json({ success: false, message: "Không tìm thấy nhân sự." });
-		
+
 		if (member.role === "owner") {
 			return res.status(400).json({ success: false, message: "Không thể xóa quyền của Chủ tổ chức." });
 		}
 
-		const orgEvents = await Event.find({ 
-			orgId, 
-			status: { $nin: ["completed", "cancelled", "removed"] } 
+		const orgEvents = await Event.find({
+			orgId,
+			status: { $nin: ["completed", "cancelled", "removed"] }
 		}).select('_id name');
-		
+
 		if (orgEvents.length > 0) {
 			const orgEventIds = orgEvents.map(e => e._id);
 			const managingEvents = await EventAssignment.find({
@@ -235,9 +235,9 @@ export const revokeStaff = async (req, res) => {
 
 			if (managingEvents.length > 0) {
 				const eventNames = managingEvents.map(m => m.eventId.name).join(", ");
-				return res.status(400).json({ 
-					success: false, 
-					message: `Thành viên này đang là Quản lý của sự kiện: ${eventNames}. Vui lòng chuyển giao sự kiện trước khi xóa.` 
+				return res.status(400).json({
+					success: false,
+					message: `Thành viên này đang là Quản lý của sự kiện: ${eventNames}. Vui lòng chuyển giao sự kiện trước khi xóa.`
 				});
 			}
 		}
