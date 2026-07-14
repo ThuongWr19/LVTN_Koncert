@@ -301,6 +301,11 @@ export const acceptInvite = async (req, res) => {
 			await user.save();
 		}
 
+		await Notification.updateMany(
+			{ userId, "metadata.orgId": orgId, title: "Lời mời tham gia tổ chức" },
+			{ $set: { "metadata.status": "accepted" } }
+		);
+
 		return res.status(200).json({ success: true, message: "Bạn đã tham gia tổ chức thành công." });
 	} catch (error) {
 		return res.status(500).json({ success: false, message: "Lỗi chấp nhận lời mời", error: error.message });
@@ -336,6 +341,11 @@ export const rejectInvite = async (req, res) => {
 		member.rejectionReason = reason;
 		member.rejectedAt = new Date();
 		await member.save();
+
+		await Notification.updateMany(
+			{ userId, "metadata.orgId": orgId, title: "Lời mời tham gia tổ chức" },
+			{ $set: { "metadata.status": "rejected" } }
+		);
 
 		return res.status(200).json({ success: true, message: "Đã từ chối lời mời tham gia tổ chức." });
 	} catch (error) {

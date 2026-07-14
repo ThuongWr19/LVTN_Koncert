@@ -3,7 +3,8 @@ import jwt from "jsonwebtoken";
 import crypto from "crypto";
 import { User, OTP } from "../users/user.model.js";
 import { sendOTPEmail } from "../../utils/utils.js";
-import { PendingOrgInvite, OrganizerMember } from "../organizers/organizer.model.js";
+import { PendingOrgInvite, OrganizerMember, Organization } from "../organizers/organizer.model.js";
+import { Notification } from "../notifications/notification.model.js";
 
 // [POST] /api/auth/signup
 export const signup = async (req, res) => {
@@ -105,17 +106,21 @@ export const verifyOTP = async (req, res) => {
 						orgId: invite.orgId,
 						userId: user._id,
 						role: invite.role,
-						status: "active", 
-						joinedAt: new Date()
+						status: "pending", 
+						invitedAt: new Date()
+					});
+					
+					const org = await Organization.findById(invite.orgId);
+					await Notification.create({
+						userId: user._id,
+						title: "Lời mời tham gia tổ chức",
+						content: `Bạn nhận được lời mời tham gia tổ chức "${org?.name || 'Không rõ'}" với vai trò ${invite.role === "manager" ? "Quản lý" : "Nhân viên"}.`,
+						type: "system",
+						metadata: { orgId: invite.orgId }
 					});
 				}
 			}
 			await PendingOrgInvite.deleteMany({ email });
-			
-			if (user.role === "user") {
-				user.role = "organizer";
-				await user.save();
-			}
 		}
 
 		return res.status(200).json({
