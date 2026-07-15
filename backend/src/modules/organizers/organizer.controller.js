@@ -246,11 +246,8 @@ export const revokeStaff = async (req, res) => {
 		member.revokedAt = new Date();
 		await member.save();
 
-		// Downgrade user role to 'customer' if they have no other active memberships
-		const activeMemberships = await OrganizerMember.countDocuments({ userId, status: "active" });
-		if (activeMemberships === 0) {
-			await User.findByIdAndUpdate(userId, { role: "customer" });
-		}
+		await User.findByIdAndUpdate(userId, { role: "customer" });
+
 		const org = await Organization.findById(orgId);
 		if (member.userId && member.userId.email) {
 			await sendRemovalEmail(member.userId.email, org.name);
@@ -384,10 +381,7 @@ export const leaveOrganization = async (req, res) => {
 		member.revokedAt = new Date();
 		await member.save();
 
-		const activeMemberships = await OrganizerMember.countDocuments({ userId, status: "active" });
-		if (activeMemberships === 0) {
-			await User.findByIdAndUpdate(userId, { role: "customer" });
-		}
+		await User.findByIdAndUpdate(userId, { role: "customer" });
 
 		return res.status(200).json({ success: true, message: "Bạn đã rời khỏi tổ chức thành công." });
 	} catch (error) {
