@@ -60,7 +60,7 @@ export const startOrderCronJob = () => {
 
                 await Seat.updateMany(
                     { _id: { $in: expiredSeatIds } },
-                    { $set: { status: "available", heldExpiresAt: null } },
+                    { $set: { status: "available", heldExpiresAt: null, heldBy: null } },
                 );
 
                 console.log(`[CronJob] Đã dọn dẹp ${expiredSeatIds.length} ghế bị 'treo' quá hạn chưa thanh toán.`);

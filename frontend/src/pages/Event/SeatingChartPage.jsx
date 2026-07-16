@@ -16,7 +16,7 @@ const SeatingChartPage = () => {
     const { id } = useParams();
     const navigate = useNavigate();
     const location = useLocation();
-    const { isAuthenticated } = useSelector((state) => state.auth);
+    const { isAuthenticated, user } = useSelector((state) => state.auth);
 
     const [event, setEvent] = useState(null);
     const [ticketTypes, setTicketTypes] = useState([]);
@@ -78,11 +78,15 @@ const SeatingChartPage = () => {
                         });
                     }
 
-                    setSections((data.sections || []).map((s) => ({ ...s, rows: s.rows || [], cols: s.cols || [] })));
+                    const sectionsData = (data.sections || []).map((s) => ({ ...s, rows: s.rows || [], cols: s.cols || [] }));
+                    setSections(sectionsData);
 
                     const seatsMap = {};
+                    const recoveredSeats = [];
                     (data.seats || []).forEach((s) => {
                         seatsMap[s.id] = s;
+                        
+                        
                     });
                     setDbSeats(seatsMap);
                 }
@@ -95,6 +99,58 @@ const SeatingChartPage = () => {
         };
         fetchData();
     }, [id, navigate]);
+
+    // Phục hồi ghế khi user hoặc dbSeats đã sẵn sàng
+    useEffect(() => {
+        if (user && dbSeats && Object.keys(dbSeats).length > 0 && sections.length > 0 && ticketTypes.length > 0) {
+            const recoveredSeats = [];
+            Object.values(dbSeats).forEach((s) => {
+                if (s.status === "held" && s.heldBy?.toString() === user._id?.toString()) {
+                    const alreadySelected = selectedSeats.find(ss => ss.seatId === s.id);
+                    if (!alreadySelected) {
+                        const [r, c] = s.id.split("_");
+                        const row = parseInt(r);
+                        const col = parseInt(c);
+                        const section = sections.find((sec) => sec.rows.includes(row) && sec.cols.includes(col));
+                        let ticketType = null;
+                        if (section?.ticketTypeId) {
+                            const ttId = section.ticketTypeId?._id?.toString() || section.ticketTypeId?.toString();
+                            ticketType = ticketTypes.find((tt) => tt._id?.toString() === ttId || tt._id === ttId);
+                        }
+                        if (ticketType) {
+                            recoveredSeats.push({
+                                seatId: s.id,
+                                dbSeatId: s._id,
+                                ticketTypeId: ticketType._id,
+                                price: ticketType.price,
+                                name: ticketType.name,
+                                row,
+                                col,
+                                sectionName: section ? section.name : null
+                            });
+                        }
+                    }
+                }
+            });
+            
+            if (recoveredSeats.length > 0) {
+                setSelectedSeats(prev => {
+                    const newSeats = [...prev];
+                    let added = 0;
+                    recoveredSeats.forEach(rs => {
+                        if (!newSeats.find(ss => ss.seatId === rs.seatId)) {
+                            newSeats.push(rs);
+                            added++;
+                        }
+                    });
+                    if (added > 0) {
+                        toast.success(`Đã khôi phục ${added} ghế đang chọn dở dang.`, { duration: 3000 });
+                    }
+                    return newSeats;
+                });
+            }
+        }
+    }, [user, dbSeats, sections, ticketTypes]);
 
     useEffect(() => {
         socket.connect();
@@ -306,6 +362,14 @@ const SeatingChartPage = () => {
 
                 const isReserved = reservedSeats.includes(seatId);
                 const isDisabled = disabledSeats.includes(seatId) || seatStatus === "unavailable";
+                
+                let isUnavailableTime = false;
+                const ticketType = getTicketTypeForSeat(row, col);
+                if (ticketType) {
+                    const now = new Date();
+                    if (ticketType.saleStart && new Date(ticketType.saleStart) > now) isUnavailableTime = true;
+                    if (ticketType.saleEnd && new Date(ticketType.saleEnd) < now) isUnavailableTime = true;
+                }
 
                 let bgColor, textColor;
                 if (isSelected) {
@@ -317,7 +381,7 @@ const SeatingChartPage = () => {
                 } else if (isHeld) {
                     bgColor = "#f59e0b";
                     textColor = "#fff";
-                } else if (isDisabled) {
+                } else if (isDisabled || isUnavailableTime) {
                     bgColor = "#374151";
                     textColor = "#6b7280";
                 } else if (hasSection) {
@@ -425,6 +489,16 @@ const SeatingChartPage = () => {
             return;
         }
 
+        const now = new Date();
+        if (ticketType.saleStart && new Date(ticketType.saleStart) > now) {
+            toast.error(`Hạng vé "${ticketType.name}" chưa đến thời gian mở bán (bắt đầu từ ${new Date(ticketType.saleStart).toLocaleString("vi-VN")}).`);
+            return;
+        }
+        if (ticketType.saleEnd && new Date(ticketType.saleEnd) < now) {
+            toast.error(`Hạng vé "${ticketType.name}" đã kết thúc mở bán vào lúc ${new Date(ticketType.saleEnd).toLocaleString("vi-VN")}.`);
+            return;
+        }
+
         const section = getSectionForSeat(row, col);
 
         if (isSelected) {
@@ -447,9 +521,10 @@ const SeatingChartPage = () => {
                     name: ticketType.name,
                     row,
                     col,
+                    sectionName: section ? section.name : null
                 },
             ]);
-            socket.emit("hold_seat", { seatId: id, eventId: event._id, dbSeatId: dbSeat?._id });
+            socket.emit("hold_seat", { seatId: id, eventId: event._id, dbSeatId: dbSeat?._id, userId: user?._id });
         }
     };
 
@@ -494,6 +569,10 @@ const SeatingChartPage = () => {
         if (orphans.length > 0) {
             toast.error("Bạn đang để lại khoảng trống 1 ghế. Vui lòng chọn thêm để lấp khoảng trống!");
             return;
+        }
+
+        if (socket.connected) {
+            socket.emit("confirm_checkout");
         }
 
         navigate("/checkout", {

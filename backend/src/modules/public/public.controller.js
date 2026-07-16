@@ -157,7 +157,7 @@ export const getEventDetail = async (req, res) => {
                     if (!rowLabel) return null;
                     const rowIdx = rowLabel.charCodeAt(0) - 65;
                     const colIdx = parseInt(isNaN(s.label.charAt(0)) ? s.label.substring(1) : s.label) - 1;
-                    return { id: `${rowIdx}_${colIdx}`, status: s.status, _id: s._id, price: s.price };
+                    return { id: `${rowIdx}_${colIdx}`, status: s.status, _id: s._id, price: s.price, heldBy: s.heldBy };
                 })
                 .filter(Boolean);
         }

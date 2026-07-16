@@ -10,7 +10,8 @@ import {
     ChevronLeft,
     ChevronRight,
     Loader2,
-    Trash2
+    Trash2,
+    Tag
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
@@ -264,6 +265,13 @@ const EventsPage = () => {
                                                 className="flex-1 py-1.5 border border-gray-200 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-900 transition-colors"
                                             >
                                                 Quản lý vé
+                                            </button>
+                                            <button
+                                                onClick={() => navigate(`/organizer/events/${event._id}/promo-codes`)}
+                                                className="p-1.5 border border-gray-200 rounded-md text-gray-500 hover:text-blue-600 hover:bg-blue-50 hover:border-blue-200 transition-colors"
+                                                title="Mã giảm giá"
+                                            >
+                                                <Tag size={16} />
                                             </button>
                                             <button
                                                 onClick={() => navigate(`/organizer/events/${event._id}/stats`)}

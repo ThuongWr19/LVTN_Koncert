@@ -24,7 +24,10 @@ import {
     removeAssignEvent,
     getAssignees,
     uploadDescriptionImage,
-    deleteDraftEvent
+    deleteDraftEvent,
+    getPublicPromoCodes,
+    validatePromoCode,
+    collectPromoCode
 } from "./event.controller.js";
 import { role, checkEventPermission } from "../../middleware/role.js";
 import { uploadEvent } from "../../middleware/upload.middleware.js";
@@ -56,6 +59,11 @@ router.get("/:eventId/promo-codes", verifyToken, checkEventPermission("manager")
 router.post("/:eventId/promo-codes", verifyToken, checkEventPermission("manager"), createPromoCodes);
 router.put("/:eventId/promo-codes/:promoId", verifyToken, checkEventPermission("manager"), updatePromoCode);
 router.delete("/:eventId/promo-codes/:promoId", verifyToken, checkEventPermission("manager"), deletePromoCode);
+
+// Public & User endpoints cho Promo Code
+router.get("/:eventId/promo-codes/public", getPublicPromoCodes);
+router.post("/:eventId/promo-codes/validate", verifyToken, validatePromoCode);
+router.post("/:eventId/promo-codes/collect", verifyToken, collectPromoCode);
 
 router.post("/:eventId/guest-list", verifyToken, checkEventPermission("manager"), addGuestVIP);
 

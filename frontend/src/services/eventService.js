@@ -21,6 +21,17 @@ const eventService = {
 	mapTicketsToSections: (eventId, mappings) => axiosInstance.post(`/events/${eventId}/seating/mapping`, { mappings }),
 	uploadDescriptionImage: (formData) => axiosInstance.post("/events/upload-image", formData, { headers: { "Content-Type": "multipart/form-data" } }),
 	deleteDraftEvent: (eventId) => axiosInstance.delete(`/events/${eventId}/draft`),
+
+	// Promo Codes (Mã giảm giá)
+	getPromoCodes: (eventId) => axiosInstance.get(`/events/${eventId}/promo-codes`),
+	createPromoCode: (eventId, data) => axiosInstance.post(`/events/${eventId}/promo-codes`, data),
+	updatePromoCode: (eventId, promoId, data) => axiosInstance.put(`/events/${eventId}/promo-codes/${promoId}`, data),
+	deletePromoCode: (eventId, promoId) => axiosInstance.delete(`/events/${eventId}/promo-codes/${promoId}`),
+	
+	// Khán giả (Người dùng)
+	validatePromoCode: (eventId, data) => axiosInstance.post(`/events/${eventId}/promo-codes/validate`, data),
+	getPublicPromoCodes: (eventId) => axiosInstance.get(`/events/${eventId}/promo-codes/public`),
+	collectPromoCode: (eventId, data) => axiosInstance.post(`/events/${eventId}/promo-codes/collect`, data),
 };
 
 export default eventService;

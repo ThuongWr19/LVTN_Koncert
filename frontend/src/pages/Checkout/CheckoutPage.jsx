@@ -1,7 +1,10 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
+import { Tag, Check, X, ArrowRight, Ticket, Info, Calendar, MapPin, Clock } from "lucide-react";
 import orderService from "../../services/orderService";
+import eventService from "../../services/eventService";
+import publicService from "../../services/publicService";
 import SePayQR from "./components/SePayQR";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 
@@ -12,9 +15,16 @@ const CheckoutPage = () => {
     const { eventId, selectedSeats, totalAmount } = location.state || {};
 
     const [orderData, setOrderData] = useState(null);
+    const [eventDetail, setEventDetail] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
+    const [isCreatingOrder, setIsCreatingOrder] = useState(false);
     const hasFetched = useRef(false);
+
+    // Cart States
+    const [promoInput, setPromoInput] = useState("");
+    const [appliedPromo, setAppliedPromo] = useState(null);
+    const [isApplyingPromo, setIsApplyingPromo] = useState(false);
 
     useEffect(() => {
         if (hasFetched.current) return;
@@ -52,28 +62,11 @@ const CheckoutPage = () => {
                         navigate("/");
                         return;
                     }
-
-                    const itemsMap = new Map();
-                    selectedSeats.forEach((seat) => {
-                        const key = seat.ticketTypeId;
-                        if (!itemsMap.has(key))
-                            itemsMap.set(key, { ticketTypeId: key, seatIds: [], quantity: 0, unitPrice: seat.price });
-                        const item = itemsMap.get(key);
-                        item.seatIds.push(seat.dbSeatId || seat.seatId);
-                        item.quantity++;
-                    });
-
-                    const items = Array.from(itemsMap.values());
-
-                    const response = await orderService.createOrder({
-                        eventId,
-                        items,
-                        totalAmount,
-                        paymentMethod: "sepay",
-                    });
-
-                    if (response.data.success) setOrderData(response.data.data);
-                    else setError("Không thể tạo đơn hàng");
+                    
+                    const eventRes = await publicService.getEventDetail(eventId);
+                    if (eventRes.data.success) {
+                        setEventDetail(eventRes.data.data.event || eventRes.data.data);
+                    }
                 }
             } catch (error) {
                 console.error(error);
@@ -85,12 +78,132 @@ const CheckoutPage = () => {
         processCheckout();
     }, [orderId, eventId, selectedSeats, totalAmount, navigate]);
 
+    const formatCurrency = (value) => new Intl.NumberFormat("vi-VN").format(value) + "đ";
+
+    const handleApplyPromo = async () => {
+        if (!promoInput.trim()) return toast.error("Vui lòng nhập mã giảm giá");
+        
+        const ticketTypes = [...new Set(selectedSeats.map(s => s.ticketTypeId))];
+        
+        try {
+            setIsApplyingPromo(true);
+            const res = await eventService.validatePromoCode(eventId, {
+                code: promoInput.trim(),
+                orderValue: totalAmount,
+                ticketQuantity: selectedSeats.length,
+                ticketTypes
+            });
+            
+            if (res.data.success) {
+                setAppliedPromo({
+                    code: promoInput.trim().toUpperCase(),
+                    ...res.data.data
+                });
+                setPromoInput("");
+                toast.success("Áp dụng mã giảm giá thành công");
+            }
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Không thể áp dụng mã");
+            setAppliedPromo(null);
+        } finally {
+            setIsApplyingPromo(false);
+        }
+    };
+
+    const handleRemovePromo = () => {
+        setAppliedPromo(null);
+        toast.success("Đã gỡ mã giảm giá");
+    };
+
+    const finalAmount = useMemo(() => {
+        if (!totalAmount) return 0;
+        let final = totalAmount;
+        if (appliedPromo && appliedPromo.discountAmount) {
+            final -= appliedPromo.discountAmount;
+        }
+        return Math.max(0, final);
+    }, [totalAmount, appliedPromo]);
+
+    const groupedSeats = useMemo(() => {
+        if (!selectedSeats) return [];
+        const map = new Map();
+        selectedSeats.forEach(seat => {
+            const key = seat.ticketTypeId;
+            
+            // Xây dựng label cho ghế
+            let seatLabel = seat.label; 
+            if (!seatLabel && seat.row !== undefined && seat.col !== undefined) {
+                seatLabel = `${String.fromCharCode(65 + seat.row)}${seat.col + 1}`;
+                if (seat.sectionName) seatLabel = `${seat.sectionName} - ${seatLabel}`;
+            }
+
+            if (!map.has(key)) {
+                map.set(key, { 
+                    ...seat, 
+                    quantity: 1, 
+                    labels: seatLabel ? [seatLabel] : [], 
+                    totalLinePrice: seat.price 
+                });
+            } else {
+                const entry = map.get(key);
+                entry.quantity++;
+                entry.totalLinePrice += seat.price;
+                if (seatLabel) entry.labels.push(seatLabel);
+            }
+        });
+        return Array.from(map.values());
+    }, [selectedSeats]);
+
+    const handleSubmitCheckout = async () => {
+        try {
+            setIsCreatingOrder(true);
+            
+            const itemsMap = new Map();
+            selectedSeats.forEach((seat) => {
+                const key = seat.ticketTypeId;
+                if (!itemsMap.has(key))
+                    itemsMap.set(key, { ticketTypeId: key, seatIds: [], quantity: 0, unitPrice: seat.price });
+                const item = itemsMap.get(key);
+                item.seatIds.push(seat.dbSeatId || seat.seatId);
+                item.quantity++;
+            });
+
+            const items = Array.from(itemsMap.values());
+
+            const payload = {
+                eventId,
+                items,
+                totalAmount,
+                paymentMethod: "sepay",
+            };
+
+            if (appliedPromo) {
+                payload.promoCode = appliedPromo.code;
+            }
+
+            const response = await orderService.createOrder(payload);
+
+            if (response.data.success) {
+                setOrderData(response.data.data);
+                toast.success("Tạo đơn hàng thành công, vui lòng thanh toán!");
+                navigate(`/checkout/payment/${response.data.data.orderId}`, { replace: true });
+            }
+            else setError("Không thể tạo đơn hàng");
+        } catch (err) {
+            console.error(err);
+            toast.error(err.response?.data?.message || "Lỗi tạo đơn hàng");
+        } finally {
+            setIsCreatingOrder(false);
+        }
+    };
+
     if (loading)
         return (
             <div className="flex justify-center items-center h-screen">
                 <LoadingSpinner />
             </div>
         );
+        
     if (error)
         return (
             <div className="text-center text-red-600 p-8">
@@ -101,9 +214,220 @@ const CheckoutPage = () => {
             </div>
         );
 
+    // View: Đang xem giỏ hàng & áp mã
+    if (!orderId && !orderData) {
+        return (
+            <div className="min-h-screen bg-[#F8FAFC] py-12">
+                <div className="container mx-auto px-4 max-w-6xl">
+                    <h1 className="text-3xl font-black text-gray-900 mb-8 text-center uppercase tracking-tight">Thanh toán đơn hàng</h1>
+                    
+                    <div className="flex flex-col lg:flex-row gap-8">
+                        {/* Cột trái: Thông tin sự kiện */}
+                        <div className="lg:w-5/12 space-y-6">
+                            <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden sticky top-6">
+                                {eventDetail?.imageUrl ? (
+                                    <div className="h-48 w-full overflow-hidden">
+                                        <img src={eventDetail.imageUrl} alt={eventDetail.name} className="w-full h-full object-cover" />
+                                    </div>
+                                ) : (
+                                    <div className="h-32 w-full bg-[#1F7A54] flex items-center justify-center">
+                                        <Ticket size={48} className="text-white opacity-20" />
+                                    </div>
+                                )}
+                                
+                                <div className="p-6">
+                                    <h2 className="text-xl font-bold text-gray-900 mb-4">{eventDetail?.name || "Đang tải thông tin..."}</h2>
+                                    
+                                    <div className="space-y-4">
+                                        <div className="flex items-start gap-3">
+                                            <div className="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center shrink-0">
+                                                <Calendar className="w-5 h-5 text-[#1F7A54]" />
+                                            </div>
+                                            <div>
+                                                <p className="text-xs text-gray-500 uppercase font-bold tracking-wider mb-1">Ngày diễn ra</p>
+                                                <p className="text-sm font-medium text-gray-900">
+                                                    {eventDetail?.startDate ? new Date(eventDetail.startDate).toLocaleDateString("vi-VN", { weekday: "long", year: "numeric", month: "long", day: "numeric" }) : "--"}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        
+                                        <div className="flex items-start gap-3">
+                                            <div className="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center shrink-0">
+                                                <Clock className="w-5 h-5 text-[#1F7A54]" />
+                                            </div>
+                                            <div>
+                                                <p className="text-xs text-gray-500 uppercase font-bold tracking-wider mb-1">Thời gian</p>
+                                                <p className="text-sm font-medium text-gray-900">
+                                                    {eventDetail?.startDate && eventDetail?.endDate ? 
+                                                        `${new Date(eventDetail.startDate).toLocaleTimeString("vi-VN", {hour: "2-digit", minute: "2-digit"})} - ${new Date(eventDetail.endDate).toLocaleTimeString("vi-VN", {hour: "2-digit", minute: "2-digit"})}` 
+                                                        : "--"}
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <div className="flex items-start gap-3">
+                                            <div className="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center shrink-0">
+                                                <MapPin className="w-5 h-5 text-[#1F7A54]" />
+                                            </div>
+                                            <div>
+                                                <p className="text-xs text-gray-500 uppercase font-bold tracking-wider mb-1">Địa điểm</p>
+                                                <p className="text-sm font-medium text-gray-900">
+                                                    {eventDetail?.venue?.name || eventDetail?.venueId?.name || "Đang cập nhật"}
+                                                </p>
+                                                <p className="text-xs text-gray-500 mt-1 line-clamp-2">
+                                                    {eventDetail?.venue?.address || eventDetail?.venueId?.address || ""}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Cột phải: Thông tin vé & thanh toán */}
+                        <div className="lg:w-7/12 space-y-6">
+                            <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
+                                <div className="p-6 border-b border-gray-100 bg-gray-50/50">
+                                    <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                                        <Ticket size={20} className="text-[#1F7A54]" />
+                                        Chi tiết vé đã chọn
+                                    </h2>
+                                </div>
+                                <div className="p-6">
+                                    <div className="space-y-4">
+                                        {groupedSeats.map((group, index) => (
+                                            <div key={index} className="flex justify-between items-start py-4 border-b border-gray-50 last:border-0">
+                                                <div className="flex-1">
+                                                    <div className="flex items-center gap-2 mb-1">
+                                                        <h3 className="font-bold text-gray-900 text-lg">{group.name || "Vé"}</h3>
+                                                        <span className="bg-emerald-50 text-[#1F7A54] text-xs font-bold px-2 py-0.5 rounded-full">
+                                                            x{group.quantity}
+                                                        </span>
+                                                    </div>
+                                                    <p className="text-sm text-gray-500">
+                                                        {formatCurrency(group.price)} / vé
+                                                    </p>
+                                                    {group.labels && group.labels.length > 0 && (
+                                                        <div className="mt-2 flex flex-wrap gap-1.5">
+                                                            {group.labels.map((label, idx) => (
+                                                                <span key={idx} className="inline-flex items-center justify-center px-2 py-1 bg-gray-100 text-gray-700 text-xs font-medium rounded">
+                                                                    Ghế: {label}
+                                                                </span>
+                                                            ))}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                                <p className="font-black text-gray-900 text-lg mt-0.5 whitespace-nowrap">
+                                                    {formatCurrency(group.totalLinePrice)}
+                                                </p>
+                                            </div>
+                                        ))}
+                                    </div>
+                                    
+                                    <div className="mt-6 pt-6 border-t border-gray-100">
+                                        <div className="flex justify-between items-center text-gray-600 mb-4 font-medium">
+                                            <span>Tổng tạm tính ({selectedSeats?.length || 0} vé):</span>
+                                            <span>{formatCurrency(totalAmount)}</span>
+                                        </div>
+                                        
+                                        {/* Promo Code Section */}
+                                        <div className="my-6 p-5 bg-gray-50 rounded-2xl border border-gray-100">
+                                            <p className="text-sm font-bold text-gray-900 mb-3 flex items-center gap-2">
+                                                <Tag size={16} className="text-[#1F7A54]" /> Mã giảm giá
+                                            </p>
+                                            
+                                            {!appliedPromo ? (
+                                                <div className="flex gap-2">
+                                                    <div className="relative flex-1">
+                                                        <input
+                                                            type="text"
+                                                            value={promoInput}
+                                                            onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                                                            className="w-full px-4 py-3 bg-white rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#2EB87E] focus:border-transparent uppercase placeholder:normal-case placeholder:text-gray-400 transition-all font-medium text-gray-900"
+                                                            placeholder="Nhập mã ưu đãi..."
+                                                        />
+                                                    </div>
+                                                    <button
+                                                        onClick={handleApplyPromo}
+                                                        disabled={isApplyingPromo || !promoInput.trim()}
+                                                        className="px-6 py-3 bg-gray-900 text-white rounded-xl font-bold hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-md"
+                                                    >
+                                                        {isApplyingPromo ? <LoadingSpinner size="4" /> : "Áp dụng"}
+                                                    </button>
+                                                </div>
+                                            ) : (
+                                                <div className="flex items-center justify-between p-4 bg-emerald-50 border border-emerald-200 rounded-xl">
+                                                    <div className="flex items-center gap-3">
+                                                        <div className="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center text-[#2EB87E]">
+                                                            <Check size={20} />
+                                                        </div>
+                                                        <div>
+                                                            <p className="text-base font-black text-[#1F7A54] uppercase tracking-wide">{appliedPromo.code}</p>
+                                                            <p className="text-sm text-emerald-700 font-medium">
+                                                                Đã giảm {formatCurrency(appliedPromo.discountAmount)}
+                                                            </p>
+                                                        </div>
+                                                    </div>
+                                                    <button
+                                                        onClick={handleRemovePromo}
+                                                        className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                                                        title="Gỡ mã giảm giá"
+                                                    >
+                                                        <X size={20} />
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        {appliedPromo && (
+                                            <div className="flex justify-between items-center text-emerald-600 mb-4 font-bold">
+                                                <span>Chiết khấu khuyến mãi:</span>
+                                                <span>-{formatCurrency(appliedPromo.discountAmount)}</span>
+                                            </div>
+                                        )}
+
+                                        <div className="flex justify-between items-end mt-4 pt-6 border-t border-gray-200">
+                                            <div>
+                                                <p className="text-sm font-bold text-gray-900 mb-1">Tổng cộng</p>
+                                                <div className="flex items-center gap-1.5 text-xs text-gray-500">
+                                                    <Info size={12} /> Đã bao gồm thuế & phí
+                                                </div>
+                                            </div>
+                                            <p className="text-3xl font-black text-[#1F7A54] tracking-tight">{formatCurrency(finalAmount)}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <button
+                                onClick={handleSubmitCheckout}
+                                disabled={isCreatingOrder}
+                                className="w-full py-4.5 bg-[#2EB87E] text-white rounded-2xl font-black text-lg hover:bg-[#1F7A54] disabled:opacity-70 disabled:cursor-not-allowed transition-all shadow-[0_8px_30px_rgb(31,122,84,0.3)] hover:shadow-[0_8px_30px_rgb(31,122,84,0.5)] hover:-translate-y-1 flex items-center justify-center gap-2"
+                            >
+                                {isCreatingOrder ? (
+                                    <>
+                                        <LoadingSpinner size="5" /> Đang tạo đơn hàng...
+                                    </>
+                                ) : (
+                                    <>
+                                        Tiến Hành Thanh Toán <ArrowRight size={20} />
+                                    </>
+                                )}
+                            </button>
+                            <p className="text-center text-xs text-gray-500 mt-4">
+                                Bằng cách nhấp vào "Tiến Hành Thanh Toán", bạn đồng ý với Điều khoản và Điều kiện của chúng tôi.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    // View: Thanh toán (SePay QR)
     if (!orderData) return null;
     return (
-        <div className="min-h-screen bg-gray-100 py-12">
+        <div className="min-h-screen bg-[#F8FAFC] py-12">
             <div className="container mx-auto px-4">
                 <SePayQR
                     orderId={orderData.orderId}

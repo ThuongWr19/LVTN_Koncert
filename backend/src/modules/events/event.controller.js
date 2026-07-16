@@ -429,27 +429,149 @@ export const getPromoCodes = async (req, res) => {
     }
 };
 
+//[GET] /api/events/:eventId/promo-codes/public
+export const getPublicPromoCodes = async (req, res) => {
+    try {
+        const promos = await PromoCode.find({ 
+            eventId: req.params.eventId,
+            isPublic: true,
+            isActive: true,
+            validUntil: { $gt: new Date() }
+        }).select("-usedBy").sort({ createdAt: -1 });
+        return res.status(200).json({ success: true, data: { promos } });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi lấy mã giảm giá", error: error.message });
+    }
+};
+
 //[POST] /organizer/events/:eventId/promo-codes
 export const createPromoCodes = async (req, res) => {
     try {
         const { eventId } = req.params;
-        const { code, discountType, discountValue, maxUses, validFrom, validUntil, applicableTicketTypes } = req.body;
+        const { 
+            code, discountType, discountValue, maxUses, validFrom, validUntil, applicableTicketTypes,
+            isPublic, isActive, maxDiscountAmount, minOrderValue, minTicketQuantity, maxUsesPerUser
+        } = req.body;
+
+        if (!code || !discountType || discountValue === undefined || !validFrom || !validUntil) {
+            return res.status(400).json({ success: false, message: "Vui lòng cung cấp đủ thông tin bắt buộc" });
+        }
+
         const existing = await PromoCode.findOne({ code: code.trim().toUpperCase() });
         if (existing) return res.status(409).json({ success: false, message: "Mã giảm giá đã tồn tại." });
 
         const promo = await PromoCode.create({
             eventId,
             code: code.trim().toUpperCase(),
+            isPublic: isPublic ?? false,
+            isActive: isActive ?? true,
             discountType,
             discountValue,
+            maxDiscountAmount: maxDiscountAmount || null,
+            minOrderValue: minOrderValue || 0,
+            minTicketQuantity: minTicketQuantity || 1,
             maxUses: maxUses || 1,
+            maxUsesPerUser: maxUsesPerUser || 1,
             validFrom,
             validUntil,
             applicableTicketTypes: applicableTicketTypes || [],
         });
-        return res.status(201).json({ success: true, data: { promoId: promo._id } });
+        return res.status(201).json({ success: true, message: "Tạo mã giảm giá thành công", data: { promo } });
     } catch (error) {
         return res.status(500).json({ success: false, message: "Lỗi tạo mã giảm giá", error: error.message });
+    }
+};
+
+//[POST] /api/events/:eventId/promo-codes/validate
+export const validatePromoCode = async (req, res) => {
+    try {
+        const { code, orderValue, ticketQuantity, ticketTypes } = req.body;
+        // ticketTypes: Mảng các ticketTypeId trong giỏ hàng
+        const userId = req.user ? req.user.id : null;
+
+        const promo = await PromoCode.findOne({ 
+            code: code.trim().toUpperCase(), 
+            eventId: req.params.eventId 
+        });
+
+        if (!promo) return res.status(404).json({ success: false, message: "Mã giảm giá không tồn tại." });
+        if (!promo.isActive) return res.status(400).json({ success: false, message: "Mã giảm giá đã bị khoá." });
+        
+        const now = new Date();
+        if (now < new Date(promo.validFrom)) return res.status(400).json({ success: false, message: "Mã giảm giá chưa đến thời gian áp dụng." });
+        if (now > new Date(promo.validUntil)) return res.status(400).json({ success: false, message: "Mã giảm giá đã hết hạn." });
+        
+        if (promo.usedCount >= promo.maxUses) return res.status(400).json({ success: false, message: "Mã giảm giá đã hết lượt sử dụng." });
+        
+        if (orderValue !== undefined && orderValue < promo.minOrderValue) {
+            return res.status(400).json({ success: false, message: `Đơn hàng phải từ ${promo.minOrderValue}đ để áp dụng mã này.` });
+        }
+        
+        if (ticketQuantity !== undefined && ticketQuantity < promo.minTicketQuantity) {
+            return res.status(400).json({ success: false, message: `Cần mua ít nhất ${promo.minTicketQuantity} vé để áp dụng mã này.` });
+        }
+
+        // Kiểm tra số lần user đã dùng
+        if (userId) {
+            const userUsage = promo.usedBy.filter(u => u.userId.toString() === userId.toString());
+            if (userUsage.length >= promo.maxUsesPerUser) {
+                return res.status(400).json({ success: false, message: "Bạn đã hết lượt sử dụng mã này." });
+            }
+        }
+
+        // Kiểm tra loại vé áp dụng
+        if (promo.applicableTicketTypes && promo.applicableTicketTypes.length > 0) {
+            if (!ticketTypes || ticketTypes.length === 0) {
+                return res.status(400).json({ success: false, message: "Không tìm thấy loại vé để áp dụng mã." });
+            }
+            
+            // Xem trong giỏ hàng có loại vé nào hợp lệ không
+            const promoTicketTypeIds = promo.applicableTicketTypes.map(id => id.toString());
+            const hasValidTicket = ticketTypes.some(tId => promoTicketTypeIds.includes(tId.toString()));
+            
+            if (!hasValidTicket) {
+                return res.status(400).json({ success: false, message: "Mã giảm giá không áp dụng cho các hạng vé trong đơn hàng này." });
+            }
+        }
+
+        // Tính toán số tiền được giảm
+        let discountAmount = 0;
+        if (promo.discountType === "fixed") {
+            discountAmount = promo.discountValue;
+        } else if (promo.discountType === "percentage") {
+            discountAmount = (orderValue * promo.discountValue) / 100;
+            if (promo.maxDiscountAmount && discountAmount > promo.maxDiscountAmount) {
+                discountAmount = promo.maxDiscountAmount;
+            }
+        }
+
+        // Không cho phép giảm giá lố tổng tiền
+        if (discountAmount > orderValue) discountAmount = orderValue;
+
+        return res.status(200).json({ 
+            success: true, 
+            message: "Áp dụng mã giảm giá thành công", 
+            data: { 
+                promoId: promo._id,
+                discountAmount,
+                discountType: promo.discountType,
+                discountValue: promo.discountValue
+            } 
+        });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi xác thực mã giảm giá", error: error.message });
+    }
+};
+
+//[POST] /api/events/:eventId/promo-codes/collect
+export const collectPromoCode = async (req, res) => {
+    try {
+        const { code } = req.body;
+        // Ở mức độ cơ bản, tính năng này có thể lưu mã vào 1 mảng 'collectedPromoCodes' ở model User
+        // Hiện tại tạm thời trả về success (Dành cho việc mở rộng sau này)
+        return res.status(200).json({ success: true, message: "Đã lưu mã vào ví thành công." });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi sưu tầm mã giảm giá", error: error.message });
     }
 };
 

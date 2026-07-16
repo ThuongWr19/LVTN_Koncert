@@ -14,9 +14,12 @@ import {
     Building2,
     Check,
     ChevronRight,
+    Tag,
+    Percent
 } from "lucide-react";
 import toast from "react-hot-toast";
 import publicService from "../../services/publicService";
+import eventService from "../../services/eventService";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 import Footer from "../../components/layout/Footer";
 import EventReviews from "./components/EventReviews";
@@ -29,6 +32,7 @@ const EventDetailPage = () => {
     const [event, setEvent] = useState(null);
     const [ticketTypes, setTicketTypes] = useState([]);
     const [artists, setArtists] = useState([]);
+    const [publicPromoCodes, setPublicPromoCodes] = useState([]);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
@@ -40,6 +44,10 @@ const EventDetailPage = () => {
                     setEvent(data.event || data);
                     setTicketTypes(data.ticketTypes || []);
                     setArtists(data.artists || []);
+                }
+                const promoRes = await eventService.getPublicPromoCodes(id);
+                if (promoRes.data?.success) {
+                    setPublicPromoCodes(promoRes.data.data.promos || []);
                 }
             } catch (error) {
                 toast.error(error.response?.data?.message || "Không thể tải thông tin sự kiện!");
@@ -217,6 +225,33 @@ const EventDetailPage = () => {
                                 {event._id.slice(-10)} • ADMIT ONE
                             </p>
                         </div>
+                        
+                        {/* Promo Codes Block */}
+                        {publicPromoCodes.length > 0 && (
+                            <div className="w-full mt-6 pt-6 border-t border-dashed border-gray-200">
+                                <h4 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-4 flex items-center gap-2">
+                                    <Tag className="w-4 h-4 text-[#1F7A54]" />
+                                    Ưu đãi hiện có
+                                </h4>
+                                <div className="space-y-3">
+                                    {publicPromoCodes.map(promo => (
+                                        <div key={promo._id} className="bg-emerald-50 border border-emerald-100 rounded-xl p-3 hover:bg-emerald-100 transition-colors cursor-pointer group" onClick={() => {
+                                            navigator.clipboard.writeText(promo.code);
+                                            toast.success("Đã copy mã: " + promo.code);
+                                        }}>
+                                            <div className="flex justify-between items-center mb-1">
+                                                <span className="font-bold text-[#1F7A54] tracking-wide">{promo.code}</span>
+                                                <span className="text-xs bg-[#1F7A54] text-white px-2 py-0.5 rounded-full font-medium">Copy</span>
+                                            </div>
+                                            <div className="text-xs text-emerald-700">
+                                                Giảm {promo.discountType === 'percentage' ? `${promo.discountValue}%` : `${promo.discountValue.toLocaleString()}đ`} 
+                                                {promo.minOrderValue > 0 && ` cho đơn từ ${promo.minOrderValue.toLocaleString()}đ`}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
                     </div>
                 </div>
 

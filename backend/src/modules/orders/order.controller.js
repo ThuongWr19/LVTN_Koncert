@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import { Order } from "./order.model.js";
 import { OrderItem } from "./orderItem.model.js";
-import { TicketType, Event } from "../events/event.model.js";
+import { TicketType, Event, PromoCode } from "../events/event.model.js";
 import { User } from "../users/user.model.js";
 import { PlatformFee } from "../admin/admin.model.js";
 
@@ -10,7 +10,7 @@ export const createOrder = async (req, res) => {
     const session = await mongoose.startSession();
     session.startTransaction();
     try {
-        const { eventId, items, paymentMethod } = req.body;
+        const { eventId, items, paymentMethod, promoCode } = req.body;
         const userId = req.userId;
 
         if (!eventId || !items || !paymentMethod || items.length === 0) {
@@ -115,18 +115,98 @@ export const createOrder = async (req, res) => {
             }
         }
 
-        const finalAmount = computedTotalAmount;
+        // Xử lý mã giảm giá
+        let discountAmount = 0;
+        let appliedPromo = null;
+        let totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
+
+        if (promoCode) {
+            appliedPromo = await PromoCode.findOne({ code: promoCode.trim().toUpperCase(), eventId }).session(session);
+            if (!appliedPromo) {
+                await session.abortTransaction();
+                session.endSession();
+                return res.status(400).json({ success: false, message: "Mã giảm giá không tồn tại." });
+            }
+            if (!appliedPromo.isActive) {
+                await session.abortTransaction();
+                session.endSession();
+                return res.status(400).json({ success: false, message: "Mã giảm giá đã bị ngưng sử dụng." });
+            }
+            if (now < new Date(appliedPromo.validFrom) || now > new Date(appliedPromo.validUntil)) {
+                await session.abortTransaction();
+                session.endSession();
+                return res.status(400).json({ success: false, message: "Mã giảm giá không trong thời gian sử dụng." });
+            }
+            if (appliedPromo.usedCount >= appliedPromo.maxUses) {
+                await session.abortTransaction();
+                session.endSession();
+                return res.status(400).json({ success: false, message: "Mã giảm giá đã hết lượt sử dụng." });
+            }
+            if (computedTotalAmount < appliedPromo.minOrderValue) {
+                await session.abortTransaction();
+                session.endSession();
+                return res.status(400).json({ success: false, message: `Đơn hàng phải từ ${appliedPromo.minOrderValue}đ để áp dụng mã.` });
+            }
+            if (totalQuantity < appliedPromo.minTicketQuantity) {
+                await session.abortTransaction();
+                session.endSession();
+                return res.status(400).json({ success: false, message: `Cần mua ít nhất ${appliedPromo.minTicketQuantity} vé.` });
+            }
+            // User limits
+            const userUsageCount = appliedPromo.usedBy.filter(u => u.userId.toString() === userId.toString()).length;
+            if (userUsageCount >= appliedPromo.maxUsesPerUser) {
+                await session.abortTransaction();
+                session.endSession();
+                return res.status(400).json({ success: false, message: "Bạn đã hết lượt dùng mã này." });
+            }
+            // Ticket Types constraints
+            if (appliedPromo.applicableTicketTypes && appliedPromo.applicableTicketTypes.length > 0) {
+                const promoTicketTypeIds = appliedPromo.applicableTicketTypes.map(id => id.toString());
+                const hasValid = items.some(item => promoTicketTypeIds.includes(item.ticketTypeId.toString()));
+                if (!hasValid) {
+                    await session.abortTransaction();
+                    session.endSession();
+                    return res.status(400).json({ success: false, message: "Mã không áp dụng cho hạng vé trong đơn." });
+                }
+            }
+
+            // Calculate discount
+            if (appliedPromo.discountType === "fixed") {
+                discountAmount = appliedPromo.discountValue;
+            } else if (appliedPromo.discountType === "percentage") {
+                discountAmount = (computedTotalAmount * appliedPromo.discountValue) / 100;
+                if (appliedPromo.maxDiscountAmount && discountAmount > appliedPromo.maxDiscountAmount) {
+                    discountAmount = appliedPromo.maxDiscountAmount;
+                }
+            }
+
+            if (discountAmount > computedTotalAmount) discountAmount = computedTotalAmount;
+        }
+
+        const finalAmount = computedTotalAmount - discountAmount;
 
         const order = new Order({ 
             userId, 
             eventId, 
             totalAmount: computedTotalAmount, 
+            discountAmount,
             platformFee: platformFeeValue, 
             finalAmount, 
             paymentMethod, 
             status: "pending" 
         });
         await order.save({ session });
+
+        // Ghi nhận mã giảm giá
+        if (appliedPromo) {
+            appliedPromo.usedCount += 1;
+            appliedPromo.usedBy.push({
+                userId,
+                orderId: order._id,
+                usedAt: new Date()
+            });
+            await appliedPromo.save({ session });
+        }
 
         for (const item of items) {
             const orderItem = new OrderItem({
@@ -142,10 +222,20 @@ export const createOrder = async (req, res) => {
             if (item.seatIds && item.seatIds.length > 0) {
                 const { Seat } = await import("../events/event.model.js");
                 const seats = await Seat.find({ _id: { $in: item.seatIds } }).session(session);
-                const unavailableSeat = seats.find((s) => s.status !== "available" && s.status !== "held");
+                const unavailableSeat = seats.find(s => {
+                    if (s.status === "available") return false; 
+                    if (s.status === "held" && s.heldBy && s.heldBy.toString() === userId.toString()) return false; 
+                    return true;
+                });
                 if (unavailableSeat) {
-                    throw new Error(`Ghế ${unavailableSeat.label} đã bị mua mất hoặc không khả dụng.`);
+                    throw new Error(`Ghế ${unavailableSeat.label} đang được người khác giữ hoặc không khả dụng.`);
                 }
+
+                await Seat.updateMany(
+                    { _id: { $in: item.seatIds } },
+                    { $set: { status: "locked", lockedByOrder: order._id } },
+                    { session }
+                );
                 const rowIds = [...new Set(seats.map(s => s.rowId.toString()))];
                 for (const rId of rowIds) {
                     const rowSeats = await Seat.find({ rowId: rId }).session(session);
@@ -321,6 +411,15 @@ export const cancelOrder = async (req, res) => {
         order.status = "cancelled";
         await order.save();
 
+        // Hoàn lại mã giảm giá nếu có
+        const { PromoCode, Seat } = await import("../events/event.model.js");
+        const promo = await PromoCode.findOne({ "usedBy.orderId": order._id });
+        if (promo) {
+            promo.usedCount = Math.max(0, promo.usedCount - 1);
+            promo.usedBy = promo.usedBy.filter(u => u.orderId.toString() !== order._id.toString());
+            await promo.save();
+        }
+
         const items = await OrderItem.find({ orderId: order._id });
         let seatIdsToRelease = [];
 
@@ -335,10 +434,9 @@ export const cancelOrder = async (req, res) => {
         }
 
         if (seatIdsToRelease.length > 0) {
-            const { Seat } = await import("../events/event.model.js");
             await Seat.updateMany(
                 { _id: { $in: seatIdsToRelease } },
-                { $set: { status: "available" } }
+                { $set: { status: "available", heldBy: null, lockedByOrder: null } }
             );
 
             if (global.io) {
