@@ -19,6 +19,7 @@ import toast from "react-hot-toast";
 import eventService from "../../services/eventService";
 import Button from "../../components/common/Button";
 import Input from "../../components/common/Input";
+import ConfirmModal from "../../components/common/ConfirmModal";
 
 const EventTicketsPage = () => {
     const { id: eventId } = useParams();
@@ -34,6 +35,9 @@ const EventTicketsPage = () => {
 
     const [zoneMappings, setZoneMappings] = useState({});
     const [highlightZoneId, setHighlightZoneId] = useState(null);
+
+    const [confirmDelete, setConfirmDelete] = useState({ isOpen: false, ticketId: null });
+    const [confirmMapping, setConfirmMapping] = useState({ isOpen: false, message: "" });
 
     const [showModal, setShowModal] = useState(false);
     const [editingTicket, setEditingTicket] = useState(null);
@@ -185,27 +189,20 @@ const EventTicketsPage = () => {
         }
     };
 
-    const handleDeleteTicket = async (ticketId) => {
-        if (!window.confirm("Bạn có chắc chắn muốn xoá hạng vé này không?")) return;
-
+    const handleDeleteTicket = async () => {
+        if (!confirmDelete.ticketId) return;
         try {
-            await eventService.deleteTicketType(eventId, ticketId);
+            await eventService.deleteTicketType(eventId, confirmDelete.ticketId);
             toast.success("Đã xoá hạng vé");
             fetchData();
         } catch (error) {
             toast.error(error.response?.data?.message || "Không thể xoá hạng vé");
+        } finally {
+            setConfirmDelete({ isOpen: false, ticketId: null });
         }
     };
 
-    const handleSaveAll = async () => {
-        const unmapped = venueZones.filter((z) => !zoneMappings[z.id]);
-        if (unmapped.length > 0) {
-            const confirmed = window.confirm(
-                `Có ${unmapped.length} khu vực chưa được gắn hạng vé (${unmapped.map((z) => z.name).join(", ")}). Những khu vực này sẽ không bán được vé. Tiếp tục?`,
-            );
-            if (!confirmed) return;
-        }
-
+    const executeSaveMapping = async () => {
         try {
             setSaving(true);
             const payload = venueZones
@@ -228,7 +225,20 @@ const EventTicketsPage = () => {
             toast.error(error.response?.data?.message || "Lỗi lưu cấu hình");
         } finally {
             setSaving(false);
+            setConfirmMapping({ isOpen: false, message: "" });
         }
+    };
+
+    const handleSaveAll = async () => {
+        const unmapped = venueZones.filter((z) => !zoneMappings[z.id]);
+        if (unmapped.length > 0) {
+            setConfirmMapping({
+                isOpen: true,
+                message: `Có ${unmapped.length} khu vực chưa được gắn hạng vé (${unmapped.map((z) => z.name).join(", ")}). Những khu vực này sẽ không bán được vé. Tiếp tục?`
+            });
+            return;
+        }
+        await executeSaveMapping();
     };
 
     const drawSeatmap = useCallback(() => {
@@ -698,7 +708,7 @@ const EventTicketsPage = () => {
                                     <Edit2 className="w-4 h-4" /> Sửa
                                 </button>
                                 <button
-                                    onClick={() => handleDeleteTicket(ticket._id)}
+                                    onClick={() => setConfirmDelete({ isOpen: true, ticketId: ticket._id })}
                                     className="py-2.5 px-4 bg-red-50 hover:bg-red-100 text-red-600 font-medium rounded-xl transition-colors flex items-center justify-center gap-2 text-sm"
                                 >
                                     <Trash2 className="w-4 h-4" /> Xoá
@@ -856,6 +866,25 @@ const EventTicketsPage = () => {
                     </div>
                 </div>
             )}
+
+            <ConfirmModal
+                isOpen={confirmDelete.isOpen}
+                onClose={() => setConfirmDelete({ isOpen: false, ticketId: null })}
+                onConfirm={handleDeleteTicket}
+                title="Xóa hạng vé"
+                message="Bạn có chắc chắn muốn xoá hạng vé này không?"
+                confirmText="Xóa hạng vé"
+            />
+
+            <ConfirmModal
+                isOpen={confirmMapping.isOpen}
+                onClose={() => setConfirmMapping({ isOpen: false, message: "" })}
+                onConfirm={executeSaveMapping}
+                title="Cảnh báo chưa gắn vé"
+                message={confirmMapping.message}
+                confirmText="Tiếp tục"
+                isDanger={false}
+            />
         </div>
     );
 };

@@ -10,11 +10,13 @@ import {
     ChevronLeft,
     ChevronRight,
     Loader2,
+    Trash2
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
 import eventService from "../../services/eventService";
 import Button from "../../components/common/Button";
+import ConfirmModal from "../../components/common/ConfirmModal";
 import { formatDate } from "../../utils/formatters";
 
 const TABS = [
@@ -45,6 +47,9 @@ const EventsPage = () => {
     const [currentPage, setCurrentPage] = useState(1);
     const itemsPerPage = 5;
 
+    const [confirmPublish, setConfirmPublish] = useState({ isOpen: false, eventId: null });
+    const [confirmDelete, setConfirmDelete] = useState({ isOpen: false, eventId: null });
+
     const fetchEvents = async () => {
         try {
             setLoading(true);
@@ -63,16 +68,33 @@ const EventsPage = () => {
         fetchEvents();
     }, []);
 
-    const handlePublishEvent = async (eventId) => {
-        if (!window.confirm("Bạn có chắc chắn muốn xuất bản sự kiện này không? (Cần có ít nhất 1 hạng vé)")) return;
+    const handlePublishEvent = async () => {
+        if (!confirmPublish.eventId) return;
         try {
-            const response = await eventService.publishEvent(eventId);
+            const response = await eventService.publishEvent(confirmPublish.eventId);
             if (response.data.success) {
                 toast.success("Đã xuất bản sự kiện thành công!");
                 fetchEvents();
             }
         } catch (error) {
             toast.error(error.response?.data?.message || "Không thể xuất bản sự kiện");
+        } finally {
+            setConfirmPublish({ isOpen: false, eventId: null });
+        }
+    };
+
+    const handleDeleteDraft = async () => {
+        if (!confirmDelete.eventId) return;
+        try {
+            const response = await eventService.deleteDraftEvent(confirmDelete.eventId);
+            if (response.data.success) {
+                toast.success("Đã xoá sự kiện bản nháp thành công!");
+                fetchEvents();
+            }
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Không thể xoá sự kiện");
+        } finally {
+            setConfirmDelete({ isOpen: false, eventId: null });
         }
     };
 
@@ -230,7 +252,7 @@ const EventsPage = () => {
                                         <div className="flex items-center gap-2 mt-4">
                                             {event.status === "draft" && (
                                                 <button
-                                                    onClick={() => handlePublishEvent(event._id)}
+                                                    onClick={() => setConfirmPublish({ isOpen: true, eventId: event._id })}
                                                     className="flex-1 py-1.5 border border-gray-200 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-900 transition-colors"
                                                     title="Xuất bản sự kiện"
                                                 >
@@ -252,11 +274,20 @@ const EventsPage = () => {
                                             </button>
                                             <button
                                                 onClick={() => navigate(`/organizer/events/edit/${event._id}`)}
-                                                className="p-1.5 border border-gray-200 rounded-md text-gray-500 hover:text-blue-600 hover:bg-blue-50 hover:border-blue-200 transition-colors"
+                                                className="p-1.5 border border-gray-200 rounded-md text-gray-500 hover:text-[#2EB87E] hover:bg-emerald-50 hover:border-emerald-200 transition-colors"
                                                 title="Chỉnh sửa"
                                             >
                                                 <Edit2 size={16} />
                                             </button>
+                                            {event.status === "draft" && (
+                                                <button
+                                                    onClick={() => setConfirmDelete({ isOpen: true, eventId: event._id })}
+                                                    className="p-1.5 border border-red-200 rounded-md text-red-500 hover:text-red-700 hover:bg-red-50 hover:border-red-300 transition-colors"
+                                                    title="Xoá bản nháp"
+                                                >
+                                                    <Trash2 size={16} />
+                                                </button>
+                                            )}
                                         </div>
                                     </div>
                                 </div>
@@ -265,32 +296,47 @@ const EventsPage = () => {
                     )}
                 </div>
 
-                {!loading && totalPages > 1 && (
-                    <div className="flex items-center justify-between px-6 py-4 bg-gray-50 border-t border-gray-200">
-                        <span className="text-sm text-gray-500">
-                            Hiển thị {(currentPage - 1) * itemsPerPage + 1} -{" "}
-                            {Math.min(currentPage * itemsPerPage, filteredEvents.length)} của {filteredEvents.length} sự
-                            kiện
+                <div className="flex justify-center mt-8">
+                    <div className="flex items-center gap-2">
+                        <button
+                            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                            disabled={currentPage === 1}
+                            className="p-2 border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            <ChevronLeft size={20} />
+                        </button>
+                        <span className="text-sm text-gray-600 font-medium px-4">
+                            Trang {currentPage} / {totalPages || 1}
                         </span>
-                        <div className="flex items-center gap-2">
-                            <button
-                                onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
-                                disabled={currentPage === 1}
-                                className="p-1 rounded-md text-gray-500 hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                            >
-                                <ChevronLeft className="w-5 h-5" />
-                            </button>
-                            <button
-                                onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
-                                disabled={currentPage === totalPages}
-                                className="p-1 rounded-md text-gray-500 hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                            >
-                                <ChevronRight className="w-5 h-5" />
-                            </button>
-                        </div>
+                        <button
+                            onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                            disabled={currentPage === totalPages || totalPages === 0}
+                            className="p-2 border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            <ChevronRight size={20} />
+                        </button>
                     </div>
-                )}
+                </div>
             </div>
+
+            <ConfirmModal
+                isOpen={confirmPublish.isOpen}
+                onClose={() => setConfirmPublish({ isOpen: false, eventId: null })}
+                onConfirm={handlePublishEvent}
+                title="Xuất bản sự kiện"
+                message="Bạn có chắc chắn muốn xuất bản sự kiện này không? Sự kiện sẽ được công khai ngay lập tức. (Cần có ít nhất 1 hạng vé)"
+                confirmText="Xuất bản"
+                isDanger={false}
+            />
+
+            <ConfirmModal
+                isOpen={confirmDelete.isOpen}
+                onClose={() => setConfirmDelete({ isOpen: false, eventId: null })}
+                onConfirm={handleDeleteDraft}
+                title="Xóa bản nháp"
+                message="Bạn có chắc chắn muốn xoá vĩnh viễn sự kiện bản nháp này không? Dữ liệu không thể khôi phục."
+                confirmText="Xóa sự kiện"
+            />
         </div>
     );
 };

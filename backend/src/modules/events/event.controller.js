@@ -1,4 +1,5 @@
 import { Event, TicketType, SeatingChart, PromoCode, GuestList, EventArtist } from "./event.model.js";
+import { TempAsset } from "./tempAsset.model.js";
 import { Ticket } from "../tickets/ticket.model.js";
 import { EventAssignment, Section, Row, Seat } from "./event.model.js";
 import { AuditLog, Venue } from "../admin/admin.model.js";
@@ -138,6 +139,18 @@ export const createEvent = async (req, res) => {
             }
         }
 
+        if (description) {
+            const regex = /<img[^>]+src="([^">]+)"/g;
+            let match;
+            const usedUrls = [];
+            while ((match = regex.exec(description)) !== null) {
+                usedUrls.push(match[1]);
+            }
+            if (usedUrls.length > 0) {
+                await TempAsset.deleteMany({ url: { $in: usedUrls } }, { session });
+            }
+        }
+
         await session.commitTransaction();
         session.endSession();
 
@@ -220,6 +233,18 @@ export const updateEvent = async (req, res) => {
                         await EventArtist.create([{ eventId: event._id, artistId: artist._id }], { session });
                     }
                 }
+            }
+        }
+
+        if (req.body.description) {
+            const regex = /<img[^>]+src="([^">]+)"/g;
+            let match;
+            const usedUrls = [];
+            while ((match = regex.exec(req.body.description)) !== null) {
+                usedUrls.push(match[1]);
+            }
+            if (usedUrls.length > 0) {
+                await TempAsset.deleteMany({ url: { $in: usedUrls } }, { session });
             }
         }
 
@@ -538,7 +563,25 @@ export const getEventAttendees = async (req, res) => {
         const total = await Ticket.countDocuments(query);
         return res.status(200).json({ success: true, data: { tickets, total, page, limit } });
     } catch (error) {
-        return res.status(500).json({ success: false, message: "Lỗi lấy danh sách khách hàng", error: error.message });
+        return res.status(500).json({ success: false, message: "Lỗi lấy danh sách người tham gia.", error: error.message });
+    }
+};
+
+export const uploadDescriptionImage = async (req, res) => {
+    try {
+        if (!req.file || !req.file.path) {
+            return res.status(400).json({ success: false, message: "Không tìm thấy file ảnh" });
+        }
+        
+        await TempAsset.create({
+            url: req.file.path,
+            publicId: req.file.filename,
+            uploader: req.userId
+        });
+        
+        return res.status(200).json({ success: true, data: { url: req.file.path } });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi tải ảnh lên", error: error.message });
     }
 };
 
@@ -825,10 +868,42 @@ export const getAssignees = async (req, res) => {
                 fullName: a.managerId?.full_name,
                 email: a.managerId?.email,
                 avatarUrl: a.managerId?.avatarUrl,
-                assignedAt: a.assignedAt
+                assignedAt: a.assignedAt,
+                status: a.status
             }))
         });
     } catch (error) {
-        return res.status(500).json({ success: false, message: "Lỗi lấy danh sách phân công", error: error.message });
+        return res.status(500).json({ success: false, message: "Lỗi lấy danh sách người được phân công.", error: error.message });
+    }
+};
+
+//[DELETE] /organizer/events/:eventId/draft
+export const deleteDraftEvent = async (req, res) => {
+    try {
+        const { eventId } = req.params;
+        const { orgId } = req.organizer;
+
+        // Chỉ kiểm tra orgId, vì role owner/manager được middleware lo liệu
+        const event = await Event.findOne({ _id: eventId, orgId });
+        if (!event) return res.status(404).json({ success: false, message: "Sự kiện không tồn tại." });
+
+        if (event.status !== "draft") {
+            return res.status(400).json({ success: false, message: "Chỉ được xoá sự kiện ở trạng thái Nháp (Draft)." });
+        }
+
+        // Xóa liên đới
+        await Promise.all([
+            EventArtist.deleteMany({ eventId }),
+            TicketType.deleteMany({ eventId }),
+            SeatingChart.deleteMany({ eventId }),
+            PromoCode.deleteMany({ eventId }),
+            EventAssignment.deleteMany({ eventId })
+        ]);
+
+        await Event.deleteOne({ _id: eventId });
+
+        return res.status(200).json({ success: true, message: "Xoá sự kiện bản nháp thành công." });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi khi xoá sự kiện.", error: error.message });
     }
 };

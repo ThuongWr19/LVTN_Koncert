@@ -59,6 +59,7 @@ app.use((err, req, res, next) => {
 });
 
 import { startOrderCronJob } from "./cron/orderCron.js";
+import { startImageCleanupCronJob } from "./cron/imageCleanupCron.js";
 import http from "http";
 import { Server } from "socket.io";
 import { setupSocketHandlers } from "./socket.js";
@@ -75,7 +76,7 @@ connectDB().then(() => {
         console.log(`Backend link: http://localhost:${PORT}`);
         console.log(`Swagger docs: http://localhost:${PORT}/api-docs`);
 
-        // Bắt đầu chạy cron job tự động giải phóng ghế
         startOrderCronJob();
+        startImageCleanupCronJob();
     });
 });

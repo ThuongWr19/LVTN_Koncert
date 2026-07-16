@@ -3,6 +3,7 @@ import toast from "react-hot-toast";
 import { DollarSign, Percent, Plus, Trash2, Shield, UserCircle, Calendar } from "lucide-react";
 import { adminService } from "../../../services/adminService";
 import { formatFeeValue } from "../../../utils/formatters";
+import ConfirmModal from "../../../components/common/ConfirmModal";
 
 const PlatformFeesPage = () => {
 	const [rules, setRules] = useState([]);
@@ -12,6 +13,7 @@ const PlatformFeesPage = () => {
 	const [feeValue, setFeeValue] = useState("");
 	const [applyTo, setApplyTo] = useState("ALL"); // ALL, ORGANIZER, EVENT
 	const [targetId, setTargetId] = useState("");
+	const [confirmDelete, setConfirmDelete] = useState({ isOpen: false, id: null });
 
 	const [organizations, setOrganizations] = useState([]);
 	const [events, setEvents] = useState([]);
@@ -100,14 +102,16 @@ const PlatformFeesPage = () => {
 		}
 	};
 
-	const handleDeleteRule = async (id) => {
-		if (!window.confirm("Bạn có chắc chắn muốn xóa quy tắc phí này không?")) return;
+	const handleDeleteRule = async () => {
+		if (!confirmDelete.id) return;
 		try {
-			await adminService.deletePlatformFee(id);
-			setRules(rules.filter((r) => r.id !== id));
+			await adminService.deletePlatformFee(confirmDelete.id);
+			setRules(rules.filter((r) => r.id !== confirmDelete.id));
 		} catch (error) {
 			console.error("Failed to delete rule on backend", error);
 			toast.error(error.response?.data?.message || "Không thể xóa quy tắc phí này.");
+		} finally {
+			setConfirmDelete({ isOpen: false, id: null });
 		}
 	};
 
@@ -265,9 +269,10 @@ const PlatformFeesPage = () => {
 											<td className="px-6 py-4 text-right">
 												{rule.applyTo !== "ALL" ? (
 													<button
-														onClick={() => handleDeleteRule(rule.id || rule._id)}
-														className="inline-flex items-center px-2.5 py-1.5 text-red-600 hover:bg-red-50 rounded-lg text-xs font-medium transition-colors border border-transparent hover:border-red-200">
-														<Trash2 className="w-3.5 h-3.5 mr-1" /> Xóa
+														onClick={() => setConfirmDelete({ isOpen: true, id: rule.id })}
+														className="p-1.5 text-red-500 hover:text-red-700 bg-red-50 rounded transition-colors"
+														title="Xóa quy tắc">
+														<Trash2 className="w-4 h-4" />
 													</button>
 												) : (
 													<span className="text-xs text-gray-400 italic px-2">Không thể xóa</span>
@@ -290,6 +295,15 @@ const PlatformFeesPage = () => {
 					</div>
 				</div>
 			</div>
+			
+			<ConfirmModal
+				isOpen={confirmDelete.isOpen}
+				onClose={() => setConfirmDelete({ isOpen: false, id: null })}
+				onConfirm={handleDeleteRule}
+				title="Xóa quy tắc phí"
+				message="Bạn có chắc chắn muốn xóa quy tắc phí này không?"
+				confirmText="Xóa quy tắc"
+			/>
 		</div>
 	);
 };

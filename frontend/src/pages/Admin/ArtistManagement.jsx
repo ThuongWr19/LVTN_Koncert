@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { Plus, Edit2, Trash2, Search, Image as ImageIcon, ChevronLeft, ChevronRight, X } from "lucide-react";
 import artistService from "../../services/artistService";
 import toast from "react-hot-toast";
+import ConfirmModal from "../../components/common/ConfirmModal";
 
 const ArtistManagement = () => {
     const [artists, setArtists] = useState([]);
@@ -20,6 +21,7 @@ const ArtistManagement = () => {
     const [totalPages, setTotalPages] = useState(1);
     const [total, setTotal] = useState(0);
     const [pendingCount, setPendingCount] = useState(0);
+    const [confirmDelete, setConfirmDelete] = useState({ isOpen: false, artistId: null });
     const limit = 10;
 
     const [formData, setFormData] = useState({ name: "", description: "", imageUrl: "" });
@@ -80,16 +82,18 @@ const ArtistManagement = () => {
         setShowForm(true);
     };
 
-    const handleDelete = async (id) => {
-        if (!window.confirm("Bạn có chắc chắn muốn xóa nghệ sĩ này không?")) return;
+    const handleDelete = async () => {
+        if (!confirmDelete.artistId) return;
         try {
-            const res = await artistService.deleteArtist(id);
+            const res = await artistService.deleteArtist(confirmDelete.artistId);
             if (res.success) {
                 toast.success("Xóa nghệ sĩ thành công");
                 fetchArtists();
             }
         } catch (error) {
             toast.error(error.response?.data?.message || "Không thể xóa nghệ sĩ này.");
+        } finally {
+            setConfirmDelete({ isOpen: false, artistId: null });
         }
     };
 
@@ -320,7 +324,7 @@ const ArtistManagement = () => {
                                             <Edit2 className="w-4 h-4" />
                                         </button>
                                         <button
-                                            onClick={() => handleDelete(artist._id)}
+                                            onClick={() => setConfirmDelete({ isOpen: true, artistId: artist._id })}
                                             className="p-1.5 text-red-600 hover:bg-red-50 rounded-md"
                                             title="Xóa"
                                         >
@@ -457,6 +461,15 @@ const ArtistManagement = () => {
                     </div>
                 </div>
             )}
+
+            <ConfirmModal
+                isOpen={confirmDelete.isOpen}
+                onClose={() => setConfirmDelete({ isOpen: false, artistId: null })}
+                onConfirm={handleDelete}
+                title="Xóa nghệ sĩ"
+                message="Bạn có chắc chắn muốn xóa nghệ sĩ này không?"
+                confirmText="Xóa nghệ sĩ"
+            />
         </div>
     );
 };

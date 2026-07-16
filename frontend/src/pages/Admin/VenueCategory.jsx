@@ -3,6 +3,7 @@ import toast from "react-hot-toast";
 import { MapPin, Tags, Plus, Edit2, Trash2, Search } from "lucide-react";
 import { adminService } from "../../services/adminService";
 import { useNavigate } from "react-router-dom";
+import ConfirmModal from "../../components/common/ConfirmModal";
 
 const VenueCategoryPage = () => {
     const navigate = useNavigate();
@@ -26,6 +27,7 @@ const VenueCategoryPage = () => {
     const [categories, setCategories] = useState([]);
     const [newCategoryName, setNewCategoryName] = useState("");
     const [editingCategory, setEditingCategory] = useState(null);
+    const [confirmDeleteVenue, setConfirmDeleteVenue] = useState({ isOpen: false, venueId: null });
 
     useEffect(() => {
         const fetchVenuesAndCategories = async () => {
@@ -185,14 +187,16 @@ const VenueCategoryPage = () => {
         }
     };
 
-    const handleDeleteVenue = async (id) => {
-        if (!window.confirm("Bạn có chắc chắn muốn xóa địa điểm này không?")) return;
+    const handleDeleteVenue = async () => {
+        if (!confirmDeleteVenue.venueId) return;
         try {
-            await adminService.deleteVenue(id);
-            setVenues(venues.filter((v) => v.id !== id));
+            await adminService.deleteVenue(confirmDeleteVenue.venueId);
+            setVenues(venues.filter((v) => v.id !== confirmDeleteVenue.venueId));
         } catch (error) {
             console.error("Failed to delete venue", error);
             toast.error(error.response?.data?.message || "Không thể xóa địa điểm này.");
+        } finally {
+            setConfirmDeleteVenue({ isOpen: false, venueId: null });
         }
     };
 
@@ -427,7 +431,7 @@ const VenueCategoryPage = () => {
                                                         <MapPin className="w-4 h-4" />
                                                     </button>
                                                     <button
-                                                        onClick={() => handleDeleteVenue(venue.id)}
+                                                        onClick={() => setConfirmDeleteVenue({ isOpen: true, venueId: venue.id || venue._id })}
                                                         className={`p-1.5 rounded-lg transition-colors text-red-600 hover:bg-red-50`}
                                                         title={"Xóa địa điểm"}
                                                     >

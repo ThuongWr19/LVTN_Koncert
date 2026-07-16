@@ -20,6 +20,7 @@ import publicService from "../../services/publicService";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 import Footer from "../../components/layout/Footer";
 import EventReviews from "./components/EventReviews";
+import "react-quill-new/dist/quill.snow.css";
 
 const EventDetailPage = () => {
     const { id } = useParams();
@@ -278,10 +279,16 @@ const EventDetailPage = () => {
                                 </span>
                                 Giới thiệu sự kiện
                             </h2>
-                            <div className="prose prose-lg max-w-none text-gray-600 whitespace-pre-line leading-relaxed font-medium">
-                                {event.description ||
-                                    "Chưa có mô tả chi tiết cho sự kiện này. Thông tin sẽ được ban tổ chức cập nhật trong thời gian sớm nhất."}
-                            </div>
+                            {event.description ? (
+                                <div
+                                    className="prose prose-lg max-w-none text-gray-600 leading-relaxed font-medium ql-editor !p-0"
+                                    dangerouslySetInnerHTML={{ __html: event.description }}
+                                />
+                            ) : (
+                                <div className="prose prose-lg max-w-none text-gray-600 whitespace-pre-line leading-relaxed font-medium">
+                                    Chưa có mô tả chi tiết cho sự kiện này. Thông tin sẽ được ban tổ chức cập nhật trong thời gian sớm nhất.
+                                </div>
+                            )}
                         </section>
 
                         {event.seatmapImage && (

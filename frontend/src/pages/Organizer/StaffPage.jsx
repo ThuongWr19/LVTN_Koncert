@@ -7,6 +7,8 @@ import eventService from "../../services/eventService";
 import Button from "../../components/common/Button";
 import Input from "../../components/common/Input";
 import Modal from "../../components/common/Modal";
+import ConfirmModal from "../../components/common/ConfirmModal";
+import Select from "../../components/common/Select";
 
 const StaffPage = () => {
 	const { user } = useSelector((state) => state.auth);
@@ -25,6 +27,8 @@ const StaffPage = () => {
 	const [editForm, setEditForm] = useState({ userId: "", role: "" });
 	const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
 	const [assignForm, setAssignForm] = useState({ userId: "", eventIds: [] });
+	const [confirmDelete, setConfirmDelete] = useState({ isOpen: false, userId: null });
+	const [availableEvents, setAvailableEvents] = useState([]);
 	const [orgEvents, setOrgEvents] = useState([]);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -95,17 +99,17 @@ const StaffPage = () => {
 		}
 	};
 
-	const handleDelete = async (userId) => {
-		if (window.confirm("Bạn có chắc chắn muốn xóa nhân viên này khỏi tổ chức? Các sự kiện (nếu có) sẽ được bàn giao lại cho bạn.")) {
-			try {
-				const response = await organizerService.revokeStaff(userId);
-				if (response.data.success) {
-					toast.success("Xóa nhân viên thành công");
-					fetchMembers();
-				}
-			} catch (error) {
-				toast.error(error.response?.data?.message || "Lỗi khi xóa nhân viên");
+	const handleDelete = async () => {
+		if (!confirmDelete.userId) return;
+		try {
+			const response = await organizerService.revokeStaff(confirmDelete.userId);
+			if (response.data.success) {
+				toast.success("Xóa nhân viên thành công");
+				fetchMembers();
+				setConfirmDelete({ isOpen: false, userId: null });
 			}
+		} catch (error) {
+			toast.error(error.response?.data?.message || "Lỗi khi xóa nhân viên");
 		}
 	};
 
@@ -299,7 +303,7 @@ const StaffPage = () => {
 														<Edit className="w-4 h-4" />
 													</button>
 													<button
-														onClick={() => handleDelete(member.userId)}
+														onClick={() => setConfirmDelete({ isOpen: true, userId: member.userId })}
 														className="text-gray-400 hover:text-red-600 transition-colors"
 														title="Xóa nhân viên">
 														<Trash2 className="w-4 h-4" />
@@ -490,6 +494,15 @@ const StaffPage = () => {
 					)}
 				</div>
 			</Modal>
+
+			<ConfirmModal
+				isOpen={confirmDelete.isOpen}
+				onClose={() => setConfirmDelete({ isOpen: false, userId: null })}
+				onConfirm={handleDelete}
+				title="Xóa nhân viên"
+				message="Bạn có chắc chắn muốn xóa nhân viên này khỏi tổ chức? Các sự kiện (nếu có) sẽ được bàn giao lại cho bạn."
+				confirmText="Xóa nhân viên"
+			/>
 		</div>
 	);
 };

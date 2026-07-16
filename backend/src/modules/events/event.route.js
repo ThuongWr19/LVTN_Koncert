@@ -23,6 +23,8 @@ import {
     assignEvent,
     removeAssignEvent,
     getAssignees,
+    uploadDescriptionImage,
+    deleteDraftEvent
 } from "./event.controller.js";
 import { role, checkEventPermission } from "../../middleware/role.js";
 import { uploadEvent } from "../../middleware/upload.middleware.js";
@@ -31,6 +33,7 @@ import { verifyToken } from "../../middleware/middleware.js";
 const router = express.Router();
 
 router.get("/", verifyToken, role(["owner", "manager", "staff"]), getOrgEvents);
+router.post("/upload-image", verifyToken, role(["owner", "manager"]), uploadEvent.single("image"), uploadDescriptionImage);
 router.post("/", verifyToken, role(["owner", "manager"]), uploadEvent.fields([{ name: "image", maxCount: 1 }, { name: "seatmapImage", maxCount: 1 }]), createEvent);
 
 router.get("/:eventId", verifyToken, checkEventPermission("manager"), getEventDetail);
@@ -62,6 +65,7 @@ router.put("/:eventId/tickets/:ticketId/lock", verifyToken, checkEventPermission
 
 router.post("/:eventId/publish", verifyToken, checkEventPermission("manager"), publishEvent);
 router.post("/:eventId/cancel", verifyToken, checkEventPermission("owner"), cancelEventByBTC);
+router.delete("/:eventId/draft", verifyToken, checkEventPermission("owner"), deleteDraftEvent);
 router.post("/:eventId/seating/mapping", verifyToken, checkEventPermission("manager"), mapTicketsToSections);
 
 router.get("/:eventId/assignees", verifyToken, checkEventPermission("manager"), getAssignees);
