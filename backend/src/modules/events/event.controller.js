@@ -121,12 +121,15 @@ export const createEvent = async (req, res) => {
                             name: { $regex: `^${art.name.trim()}$`, $options: "1" },
                         }).session(session);
                         if (!artist) {
-                            await session.abortTransaction();
-                            session.endSession();
-                            return res.status(400).json({
-                                success: false,
-                                message: `Nghệ sĩ '${art.name}' chưa có trên hệ thống. Vui lòng gửi yêu cầu thêm nghệ sĩ cho Admin duyệt trước khi sử dụng.`,
-                            });
+                            const newArtist = await Artist.create(
+                                [{
+                                    name: art.name.trim(),
+                                    status: "pending",
+                                    requestedBy: orgId,
+                                }],
+                                { session }
+                            );
+                            artist = newArtist[0];
                         }
                     }
                     if (artist)
@@ -152,7 +155,7 @@ export const updateEvent = async (req, res) => {
     session.startTransaction();
     try {
         const event = req.event;
-        const { role } = req.organizer;
+        const { role, orgId } = req.organizer;
         const { artists, ...updateData } = req.body;
 
         const ticketsSold = await Ticket.countDocuments({
@@ -202,12 +205,15 @@ export const updateEvent = async (req, res) => {
                             name: { $regex: `^${art.name.trim()}$`, $options: "1" },
                         }).session(session);
                         if (!artist) {
-                            await session.abortTransaction();
-                            session.endSession();
-                            return res.status(400).json({
-                                success: false,
-                                message: `Nghệ sĩ '${art.name}' chưa có trên hệ thống. Vui lòng gửi yêu cầu thêm nghệ sĩ cho Admin duyệt trước khi sử dụng.`,
-                            });
+                            const newArtist = await Artist.create(
+                                [{
+                                    name: art.name.trim(),
+                                    status: "pending",
+                                    requestedBy: orgId,
+                                }],
+                                { session }
+                            );
+                            artist = newArtist[0];
                         }
                     }
                     if (artist) {
