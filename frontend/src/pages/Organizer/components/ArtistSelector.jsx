@@ -5,6 +5,7 @@ import { useDebounce } from "../../../hooks/useDebounce";
 import toast from "react-hot-toast";
 import artistService from "../../../services/artistService";
 import LoadingSpinner from "../../../components/common/LoadingSpinner";
+import AddArtistModal from "./AddArtistModal";
 
 const ArtistSelector = ({ selectedArtists = [], onChange }) => {
     const { artists, loading, error } = useArtist();
@@ -15,6 +16,7 @@ const ArtistSelector = ({ selectedArtists = [], onChange }) => {
 
     const [searchTerm, setSearchTerm] = useState("");
     const debouncedSearchTerm = useDebounce(searchTerm, 300);
+    const [isAddModalOpen, setIsAddModalOpen] = useState(false);
 
     const filteredArtists = useMemo(() => {
         if (!debouncedSearchTerm) return combinedArtist;
@@ -102,15 +104,11 @@ const ArtistSelector = ({ selectedArtists = [], onChange }) => {
                         </p>
                         <button
                             type="button"
-                            onClick={() => {
-                                const newArtistObj = { name: searchTerm.trim(), imageUrl: "" };
-                                onChange([...selectedArtists, newArtistObj]);
-                                setSearchTerm("");
-                            }}
+                            onClick={() => setIsAddModalOpen(true)}
                             className="flex items-center gap-2 px-4 py-2 bg-[#2EB87E]/10 text-[#1F7A54] hover:bg-[#2EB87E]/20 font-semibold text-sm rounded-lg transition-colors border border-[#2EB87E]/20"
                         >
                             <PlusCircle className="w-4 h-4" />
-                            Thêm vào danh sách
+                            Gửi yêu cầu thêm mới
                         </button>
                     </div>
                 ) : (
@@ -157,6 +155,15 @@ const ArtistSelector = ({ selectedArtists = [], onChange }) => {
                 )}
             </div>
 
+            <AddArtistModal 
+                isOpen={isAddModalOpen} 
+                onClose={() => setIsAddModalOpen(false)} 
+                initialName={searchTerm}
+                onSuccess={(newArtist) => {
+                    onChange([...selectedArtists, newArtist]);
+                    setSearchTerm("");
+                }}
+            />
         </div>
     );
 };
