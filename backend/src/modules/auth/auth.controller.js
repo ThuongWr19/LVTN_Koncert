@@ -12,11 +12,13 @@ export const signup = async (req, res) => {
 		const { email, password, full_name, phone } = req.body;
 
 		let userExisting = await User.findOne({ email });
-		if (userExisting && userExisting.status === "active") {
-			return res.status(400).json({
-				success: false,
-				message: "Email này đã được sử dụng.",
-			});
+		if (userExisting) {
+			if (userExisting.status === "active" && !userExisting.isGuestAccount) {
+				return res.status(400).json({
+					success: false,
+					message: "Email này đã được sử dụng.",
+				});
+			}
 		}
 
 		const passwordRegex = /^(?=.*[A-Z])(?=.*[!@#$%^&*(),.?":{}|<>\-_]).{7,}$/;
@@ -30,12 +32,22 @@ export const signup = async (req, res) => {
 		const salt = await bcrypt.genSalt(10);
 		const hashedPassword = await bcrypt.hash(password, salt);
 
-		const user = await User.create({
-			email,
-			password: hashedPassword,
-			full_name,
-			phone,
-		});
+		let user;
+		if (userExisting) {
+			userExisting.password = hashedPassword;
+			userExisting.full_name = full_name;
+			userExisting.phone = phone;
+			userExisting.status = "verification_pending";
+			await userExisting.save();
+			user = userExisting;
+		} else {
+			user = await User.create({
+				email,
+				password: hashedPassword,
+				full_name,
+				phone,
+			});
+		}
 
 		const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
 		const expiresAt = new Date(Date.now() + 5 * 60000);
@@ -95,6 +107,9 @@ export const verifyOTP = async (req, res) => {
 			});
 		}
 		user.status = "active";
+		if (user.isGuestAccount) {
+			user.isGuestAccount = false;
+		}
 		await user.save();
 		await OTP.deleteMany({ userId: user._id });
 		const pendingInvites = await PendingOrgInvite.find({ email, expiresAt: { $gt: new Date() } });

@@ -1,9 +1,11 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus, Search, Gift, Mail, Trash2, XCircle } from "lucide-react";
+import { ArrowLeft, Plus, Search, Gift, Mail, Trash2, XCircle, Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
 import eventService from "../../services/eventService";
 import AddGuestModal from "./components/AddGuestModal";
+import ConfirmModal from "../../components/common/ConfirmModal";
+import RevokeTicketModal from "./components/RevokeTicketModal";
 
 const EventGuestListPage = () => {
     const { id: eventId } = useParams();
@@ -14,6 +16,9 @@ const EventGuestListPage = () => {
     const [searchTerm, setSearchTerm] = useState("");
     const [isLoading, setIsLoading] = useState(true);
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+    const [confirmDeleteState, setConfirmDeleteState] = useState({ isOpen: false, guestId: null });
+    const [revokeState, setRevokeState] = useState({ isOpen: false, guestId: null });
+    const [issuingGuestId, setIssuingGuestId] = useState(null);
 
     useEffect(() => {
         fetchData();
@@ -36,20 +41,26 @@ const EventGuestListPage = () => {
     };
 
     const handleIssueTicket = async (guestId) => {
+        setIssuingGuestId(guestId);
         try {
             await eventService.issueGuestTicket(eventId, guestId);
             toast.success("Phát hành vé và gửi email thành công!");
             fetchData();
         } catch (error) {
             toast.error(error.response?.data?.message || "Lỗi phát hành vé");
+        } finally {
+            setIssuingGuestId(null);
         }
     };
 
-    const handleRevokeTicket = async (guestId) => {
-        if (!window.confirm("Bạn có chắc chắn muốn thu hồi vé của khách mời này?")) return;
+    const handleRevokeTicket = async (reason) => {
+        const { guestId } = revokeState;
+        if (!guestId) return;
+
         try {
-            await eventService.revokeGuestTicket(eventId, guestId);
+            await eventService.revokeGuestTicket(eventId, guestId, reason);
             toast.success("Thu hồi vé thành công!");
+            setRevokeState({ isOpen: false, guestId: null });
             fetchData();
         } catch (error) {
             toast.error(error.response?.data?.message || "Lỗi thu hồi vé");
@@ -66,11 +77,14 @@ const EventGuestListPage = () => {
         }
     };
 
-    const handleDeleteGuest = async (guestId) => {
-        if (!window.confirm("Bạn có chắc chắn muốn xoá khách mời này?")) return;
+    const handleDeleteGuest = async () => {
+        const { guestId } = confirmDeleteState;
+        if (!guestId) return;
+
         try {
             await eventService.deleteGuest(eventId, guestId);
             toast.success("Xoá khách mời thành công!");
+            setConfirmDeleteState({ isOpen: false, guestId: null });
             fetchData();
         } catch (error) {
             toast.error(error.response?.data?.message || "Lỗi xoá khách mời");
@@ -164,13 +178,22 @@ const EventGuestListPage = () => {
                                                 <>
                                                     <button
                                                         onClick={() => handleIssueTicket(guest._id)}
-                                                        className="p-1.5 bg-amber-50 text-amber-600 hover:bg-amber-100 rounded-md transition-colors"
+                                                        disabled={issuingGuestId === guest._id}
+                                                        className={`p-1.5 rounded-md transition-colors ${
+                                                            issuingGuestId === guest._id
+                                                                ? "bg-gray-100 text-gray-400 cursor-not-allowed"
+                                                                : "bg-amber-50 text-amber-600 hover:bg-amber-100"
+                                                        }`}
                                                         title="Phát hành vé"
                                                     >
-                                                        <Gift className="w-4 h-4" />
+                                                        {issuingGuestId === guest._id ? (
+                                                            <Loader2 className="w-4 h-4 animate-spin" />
+                                                        ) : (
+                                                            <Gift className="w-4 h-4" />
+                                                        )}
                                                     </button>
                                                     <button
-                                                        onClick={() => handleDeleteGuest(guest._id)}
+                                                        onClick={() => setConfirmDeleteState({ isOpen: true, guestId: guest._id })}
                                                         className="p-1.5 bg-red-50 text-red-600 hover:bg-red-100 rounded-md transition-colors"
                                                         title="Xoá khách mời"
                                                     >
@@ -187,7 +210,7 @@ const EventGuestListPage = () => {
                                                         <Mail className="w-4 h-4" />
                                                     </button>
                                                     <button
-                                                        onClick={() => handleRevokeTicket(guest._id)}
+                                                        onClick={() => setRevokeState({ isOpen: true, guestId: guest._id })}
                                                         className="p-1.5 bg-gray-50 text-gray-600 hover:bg-gray-200 rounded-md transition-colors"
                                                         title="Thu hồi vé"
                                                     >
@@ -209,6 +232,22 @@ const EventGuestListPage = () => {
                 onClose={() => setIsAddModalOpen(false)}
                 eventId={eventId}
                 onSuccess={fetchData}
+            />
+
+            <ConfirmModal
+                isOpen={confirmDeleteState.isOpen}
+                onClose={() => setConfirmDeleteState({ isOpen: false, guestId: null })}
+                onConfirm={handleDeleteGuest}
+                title="Xóa khách mời"
+                message="Bạn có chắc chắn muốn xóa khách mời này khỏi danh sách? Thao tác này không thể hoàn tác."
+                confirmText="Xóa"
+                cancelText="Hủy"
+            />
+
+            <RevokeTicketModal
+                isOpen={revokeState.isOpen}
+                onClose={() => setRevokeState({ isOpen: false, guestId: null })}
+                onConfirm={handleRevokeTicket}
             />
         </div>
     );

@@ -164,7 +164,7 @@ export const sendRemovalEmail = async (to, orgName) => {
 export const sendTicketGiftResultEmail = async (senderEmail, receiverEmail, senderName, receiverName, eventName, status) => {
 	const isAccepted = status === "accepted";
 	const isExpired = status === "expired";
-	
+
 	let subjectSender, htmlSender;
 	let subjectReceiver, htmlReceiver;
 
@@ -271,9 +271,9 @@ export const sendInviteResultEmail = async (to, orgName, isAccepted) => {
 
 export const sendGuestTicketEmail = async (to, eventName, ticketTypeName, ticketCode, qrCodeUrl, guestName) => {
 	const subject = `Vé mời tham dự sự kiện - ${eventName}`;
-    
-    // Tách phần base64 thực sự từ chuỗi data URL (data:image/png;base64,...)
-    const base64Data = qrCodeUrl.split("base64,")[1];
+
+	// Tách phần base64 thực sự từ chuỗi data URL (data:image/png;base64,...)
+	const base64Data = qrCodeUrl.split("base64,")[1];
 
 	const html = `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
@@ -300,16 +300,48 @@ export const sendGuestTicketEmail = async (to, eventName, ticketTypeName, ticket
 			to,
 			subject,
 			html,
-            attachments: [
-                {
-                    filename: 'qrcode.png',
-                    content: base64Data,
-                    encoding: 'base64',
-                    cid: 'qrCodeImage' // referenced in the html img src
-                }
-            ]
+			attachments: [
+				{
+					filename: 'qrcode.png',
+					content: base64Data,
+					encoding: 'base64',
+					cid: 'qrCodeImage' // referenced in the html img src
+				}
+			]
 		});
 	} catch (error) {
 		console.error("Lỗi gửi email vé khách mời:", error);
 	}
 };
+
+export const sendRevokeGuestTicketEmail = async (to, eventName, guestName, reason) => {
+	const subject = `Thông báo thu hồi vé tham dự sự kiện - ${eventName}`;
+
+	const html = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
+            <h2 style="color: #DC2626; text-align: center;">THÔNG BÁO THU HỒI VÉ</h2>
+            <h3>Kính gửi ${guestName},</h3>
+            <p>Ban tổ chức sự kiện <strong>${eventName}</strong> rất tiếc phải thông báo rằng vé mời tham dự sự kiện của bạn đã bị thu hồi.</p>
+            <div style="background-color: #fef2f2; padding: 15px; border-radius: 8px; border-left: 4px solid #DC2626; margin: 20px 0;">
+                <p style="margin: 0; color: #991b1b; font-size: 14px;"><strong>Lý do thu hồi:</strong></p>
+                <p style="margin: 5px 0 0 0; color: #7f1d1d;">${reason}</p>
+            </div>
+            <p>Xin lỗi vì sự bất tiện này. Nếu bạn có bất kỳ thắc mắc nào, vui lòng liên hệ trực tiếp với Ban tổ chức.</p>
+            <p>Trân trọng,</p>
+            <hr style="margin-top: 30px; border: 0; border-top: 1px solid #eee;" />
+            <p style="color: #666; font-size: 12px; text-align: center;">Koncert - Nền tảng kiến tạo sự kiện</p>
+        </div>
+    `;
+
+	try {
+		await transporter.sendMail({
+			from: `"Koncert" <${process.env.EMAIL_USER}>`,
+			to,
+			subject,
+			html,
+		});
+	} catch (error) {
+		console.error("Lỗi gửi email thu hồi vé khách mời:", error);
+	}
+};
+

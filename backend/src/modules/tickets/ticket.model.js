@@ -10,6 +10,7 @@ const ticketSchema = new mongoose.Schema({
 	qrCodeUrl: String,
 	qrCodeEncrypted: String,
 	status: { type: String, enum: ["active", "checked_in", "cancelled", "transferred", "listed"], default: "active" },
+	cancellationReason: String,
 	checkedInAt: Date,
 	checkedInBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
 	checkInGate: String,

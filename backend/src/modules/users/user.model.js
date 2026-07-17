@@ -19,6 +19,7 @@ const userSchema = new mongoose.Schema(
       enum: ["active", "locked", "verification_pending"],
       default: "verification_pending",
     },
+    isGuestAccount: { type: Boolean, default: false },
   },
   { timestamps: true },
 );

@@ -37,7 +37,7 @@ const eventService = {
 	addGuestVIP: (eventId, data) => axiosInstance.post(`/events/${eventId}/guest-list`, data),
 	importGuestList: (eventId, data) => axiosInstance.post(`/events/${eventId}/guest-list/import`, data),
 	issueGuestTicket: (eventId, guestId) => axiosInstance.post(`/events/${eventId}/guest-list/${guestId}/issue`),
-	revokeGuestTicket: (eventId, guestId) => axiosInstance.post(`/events/${eventId}/guest-list/${guestId}/revoke`),
+	revokeGuestTicket: (eventId, guestId, reason) => axiosInstance.post(`/events/${eventId}/guest-list/${guestId}/revoke`, { reason }),
 	resendGuestTicket: (eventId, guestId) => axiosInstance.post(`/events/${eventId}/guest-list/${guestId}/resend`),
 	deleteGuest: (eventId, guestId) => axiosInstance.delete(`/events/${eventId}/guest-list/${guestId}`),
 };

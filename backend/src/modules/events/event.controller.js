@@ -7,7 +7,7 @@ import { Artist } from "../artists/artist.model.js";
 import { OrganizerMember } from "../organizers/organizer.model.js";
 import mongoose from "mongoose";
 import { User } from "../users/user.model.js";
-import { sendGuestTicketEmail } from "../../utils/utils.js";
+import { sendGuestTicketEmail, sendRevokeGuestTicketEmail } from "../../utils/utils.js";
 import QRCode from "qrcode";
 
 //[GET] /organizer/events/
@@ -1059,11 +1059,13 @@ export const issueGuestTicket = async (req, res) => {
         let user = await User.findOne({ email: guest.email });
         if (!user) {
             user = await User.create({
-                name: guest.name,
+                full_name: guest.name,
                 email: guest.email,
                 phone: guest.phone || "",
                 password: "GuestUserNoPassword123!",
-                role: "user"
+                role: "customer",
+                status: "active",
+                isGuestAccount: true
             });
         }
 
@@ -1098,15 +1100,30 @@ export const issueGuestTicket = async (req, res) => {
 export const revokeGuestTicket = async (req, res) => {
     try {
         const { eventId, guestId } = req.params;
+        const { reason } = req.body;
+
+        if (!reason || reason.trim() === "") {
+            return res.status(400).json({ success: false, message: "Vui lòng cung cấp lý do thu hồi vé" });
+        }
+
         const guest = await GuestList.findOne({ _id: guestId, eventId });
         if (!guest) return res.status(404).json({ success: false, message: "Khách mời không tồn tại" });
         if (!guest.ticketIssued || !guest.ticketId) return res.status(400).json({ success: false, message: "Khách mời này chưa được phát hành vé" });
 
-        await Ticket.findByIdAndUpdate(guest.ticketId, { status: "cancelled" });
+        const event = await Event.findById(eventId);
+
+        await Ticket.findByIdAndUpdate(guest.ticketId, { 
+            status: "cancelled", 
+            cancellationReason: reason 
+        });
         
         guest.ticketIssued = false;
         guest.ticketId = null;
         await guest.save();
+
+        if (event) {
+            await sendRevokeGuestTicketEmail(guest.email, event.name, guest.name, reason);
+        }
 
         return res.status(200).json({ success: true, message: "Thu hồi vé thành công" });
     } catch(error) {
