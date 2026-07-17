@@ -101,6 +101,7 @@ const guestListSchema = new mongoose.Schema({
     phone: String,
     invitationSent: { type: Boolean, default: false },
     ticketIssued: { type: Boolean, default: false },
+    ticketId: { type: mongoose.Schema.Types.ObjectId, ref: "Ticket" },
     createdAt: { type: Date, default: Date.now },
 });
 

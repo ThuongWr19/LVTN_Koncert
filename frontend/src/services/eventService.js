@@ -32,6 +32,14 @@ const eventService = {
 	validatePromoCode: (eventId, data) => axiosInstance.post(`/events/${eventId}/promo-codes/validate`, data),
 	getPublicPromoCodes: (eventId) => axiosInstance.get(`/events/${eventId}/promo-codes/public`),
 	collectPromoCode: (eventId, data) => axiosInstance.post(`/events/${eventId}/promo-codes/collect`, data),
+	// Guest List VIP
+	getGuestList: (eventId) => axiosInstance.get(`/events/${eventId}/guest-list`),
+	addGuestVIP: (eventId, data) => axiosInstance.post(`/events/${eventId}/guest-list`, data),
+	importGuestList: (eventId, data) => axiosInstance.post(`/events/${eventId}/guest-list/import`, data),
+	issueGuestTicket: (eventId, guestId) => axiosInstance.post(`/events/${eventId}/guest-list/${guestId}/issue`),
+	revokeGuestTicket: (eventId, guestId) => axiosInstance.post(`/events/${eventId}/guest-list/${guestId}/revoke`),
+	resendGuestTicket: (eventId, guestId) => axiosInstance.post(`/events/${eventId}/guest-list/${guestId}/resend`),
+	deleteGuest: (eventId, guestId) => axiosInstance.delete(`/events/${eventId}/guest-list/${guestId}`),
 };
 
 export default eventService;

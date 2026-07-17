@@ -13,7 +13,13 @@ import {
     createPromoCodes,
     updatePromoCode,
     deletePromoCode,
+    getGuestList,
     addGuestVIP,
+    importGuestList,
+    issueGuestTicket,
+    revokeGuestTicket,
+    resendGuestTicket,
+    deleteGuest,
     getEventDashboard,
     getEventAttendees,
     lockTicket,
@@ -65,7 +71,13 @@ router.get("/:eventId/promo-codes/public", getPublicPromoCodes);
 router.post("/:eventId/promo-codes/validate", verifyToken, validatePromoCode);
 router.post("/:eventId/promo-codes/collect", verifyToken, collectPromoCode);
 
+router.get("/:eventId/guest-list", verifyToken, checkEventPermission("manager"), getGuestList);
 router.post("/:eventId/guest-list", verifyToken, checkEventPermission("manager"), addGuestVIP);
+router.post("/:eventId/guest-list/import", verifyToken, checkEventPermission("manager"), importGuestList);
+router.post("/:eventId/guest-list/:guestId/issue", verifyToken, checkEventPermission("manager"), issueGuestTicket);
+router.post("/:eventId/guest-list/:guestId/revoke", verifyToken, checkEventPermission("manager"), revokeGuestTicket);
+router.post("/:eventId/guest-list/:guestId/resend", verifyToken, checkEventPermission("manager"), resendGuestTicket);
+router.delete("/:eventId/guest-list/:guestId", verifyToken, checkEventPermission("manager"), deleteGuest);
 
 router.get("/:eventId/dashboard", verifyToken, checkEventPermission("manager"), getEventDashboard);
 router.get("/:eventId/attendees", verifyToken, checkEventPermission("manager"), getEventAttendees);

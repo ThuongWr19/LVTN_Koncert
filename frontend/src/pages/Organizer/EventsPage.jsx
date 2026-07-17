@@ -11,7 +11,8 @@ import {
     ChevronRight,
     Loader2,
     Trash2,
-    Tag
+    Tag,
+    Gift
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
@@ -132,11 +133,10 @@ const EventsPage = () => {
                             setActiveTab(tab.id);
                             setCurrentPage(1);
                         }}
-                        className={`py-3 text-sm font-medium border-b-2 transition-colors relative ${
-                            activeTab === tab.id
+                        className={`py-3 text-sm font-medium border-b-2 transition-colors relative ${activeTab === tab.id
                                 ? "border-[#2EB87E] text-[#2EB87E]"
                                 : "border-transparent text-gray-500 hover:text-gray-700"
-                        }`}
+                            }`}
                     >
                         {tab.label}
                     </button>
@@ -269,9 +269,15 @@ const EventsPage = () => {
                                             <button
                                                 onClick={() => navigate(`/organizer/events/${event._id}/promo-codes`)}
                                                 className="p-1.5 border border-gray-200 rounded-md text-gray-500 hover:text-blue-600 hover:bg-blue-50 hover:border-blue-200 transition-colors"
-                                                title="Mã giảm giá"
                                             >
                                                 <Tag size={16} />
+                                            </button>
+                                            <button
+                                                onClick={() => navigate(`/organizer/events/${event._id}/guest-list`)}
+                                                className="p-1.5 border border-gray-200 rounded-md text-gray-500 hover:text-amber-600 hover:bg-amber-50 hover:border-amber-200 transition-colors"
+                                                title="Khách mời VIP"
+                                            >
+                                                <Gift size={16} />
                                             </button>
                                             <button
                                                 onClick={() => navigate(`/organizer/events/${event._id}/stats`)}

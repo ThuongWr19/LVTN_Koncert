@@ -6,6 +6,9 @@ import { AuditLog, Venue } from "../admin/admin.model.js";
 import { Artist } from "../artists/artist.model.js";
 import { OrganizerMember } from "../organizers/organizer.model.js";
 import mongoose from "mongoose";
+import { User } from "../users/user.model.js";
+import { sendGuestTicketEmail } from "../../utils/utils.js";
+import QRCode from "qrcode";
 
 //[GET] /organizer/events/
 export const getOrgEvents = async (req, res) => {
@@ -1027,5 +1030,121 @@ export const deleteDraftEvent = async (req, res) => {
         return res.status(200).json({ success: true, message: "Xoá sự kiện bản nháp thành công." });
     } catch (error) {
         return res.status(500).json({ success: false, message: "Lỗi khi xoá sự kiện.", error: error.message });
+    }
+};
+
+//[GET] /organizer/events/:eventId/guest-list
+export const getGuestList = async (req, res) => {
+    try {
+        const { eventId } = req.params;
+        const guests = await GuestList.find({ eventId }).populate("ticketTypeId", "name price").sort({ createdAt: -1 });
+        return res.status(200).json({ success: true, data: guests });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi lấy danh sách khách mời", error: error.message });
+    }
+};
+
+//[POST] /organizer/events/:eventId/guest-list/:guestId/issue
+export const issueGuestTicket = async (req, res) => {
+    try {
+        const { eventId, guestId } = req.params;
+        const guest = await GuestList.findOne({ _id: guestId, eventId }).populate("ticketTypeId");
+        if (!guest) return res.status(404).json({ success: false, message: "Khách mời không tồn tại" });
+        if (guest.ticketIssued) return res.status(400).json({ success: false, message: "Vé đã được phát hành cho khách mời này" });
+
+        const event = await Event.findById(eventId);
+        if (!event) return res.status(404).json({ success: false, message: "Sự kiện không tồn tại" });
+
+        // Tìm hoặc tạo User ảo để gắn userId cho Ticket
+        let user = await User.findOne({ email: guest.email });
+        if (!user) {
+            user = await User.create({
+                name: guest.name,
+                email: guest.email,
+                phone: guest.phone || "",
+                password: "GuestUserNoPassword123!",
+                role: "user"
+            });
+        }
+
+        const ticketCode = `GUEST-${eventId.toString().slice(-4).toUpperCase()}-${Date.now().toString().slice(-6)}`;
+        const qrData = JSON.stringify({ ticketCode, eventId });
+        const qrCodeUrl = await QRCode.toDataURL(qrData);
+
+        const ticket = await Ticket.create({
+            userId: user._id,
+            eventId,
+            ticketTypeId: guest.ticketTypeId._id,
+            seat: "Khu vực tự do dành cho Khách mời (Không đánh số)",
+            ticketCode,
+            qrCodeUrl,
+            status: "active"
+        });
+
+        guest.ticketIssued = true;
+        guest.invitationSent = true;
+        guest.ticketId = ticket._id;
+        await guest.save();
+
+        await sendGuestTicketEmail(guest.email, event.name, guest.ticketTypeId.name, ticketCode, qrCodeUrl, guest.name);
+
+        return res.status(200).json({ success: true, message: "Phát hành vé thành công" });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi phát hành vé", error: error.message });
+    }
+};
+
+//[POST] /organizer/events/:eventId/guest-list/:guestId/revoke
+export const revokeGuestTicket = async (req, res) => {
+    try {
+        const { eventId, guestId } = req.params;
+        const guest = await GuestList.findOne({ _id: guestId, eventId });
+        if (!guest) return res.status(404).json({ success: false, message: "Khách mời không tồn tại" });
+        if (!guest.ticketIssued || !guest.ticketId) return res.status(400).json({ success: false, message: "Khách mời này chưa được phát hành vé" });
+
+        await Ticket.findByIdAndUpdate(guest.ticketId, { status: "cancelled" });
+        
+        guest.ticketIssued = false;
+        guest.ticketId = null;
+        await guest.save();
+
+        return res.status(200).json({ success: true, message: "Thu hồi vé thành công" });
+    } catch(error) {
+        return res.status(500).json({ success: false, message: "Lỗi thu hồi vé", error: error.message });
+    }
+};
+
+//[POST] /organizer/events/:eventId/guest-list/:guestId/resend
+export const resendGuestTicket = async (req, res) => {
+    try {
+        const { eventId, guestId } = req.params;
+        const guest = await GuestList.findOne({ _id: guestId, eventId }).populate("ticketTypeId");
+        if (!guest || !guest.ticketIssued || !guest.ticketId) return res.status(400).json({ success: false, message: "Khách mời chưa có vé" });
+
+        const event = await Event.findById(eventId);
+        const ticket = await Ticket.findById(guest.ticketId);
+
+        if (!ticket) return res.status(404).json({ success: false, message: "Không tìm thấy dữ liệu vé" });
+
+        await sendGuestTicketEmail(guest.email, event.name, guest.ticketTypeId.name, ticket.ticketCode, ticket.qrCodeUrl, guest.name);
+
+        return res.status(200).json({ success: true, message: "Đã gửi lại vé qua email" });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi gửi lại vé", error: error.message });
+    }
+};
+
+//[DELETE] /organizer/events/:eventId/guest-list/:guestId
+export const deleteGuest = async (req, res) => {
+    try {
+        const { eventId, guestId } = req.params;
+        const guest = await GuestList.findOne({ _id: guestId, eventId });
+        if (!guest) return res.status(404).json({ success: false, message: "Không tìm thấy khách" });
+        if (guest.ticketIssued) return res.status(400).json({ success: false, message: "Không thể xóa khách mời đã phát hành vé. Hãy thu hồi vé trước." });
+        
+        await GuestList.findByIdAndDelete(guestId);
+        return res.status(200).json({ success: true, message: "Xóa khách mời thành công" });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi xóa khách mời", error: error.message });
     }
 };

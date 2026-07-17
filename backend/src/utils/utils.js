@@ -268,3 +268,48 @@ export const sendInviteResultEmail = async (to, orgName, isAccepted) => {
 		console.error("Lỗi gửi email kết quả lời mời:", error);
 	}
 };
+
+export const sendGuestTicketEmail = async (to, eventName, ticketTypeName, ticketCode, qrCodeUrl, guestName) => {
+	const subject = `Vé mời tham dự sự kiện - ${eventName}`;
+    
+    // Tách phần base64 thực sự từ chuỗi data URL (data:image/png;base64,...)
+    const base64Data = qrCodeUrl.split("base64,")[1];
+
+	const html = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
+            <h2 style="color: #6D28D9; text-align: center;">VÉ MỜI SỰ KIỆN</h2>
+            <h3>Kính gửi ${guestName},</h3>
+            <p>Ban tổ chức sự kiện <strong>${eventName}</strong> trân trọng gửi đến bạn vé mời đặc biệt (Hạng vé: ${ticketTypeName}).</p>
+            <div style="background-color: #f3f4f6; padding: 15px; border-radius: 8px; text-align: center; margin: 20px 0;">
+                <p style="margin: 0; color: #4b5563; font-size: 14px;">Mã vé của bạn:</p>
+                <h2 style="margin: 5px 0; color: #111827; letter-spacing: 2px;">${ticketCode}</h2>
+                <div style="margin: 15px 0;">
+                    <img src="cid:qrCodeImage" alt="QR Code" style="width: 150px; height: 150px; display: inline-block; border: 4px solid white; border-radius: 8px;" />
+                </div>
+                <p style="margin: 0; color: #6b7280; font-size: 12px;">Vui lòng xuất trình mã QR này khi làm thủ tục check-in tại sự kiện.</p>
+            </div>
+            <p>Rất hân hạnh được đón tiếp bạn!</p>
+            <hr style="margin-top: 30px; border: 0; border-top: 1px solid #eee;" />
+            <p style="color: #666; font-size: 12px; text-align: center;">Koncert - Nền tảng kiến tạo sự kiện</p>
+        </div>
+    `;
+
+	try {
+		await transporter.sendMail({
+			from: `"Koncert" <${process.env.EMAIL_USER}>`,
+			to,
+			subject,
+			html,
+            attachments: [
+                {
+                    filename: 'qrcode.png',
+                    content: base64Data,
+                    encoding: 'base64',
+                    cid: 'qrCodeImage' // referenced in the html img src
+                }
+            ]
+		});
+	} catch (error) {
+		console.error("Lỗi gửi email vé khách mời:", error);
+	}
+};
