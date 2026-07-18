@@ -12,6 +12,7 @@ const eventService = {
 	publishEvent: (eventId) => axiosInstance.post(`/events/${eventId}/publish`),
 	revokePublishRequest: (eventId) => axiosInstance.post(`/events/${eventId}/revoke-publish`),
 	getEventById: (id) => axiosInstance.get(`/events/${id}`),
+	getEventDashboardStats: (eventId) => axiosInstance.get(`/events/${eventId}/dashboard`),
 	updateEvent: (id, formData) =>
 		axiosInstance.put(`/events/${id}`, formData, {
 			headers: { "Content-Type": "multipart/form-data" },

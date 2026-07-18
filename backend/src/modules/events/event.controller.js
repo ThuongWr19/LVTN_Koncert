@@ -1,6 +1,7 @@
 import { Event, TicketType, SeatingChart, PromoCode, GuestList, EventArtist } from "./event.model.js";
 import { TempAsset } from "./tempAsset.model.js";
 import { Ticket } from "../tickets/ticket.model.js";
+import { Order } from "../orders/order.model.js";
 import { EventAssignment, Section, Row, Seat } from "./event.model.js";
 import { AuditLog, Venue } from "../admin/admin.model.js";
 import { Artist } from "../artists/artist.model.js";
@@ -649,22 +650,130 @@ export const importGuestList = async (req, res) => {
 export const getEventDashboard = async (req, res) => {
     try {
         const { eventId } = req.params;
-        const totalTickets = await Ticket.countDocuments({ eventId, status: { $in: ["active", "checked_in"] } });
-        const checkedInTickets = await Ticket.countDocuments({ eventId, status: "checked_in" });
+        
+        // 1. Get Event Info
+        const event = await Event.findById(eventId);
+        if (!event) return res.status(404).json({ success: false, message: "Sự kiện không tồn tại" });
 
-        return res
-            .status(200)
-            .json({
-                success: true,
-                data: {
-                    totalTickets,
-                    checkedInTickets,
-                    checkInRate: totalTickets > 0 ? ((checkedInTickets / totalTickets) * 100).toFixed(2) : 0,
-                    estimatedRevenue: 0,
+        const ticketTypes = await TicketType.find({ eventId });
+
+        // 2. Doanh thu (Từ Order)
+        const orderStats = await Order.aggregate([
+            { $match: { eventId: new mongoose.Types.ObjectId(eventId), status: "completed" } },
+            {
+                $group: {
+                    _id: null,
+                    totalGross: { $sum: "$finalAmount" },
+                    totalPlatformFee: { $sum: "$platformFee" },
+                    totalOrders: { $sum: 1 },
                 },
+            },
+        ]);
+        const grossRevenue = orderStats[0]?.totalGross || 0;
+        const netRevenue = grossRevenue - (orderStats[0]?.totalPlatformFee || 0);
+
+        // 3. Tiến độ bán vé
+        const totalTicketsIssued = ticketTypes.reduce((acc, t) => acc + (t.quantity || 0), 0);
+        const ticketStatsRaw = await Ticket.aggregate([
+            { $match: { eventId: new mongoose.Types.ObjectId(eventId), status: { $in: ["active", "checked_in"] } } },
+            {
+                $group: {
+                    _id: "$status",
+                    count: { $sum: 1 }
+                }
+            }
+        ]);
+        let totalTicketsSold = 0;
+        let checkedInTicketsCount = 0;
+        ticketStatsRaw.forEach(s => {
+            if (s._id === 'active') totalTicketsSold += s.count;
+            if (s._id === 'checked_in') {
+                totalTicketsSold += s.count;
+                checkedInTicketsCount += s.count;
+            }
+        });
+
+        // 4. Phân bổ theo Hạng Vé
+        const ticketClassStats = await Ticket.aggregate([
+            { $match: { eventId: new mongoose.Types.ObjectId(eventId), status: { $in: ["active", "checked_in"] } } },
+            {
+                $group: {
+                    _id: "$ticketTypeId",
+                    count: { $sum: 1 }
+                }
+            }
+        ]);
+        
+        const ticketClassDistribution = ticketTypes.map(type => {
+            const stat = ticketClassStats.find(s => s._id && s._id.toString() === type._id.toString());
+            return {
+                name: type.name,
+                price: type.price,
+                sold: stat ? stat.count : 0,
+                total: type.quantity || 0
+            };
+        });
+
+        // 5. Biểu đồ bán vé (Sales Velocity) - Lấy 30 ngày gần nhất
+        const thirtyDaysAgo = new Date();
+        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+        
+        const salesByDayRaw = await Order.aggregate([
+            {
+                $match: {
+                    eventId: new mongoose.Types.ObjectId(eventId),
+                    status: "completed",
+                    createdAt: { $gte: thirtyDaysAgo }
+                }
+            },
+            {
+                $group: {
+                    _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: "Asia/Ho_Chi_Minh" } },
+                    revenue: { $sum: "$finalAmount" },
+                    orders: { $sum: 1 }
+                }
+            },
+            { $sort: { _id: 1 } }
+        ]);
+
+        const salesVelocity = [];
+        for (let i = 29; i >= 0; i--) {
+            const d = new Date();
+            d.setDate(d.getDate() - i);
+            const dateStr = d.toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }); 
+            const stat = salesByDayRaw.find(r => r._id === dateStr);
+            salesVelocity.push({
+                date: dateStr,
+                revenue: stat ? stat.revenue : 0,
+                orders: stat ? stat.orders : 0
             });
+        }
+
+        // 6. Recent Orders
+        const recentOrders = await Order.find({ eventId, status: "completed" })
+            .populate("userId", "full_name email")
+            .sort({ createdAt: -1 })
+            .limit(5);
+
+        return res.status(200).json({
+            success: true,
+            data: {
+                metrics: {
+                    grossRevenue,
+                    netRevenue,
+                    totalTicketsIssued,
+                    totalTicketsSold,
+                    checkedInTicketsCount
+                },
+                ticketClassDistribution,
+                salesVelocity,
+                recentOrders
+            }
+        });
+
     } catch (error) {
-        return res.status(500).json({ success: false, message: "Lỗi lấy thông kê", error: error.message });
+        console.error("GET DASHBOARD ERROR:", error);
+        return res.status(500).json({ success: false, message: "Lỗi lấy thống kê sự kiện", error: error.message, stack: error.stack });
     }
 };
 

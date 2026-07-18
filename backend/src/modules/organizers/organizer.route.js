@@ -1,5 +1,5 @@
 import express from "express";
-import { becomOrganizer, getMyOrgInfo, updateMyOrganization, configBankAccount, getOrgMembers, inviteStaff, revokeStaff, changeStaffRole, acceptInvite, rejectInvite, leaveOrganization, getAssignedEvents, assignEventsToStaff } from "./organizer.controller.js";
+import { becomOrganizer, getMyOrgInfo, updateMyOrganization, configBankAccount, getOrgMembers, inviteStaff, revokeStaff, changeStaffRole, acceptInvite, rejectInvite, leaveOrganization, getAssignedEvents, assignEventsToStaff, getOrganizerDashboardStats } from "./organizer.controller.js";
 import { role } from "../../middleware/role.js";
 import { uploadOrg } from "../../middleware/upload.middleware.js";
 import { verifyToken } from "../../middleware/middleware.js";
@@ -7,6 +7,8 @@ import { verifyToken } from "../../middleware/middleware.js";
 const router = express.Router();
 
 router.post("/become", verifyToken, uploadOrg.array("document", 5), becomOrganizer);
+
+router.get("/dashboard/stats", verifyToken, role(["owner", "manager", "staff"]), getOrganizerDashboardStats);
 
 router.get("/my-org", verifyToken, role(["owner", "manager", "staff"]), getMyOrgInfo);
 router.put("/my-org", verifyToken, role(["owner"]), uploadOrg.single("logo"), updateMyOrganization);

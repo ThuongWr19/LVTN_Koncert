@@ -4,6 +4,7 @@ const organizerService = {
     becomeOrganizer: (FormData) => axiosInstance.post("/organizers/become", FormData),
 
     getMyOrgInfo: () => axiosInstance.get("/organizers/my-org"),
+    getDashboardStats: () => axiosInstance.get("/organizers/dashboard/stats"),
     updateMyOrganization: (formData) =>
         axiosInstance.put("/organizers/my-org", formData, {
             headers: { "Content-Type": "multipart/form-data" },

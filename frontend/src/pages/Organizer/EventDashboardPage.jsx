@@ -1,0 +1,252 @@
+import { useState, useEffect } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { 
+    Ticket, 
+    DollarSign, 
+    CheckCircle2,
+    Activity,
+    CreditCard,
+    ArrowLeft
+} from "lucide-react";
+import { 
+    AreaChart, 
+    Area, 
+    XAxis, 
+    YAxis, 
+    CartesianGrid, 
+    Tooltip, 
+    ResponsiveContainer,
+    BarChart,
+    Bar,
+    Cell
+} from "recharts";
+import { formatCurrency, formatDate } from "../../utils/formatters";
+import eventService from "../../services/eventService";
+
+export default function EventDashboardPage() {
+    const { id } = useParams();
+    const navigate = useNavigate();
+    const [stats, setStats] = useState(null);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        const fetchDashboardData = async () => {
+            try {
+                const response = await eventService.getEventDashboardStats(id);
+                if (response.data.success) {
+                    setStats(response.data.data);
+                }
+            } catch (error) {
+                console.error("Lỗi lấy dữ liệu Event Dashboard:", error);
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        if (id) fetchDashboardData();
+    }, [id]);
+
+    if (loading) {
+        return (
+            <div className="flex justify-center items-center h-full min-h-[400px]">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
+            </div>
+        );
+    }
+
+    if (!stats) return <div className="text-center mt-10 text-gray-500">Không có dữ liệu cho sự kiện này.</div>;
+
+    const { metrics, ticketClassDistribution, salesVelocity, recentOrders } = stats;
+
+    const sellThroughRate = metrics.totalTicketsIssued > 0 
+        ? Math.round((metrics.totalTicketsSold / metrics.totalTicketsIssued) * 100) 
+        : 0;
+
+    const attendanceRate = metrics.totalTicketsSold > 0 
+        ? Math.round((metrics.checkedInTicketsCount / metrics.totalTicketsSold) * 100) 
+        : 0;
+
+    const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899'];
+
+    return (
+        <div className="space-y-6 animate-fade-in pb-10 bg-gray-50/30 min-h-screen">
+            <div className="flex items-center gap-4 mb-8">
+                <button 
+                    onClick={() => navigate('/organizer/events')}
+                    className="p-2 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
+                >
+                    <ArrowLeft className="w-5 h-5 text-gray-600" />
+                </button>
+                <div>
+                    <h1 className="text-xl font-semibold text-gray-900 tracking-tight">Thống kê Sự Kiện</h1>
+                    <p className="mt-1 text-sm text-gray-500 font-light">
+                        Theo dõi tốc độ bán vé và doanh thu chi tiết
+                    </p>
+                </div>
+            </div>
+
+            {/* Metrics Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="bg-white p-5 rounded-xl border border-gray-100 flex flex-col justify-between">
+                    <div className="flex items-center gap-2 text-gray-500 mb-3">
+                        <DollarSign className="w-4 h-4" />
+                        <span className="text-xs font-medium uppercase tracking-wider">Doanh thu thuần</span>
+                    </div>
+                    <p className="text-2xl font-semibold text-gray-900">
+                        {formatCurrency(metrics.netRevenue)}
+                    </p>
+                </div>
+
+                <div className="bg-white p-5 rounded-xl border border-gray-100 flex flex-col justify-between">
+                    <div className="flex items-center gap-2 text-gray-500 mb-3">
+                        <CreditCard className="w-4 h-4" />
+                        <span className="text-xs font-medium uppercase tracking-wider">Tổng thu (Gross)</span>
+                    </div>
+                    <p className="text-2xl font-semibold text-gray-900">
+                        {formatCurrency(metrics.grossRevenue)}
+                    </p>
+                </div>
+
+                <div className="bg-white p-5 rounded-xl border border-gray-100 flex flex-col justify-between">
+                    <div className="flex items-center gap-2 text-gray-500 mb-3">
+                        <Ticket className="w-4 h-4" />
+                        <span className="text-xs font-medium uppercase tracking-wider">Tiến độ Bán vé</span>
+                    </div>
+                    <div className="flex items-end gap-2">
+                        <p className="text-2xl font-semibold text-gray-900">
+                            {sellThroughRate}%
+                        </p>
+                        <span className="text-sm text-gray-400 mb-1">({metrics.totalTicketsSold}/{metrics.totalTicketsIssued})</span>
+                    </div>
+                </div>
+
+                <div className="bg-white p-5 rounded-xl border border-gray-100 flex flex-col justify-between">
+                    <div className="flex items-center gap-2 text-gray-500 mb-3">
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span className="text-xs font-medium uppercase tracking-wider">Tiến độ Check-in</span>
+                    </div>
+                    <div className="flex items-end gap-2">
+                        <p className="text-2xl font-semibold text-gray-900">
+                            {attendanceRate}%
+                        </p>
+                        <span className="text-sm text-gray-400 mb-1">({metrics.checkedInTicketsCount} / {metrics.totalTicketsSold})</span>
+                    </div>
+                </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                {/* Sales Velocity Area Chart */}
+                <div className="lg:col-span-2 bg-white p-6 rounded-xl border border-gray-100">
+                    <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-wider mb-6">Tốc độ bán vé (30 ngày)</h3>
+                    <div className="h-72">
+                        <ResponsiveContainer width="100%" height="100%">
+                            <AreaChart data={salesVelocity} margin={{ top: 5, right: 0, left: -20, bottom: 0 }}>
+                                <defs>
+                                    <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.2} />
+                                        <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                                    </linearGradient>
+                                </defs>
+                                <XAxis 
+                                    dataKey="date" 
+                                    axisLine={false} 
+                                    tickLine={false} 
+                                    tick={{ fill: '#9ca3af', fontSize: 11 }} 
+                                    tickFormatter={(str) => {
+                                        const date = new Date(str);
+                                        return `${date.getDate()}/${date.getMonth() + 1}`;
+                                    }}
+                                />
+                                <YAxis 
+                                    axisLine={false} 
+                                    tickLine={false} 
+                                    tick={{ fill: '#9ca3af', fontSize: 11 }}
+                                    tickFormatter={(val) => val === 0 ? '0' : `${(val / 1000000).toFixed(1)}tr`}
+                                />
+                                <Tooltip 
+                                    formatter={(value) => [formatCurrency(value), "Doanh thu"]}
+                                    labelFormatter={(label) => formatDate(label)}
+                                    contentStyle={{ borderRadius: '8px', border: '1px solid #f3f4f6', boxShadow: 'none' }}
+                                />
+                                <Area 
+                                    type="monotone" 
+                                    dataKey="revenue" 
+                                    stroke="#3b82f6" 
+                                    strokeWidth={2} 
+                                    fillOpacity={1} 
+                                    fill="url(#colorRevenue)" 
+                                />
+                            </AreaChart>
+                        </ResponsiveContainer>
+                    </div>
+                </div>
+
+                {/* Ticket Class Distribution */}
+                <div className="bg-white p-6 rounded-xl border border-gray-100 flex flex-col">
+                    <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-wider mb-6">Phân bổ hạng vé</h3>
+                    <div className="flex-1">
+                        {ticketClassDistribution.length > 0 ? (
+                            <ResponsiveContainer width="100%" height="100%" minHeight={250}>
+                                <BarChart layout="vertical" data={ticketClassDistribution} margin={{ top: 0, right: 0, left: 20, bottom: 0 }}>
+                                    <XAxis type="number" hide />
+                                    <YAxis type="category" dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#4b5563', fontSize: 12 }} />
+                                    <Tooltip 
+                                        formatter={(value, name) => [value, name === 'sold' ? 'Đã bán' : 'Tổng vé']}
+                                        cursor={{fill: '#f9fafb'}}
+                                        contentStyle={{ borderRadius: '8px', border: '1px solid #f3f4f6' }}
+                                    />
+                                    <Bar dataKey="total" fill="#f3f4f6" radius={[0, 4, 4, 0]} barSize={20} />
+                                    <Bar dataKey="sold" fill="#8b5cf6" radius={[0, 4, 4, 0]} barSize={20} />
+                                </BarChart>
+                            </ResponsiveContainer>
+                        ) : (
+                            <div className="flex items-center justify-center h-full text-sm text-gray-400">Không có dữ liệu hạng vé</div>
+                        )}
+                    </div>
+                </div>
+            </div>
+
+            {/* Recent Orders */}
+            <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
+                <div className="p-5 border-b border-gray-100 flex justify-between items-center">
+                    <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-wider">Đơn hàng mới nhất</h3>
+                </div>
+                <div className="overflow-x-auto">
+                    <table className="w-full text-left text-sm text-gray-600">
+                        <thead className="bg-gray-50/50 text-xs text-gray-500 font-medium">
+                            <tr>
+                                <th className="px-5 py-3 font-medium">Khách hàng</th>
+                                <th className="px-5 py-3 font-medium">Ngày mua</th>
+                                <th className="px-5 py-3 font-medium text-right">Tổng tiền</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                            {recentOrders.length > 0 ? (
+                                recentOrders.map((order) => (
+                                    <tr key={order._id} className="hover:bg-gray-50/50 transition-colors">
+                                        <td className="px-5 py-3">
+                                            <div className="font-medium text-gray-900">{order.userId?.full_name}</div>
+                                            <div className="text-xs text-gray-500">{order.userId?.email}</div>
+                                        </td>
+                                        <td className="px-5 py-3">
+                                            {formatDate(order.createdAt)}
+                                        </td>
+                                        <td className="px-5 py-3 text-right font-medium text-gray-900">
+                                            {formatCurrency(order.finalAmount)}
+                                        </td>
+                                    </tr>
+                                ))
+                            ) : (
+                                <tr>
+                                    <td colSpan="3" className="px-5 py-8 text-center text-gray-400 text-sm">
+                                        Chưa có đơn hàng nào
+                                    </td>
+                                </tr>
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    );
+}

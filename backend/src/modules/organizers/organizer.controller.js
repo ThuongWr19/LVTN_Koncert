@@ -1,6 +1,7 @@
 import { Organization, OrganizerMember, OrganizerRequest, PendingOrgInvite } from "./organizer.model.js";
 import { User } from "../users/user.model.js";
 import { Ticket } from "../tickets/ticket.model.js";
+import { Order } from "../orders/order.model.js";
 import { sendInviteEmail, sendRemovalEmail } from "../../utils/utils.js";
 import { Notification } from "../notifications/notification.model.js";
 import { EventAssignment, Event } from "../events/event.model.js";
@@ -459,5 +460,156 @@ export const rejectInvite = async (req, res) => {
 		return res.status(200).json({ success: true, message: "Đã từ chối lời mời tham gia tổ chức." });
 	} catch (error) {
 		return res.status(500).json({ success: false, message: "Lỗi từ chối lời mời", error: error.message });
+	}
+};
+
+//[GET] /organizer/dashboard/stats
+export const getOrganizerDashboardStats = async (req, res) => {
+	try {
+		const { orgId } = req.organizer;
+
+		// 1. Lấy danh sách events của tổ chức
+		const events = await Event.find({ orgId }).select("_id name startTime status").sort({ startTime: 1 });
+		const eventIds = events.map((e) => e._id);
+
+		// 2. Phân tích Order (Doanh thu gộp, thuần)
+		const orderStats = await Order.aggregate([
+			{ $match: { eventId: { $in: eventIds }, status: "completed" } },
+			{
+				$group: {
+					_id: null,
+					totalGross: { $sum: "$finalAmount" },
+					totalPlatformFee: { $sum: "$platformFee" },
+					totalOrders: { $sum: 1 },
+				},
+			},
+		]);
+
+		const grossRevenue = orderStats[0]?.totalGross || 0;
+		const netRevenue = grossRevenue - (orderStats[0]?.totalPlatformFee || 0);
+
+		// 3. Phân tích Ticket (Vé đã bán, vé check-in, distribution)
+		const ticketStats = await Ticket.aggregate([
+			{ $match: { eventId: { $in: eventIds }, status: { $in: ["sold", "checked-in", "pending"] } } },
+			{
+				$group: {
+					_id: "$status",
+					count: { $sum: 1 }
+				}
+			}
+		]);
+
+		let totalTicketsSold = 0;
+		let checkedInTicketsCount = 0;
+		const ticketStatusDistribution = {
+			pending: 0,
+			sold: 0,
+			checkedIn: 0
+		};
+
+		ticketStats.forEach(stat => {
+			if (stat._id === "sold") {
+				totalTicketsSold += stat.count;
+				ticketStatusDistribution.sold += stat.count;
+			}
+			if (stat._id === "checked-in") {
+				totalTicketsSold += stat.count; // checked-in cũng tính là đã bán
+				checkedInTicketsCount += stat.count;
+				ticketStatusDistribution.checkedIn += stat.count;
+			}
+			if (stat._id === "pending") {
+				ticketStatusDistribution.pending += stat.count;
+			}
+		});
+
+		// 4. Đơn hàng gần nhất
+		const recentOrders = await Order.find({ eventId: { $in: eventIds }, status: "completed" })
+			.populate("eventId", "name")
+			.populate("userId", "full_name email")
+			.sort({ createdAt: -1 })
+			.limit(5);
+
+		// 5. Biểu đồ doanh thu 30 ngày
+		const thirtyDaysAgo = new Date();
+		thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+		const revenueByDayRaw = await Order.aggregate([
+			{
+				$match: {
+					eventId: { $in: eventIds },
+					status: "completed",
+					createdAt: { $gte: thirtyDaysAgo }
+				}
+			},
+			{
+				$group: {
+					_id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: "Asia/Ho_Chi_Minh" } },
+					gross: { $sum: "$finalAmount" },
+					net: { $sum: { $subtract: ["$finalAmount", "$platformFee"] } }
+				}
+			},
+			{ $sort: { _id: 1 } }
+		]);
+
+		const revenueByDay = [];
+		for (let i = 29; i >= 0; i--) {
+			const d = new Date();
+			d.setDate(d.getDate() - i);
+			const dateStr = d.toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }); 
+			const stat = revenueByDayRaw.find(r => r._id === dateStr);
+			revenueByDay.push({
+				date: dateStr,
+				gross: stat ? stat.gross : 0,
+				net: stat ? stat.net : 0
+			});
+		}
+
+		// 6. Top Sự kiện (Theo số vé bán được)
+		const topEventsRaw = await Ticket.aggregate([
+			{ $match: { eventId: { $in: eventIds }, status: { $in: ["sold", "checked-in"] } } },
+			{
+				$group: {
+					_id: "$eventId",
+					ticketsSold: { $sum: 1 }
+				}
+			},
+			{ $sort: { ticketsSold: -1 } },
+			{ $limit: 3 }
+		]);
+
+		const topEvents = topEventsRaw.map(t => {
+			const eventObj = events.find(e => e._id.toString() === t._id.toString());
+			return {
+				eventId: t._id,
+				name: eventObj ? eventObj.name : "Unknown",
+				ticketsSold: t.ticketsSold
+			};
+		});
+
+		// 7. Sự kiện sắp diễn ra & hoạt động
+		const now = new Date();
+		const upcomingEvents = events.filter(e => ["published", "ongoing"].includes(e.status) && new Date(e.startTime) > now).slice(0, 5);
+		const activeEventsCount = events.filter(e => ["published", "ongoing"].includes(e.status)).length;
+
+		return res.status(200).json({
+			success: true,
+			data: {
+				metrics: {
+					grossRevenue,
+					netRevenue,
+					totalTicketsSold,
+					checkedInTicketsCount,
+					activeEventsCount
+				},
+				ticketStatusDistribution,
+				recentOrders,
+				revenueByDay,
+				upcomingEvents,
+				topEvents
+			}
+		});
+
+	} catch (error) {
+		return res.status(500).json({ success: false, message: "Lỗi lấy thống kê dashboard", error: error.message });
 	}
 };

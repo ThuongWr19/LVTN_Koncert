@@ -313,7 +313,7 @@ const EventsPage = () => {
                                                 <Users size={16} />
                                             </button>
                                             <button
-                                                onClick={() => navigate(`/organizer/events/${event._id}/stats`)}
+                                                onClick={() => navigate(`/organizer/events/${event._id}/dashboard`)}
                                                 className="p-1.5 border border-gray-200 rounded-md text-gray-500 hover:text-[#2EB87E] hover:bg-emerald-50 hover:border-emerald-200 transition-colors"
                                                 title="Thống kê"
                                             >
