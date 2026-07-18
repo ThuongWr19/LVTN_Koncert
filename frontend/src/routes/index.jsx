@@ -34,6 +34,7 @@ import EventDetailPage from "../pages/Event/EventDetailPage.jsx";
 import SeatingChartPage from "../pages/Event/SeatingChartPage.jsx";
 import EventPromoCodesPage from "../pages/Organizer/EventPromoCodesPage.jsx";
 import EventGuestListPage from "../pages/Organizer/EventGuestListPage.jsx";
+import EventAttendeesPage from "../pages/Organizer/EventAttendeesPage.jsx";
 import SearchPage from "../pages/Search/SearchPage.jsx";
 import ArtistDetailPage from "../pages/Artist/ArtistDetailPage.jsx";
 import OrganizerDetailPage from "../pages/Organizer/OrganizerDetailPage.jsx";
@@ -101,6 +102,7 @@ export default function AppRoutes() {
                     <Route path="/organizer/events/:id/tickets" element={<EventTicketsPage />} />
                     <Route path="/organizer/events/:id/promo-codes" element={<EventPromoCodesPage />} />
                     <Route path="/organizer/events/:id/guest-list" element={<EventGuestListPage />} />
+                    <Route path="/organizer/events/:id/attendees" element={<EventAttendeesPage />} />
                     <Route path="staff" element={<StaffPage />} />
                     <Route path="finance" element={<FinancePage />} />
                 </Route>

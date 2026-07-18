@@ -345,3 +345,46 @@ export const sendRevokeGuestTicketEmail = async (to, eventName, guestName, reaso
 	}
 };
 
+export const sendTicketStatusEmail = async (to, eventName, guestName, isLocked, reason) => {
+	const subject = isLocked 
+        ? `[Quan trọng] Vé sự kiện ${eventName} của bạn đã bị khóa tạm thời`
+        : `Thông báo mở khóa vé sự kiện - ${eventName}`;
+	const title = isLocked ? "THÔNG BÁO KHÓA VÉ" : "THÔNG BÁO MỞ KHÓA VÉ";
+	const titleColor = isLocked ? "#DC2626" : "#1F7A54";
+
+	const html = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
+            <h2 style="color: ${titleColor}; text-align: center;">${title}</h2>
+            <h3>Kính gửi ${guestName},</h3>
+            <p>Ban tổ chức sự kiện <strong>${eventName}</strong> xin thông báo:</p>
+            ${isLocked 
+                ? `<p>Vé tham dự sự kiện của bạn <strong>đã bị khóa tạm thời</strong> do nghi ngờ vi phạm chính sách của chúng tôi.</p>
+                   <div style="background-color: #fef2f2; padding: 15px; border-radius: 8px; border-left: 4px solid #DC2626; margin: 20px 0;">
+                       <p style="margin: 0; color: #991b1b; font-size: 14px;"><strong>Lý do khóa:</strong></p>
+                       <p style="margin: 5px 0 0 0; color: #7f1d1d;">${reason}</p>
+                   </div>
+                   <p>Trong thời gian bị khóa, mã QR của bạn sẽ không thể sử dụng để Check-in. Xin vui lòng liên hệ ngay với Ban tổ chức nếu có sự nhầm lẫn.</p>`
+                : `<p>Sau quá trình rà soát, vé tham dự sự kiện của bạn <strong>đã được mở khóa</strong>.</p>
+                   <div style="background-color: #f0fdf4; padding: 15px; border-radius: 8px; border-left: 4px solid #1F7A54; margin: 20px 0;">
+                       <p style="margin: 0; color: #166534; font-size: 14px;"><strong>Lý do mở khóa:</strong></p>
+                       <p style="margin: 5px 0 0 0; color: #14532d;">${reason}</p>
+                   </div>
+                   <p>Giờ đây, bạn có thể tiếp tục sử dụng mã QR của mình để Check-in sự kiện như bình thường.</p>`
+            }
+            <p>Trân trọng,</p>
+            <hr style="margin-top: 30px; border: 0; border-top: 1px solid #eee;" />
+            <p style="color: #666; font-size: 12px; text-align: center;">Koncert - Nền tảng kiến tạo sự kiện</p>
+        </div>
+    `;
+
+	try {
+		await transporter.sendMail({
+			from: '"Koncert" <' + process.env.EMAIL_USER + '>',
+			to,
+			subject,
+			html,
+		});
+	} catch (error) {
+		console.error("Lỗi gửi email khóa/mở khóa vé:", error);
+	}
+};

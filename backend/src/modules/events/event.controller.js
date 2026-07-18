@@ -7,7 +7,7 @@ import { Artist } from "../artists/artist.model.js";
 import { OrganizerMember } from "../organizers/organizer.model.js";
 import mongoose from "mongoose";
 import { User } from "../users/user.model.js";
-import { sendGuestTicketEmail, sendRevokeGuestTicketEmail } from "../../utils/utils.js";
+import { sendGuestTicketEmail, sendRevokeGuestTicketEmail, sendTicketStatusEmail } from "../../utils/utils.js";
 import QRCode from "qrcode";
 
 //[GET] /organizer/events/
@@ -672,19 +672,20 @@ export const getEventDashboard = async (req, res) => {
 export const getEventAttendees = async (req, res) => {
     try {
         const { eventId } = req.params;
-        const { status, page = 1, limit = 20 } = req.query;
+        const { status } = req.query;
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 20;
         const skip = (page - 1) * limit;
 
         let query = { eventId };
         if (status) query.status = status;
 
-        const tickets = (
-            await Ticket.find(query)
-                .populate("orderItemId")
-                .populate("checkedInBy", "full_name")
-                .skip(skip)
-                .limit(limit)
-        ).sort({ issuedAt: -1 });
+        const tickets = await Ticket.find(query)
+            .populate("orderItemId")
+            .populate("checkedInBy", "full_name")
+            .sort({ issuedAt: -1 })
+            .skip(skip)
+            .limit(limit);
         const total = await Ticket.countDocuments(query);
         return res.status(200).json({ success: true, data: { tickets, total, page, limit } });
     } catch (error) {
@@ -717,7 +718,9 @@ export const lockTicket = async (req, res) => {
         const { reason } = req.body;
         if (!reason) return res.status(400).json({ success: false, message: "Cần lý do khóa vé." });
 
-        const ticket = await Ticket.findByIdAndUpdate(ticketId, { status: "locked" });
+        const ticket = await Ticket.findByIdAndUpdate(ticketId, { status: "locked" })
+            .populate("userId")
+            .populate("eventId");
         if (!ticket) return res.status(404).json({ success: false, message: "Vé không tồn tại." });
 
         await AuditLog.create({
@@ -728,9 +731,57 @@ export const lockTicket = async (req, res) => {
             reason: reason,
             severity: "warning",
         });
+
+        if (ticket.userId && ticket.userId.email) {
+            await sendTicketStatusEmail(
+                ticket.userId.email,
+                ticket.eventId.name,
+                ticket.userId.full_name,
+                true, // isLocked
+                reason
+            );
+        }
+
         return res.status(200).json({ success: true, message: "Khóa vé thành công." });
     } catch (error) {
         return res.status(500).json({ success: false, message: "Lỗi khoá vé", error: error.message });
+    }
+};
+
+//[PUT] /organizer/events/:eventId/tickets/:ticketId/unlock
+export const unlockTicket = async (req, res) => {
+    try {
+        const { ticketId } = req.params;
+        const { reason } = req.body;
+        if (!reason) return res.status(400).json({ success: false, message: "Cần lý do mở khóa vé." });
+
+        const ticket = await Ticket.findByIdAndUpdate(ticketId, { status: "active" })
+            .populate("userId")
+            .populate("eventId");
+        if (!ticket) return res.status(404).json({ success: false, message: "Vé không tồn tại." });
+
+        await AuditLog.create({
+            actor_id: req.userId,
+            action: "unlock_ticket",
+            target_type: "Ticket",
+            target_id: ticket._id,
+            reason: reason,
+            severity: "info",
+        });
+
+        if (ticket.userId && ticket.userId.email) {
+            await sendTicketStatusEmail(
+                ticket.userId.email,
+                ticket.eventId.name,
+                ticket.userId.full_name,
+                false, // isLocked
+                reason
+            );
+        }
+
+        return res.status(200).json({ success: true, message: "Mở khóa vé thành công." });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi mở khoá vé", error: error.message });
     }
 };
 
@@ -748,19 +799,48 @@ export const lockTicket = async (req, res) => {
 //[POST] /organizer/events/:eventId/publish
 export const publishEvent = async (req, res) => {
     try {
-        const ticketsCount = await TicketType.countDocuments({ eventId: req.params.eventId });
-        if (ticketsCount === 0)
-            return res.status(400).json({ success: false, message: "Cần ít nhất một hạng vé để phát hành." });
+        const eventId = req.params.eventId;
+        const { orgId } = req.organizer;
 
-        await Event.findByIdAndUpdate(req.params.eventId, { status: "pending", updatedAt: Date.now() });
+        const event = await Event.findOne({ _id: eventId, orgId });
+        if (!event) {
+            return res.status(404).json({ success: false, message: "Sự kiện không tồn tại hoặc bạn không có quyền thao tác." });
+        }
+
+        if (event.status !== "draft") {
+            return res.status(400).json({ success: false, message: "Chỉ có thể xuất bản sự kiện ở trạng thái Bản nháp." });
+        }
+
+        if (!event.imageUrl || !event.categoryId || !event.venueId) {
+            return res.status(400).json({ success: false, message: "Vui lòng cập nhật đầy đủ Ảnh bìa, Địa điểm và Danh mục trước khi xuất bản." });
+        }
+
+        const ticketTypes = await TicketType.find({ eventId });
+        if (ticketTypes.length === 0) {
+            return res.status(400).json({ success: false, message: "Cần ít nhất một hạng vé để phát hành." });
+        }
+
+        const hasSeatedTickets = ticketTypes.some(t => t.type === "seated");
+        if (hasSeatedTickets) {
+            const seatingChart = await SeatingChart.findOne({ eventId });
+            if (!seatingChart) {
+                return res.status(400).json({ success: false, message: "Sự kiện có hạng vé có ghế ngồi (seated) nên bắt buộc phải thiết lập Sơ đồ ghế trước khi xuất bản." });
+            }
+        }
+
+        event.status = "pending";
+        event.updatedAt = Date.now();
+        await event.save();
+
         await AuditLog.create({
             actor_id: req.userId,
             action: "publish_event",
             target_type: "Event",
-            target_id: req.params.eventId,
+            target_id: eventId,
             severity: "info",
         });
-        return res.status(200).json({ success: true, message: "Đã phát hành sự kiện." });
+
+        return res.status(200).json({ success: true, message: "Đã yêu cầu xuất bản sự kiện. Vui lòng chờ Ban quản trị phê duyệt." });
     } catch (error) {
         return res.status(500).json({ success: false, message: "Lỗi phát hành sự kiện.", error: error.message });
     }
@@ -1163,5 +1243,35 @@ export const deleteGuest = async (req, res) => {
         return res.status(200).json({ success: true, message: "Xóa khách mời thành công" });
     } catch (error) {
         return res.status(500).json({ success: false, message: "Lỗi xóa khách mời", error: error.message });
+    }
+};
+
+//[POST] /organizer/events/:eventId/revoke-publish
+export const revokePublishRequest = async (req, res) => {
+    try {
+        const { eventId } = req.params;
+        const orgId = req.userId;
+
+        const event = await Event.findOne({ _id: eventId, orgId });
+        if (!event) return res.status(404).json({ success: false, message: "Không tìm thấy sự kiện hoặc không có quyền thao tác." });
+
+        if (event.status !== "pending") {
+            return res.status(400).json({ success: false, message: "Chỉ có thể rút yêu cầu xuất bản khi sự kiện đang ở trạng thái chờ duyệt." });
+        }
+
+        event.status = "draft";
+        event.updatedAt = Date.now();
+        await event.save();
+
+        await AuditLog.create({
+            actor_id: req.userId,
+            action: "revoke_publish_request",
+            target_type: "Event",
+            target_id: event._id,
+        });
+
+        return res.status(200).json({ success: true, message: "Đã rút lại yêu cầu xuất bản sự kiện thành công." });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi hệ thống khi rút yêu cầu xuất bản", error: error.message });
     }
 };

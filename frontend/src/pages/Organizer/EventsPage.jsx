@@ -12,7 +12,8 @@ import {
     Loader2,
     Trash2,
     Tag,
-    Gift
+    Gift,
+    Users
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
@@ -50,6 +51,7 @@ const EventsPage = () => {
     const itemsPerPage = 5;
 
     const [confirmPublish, setConfirmPublish] = useState({ isOpen: false, eventId: null });
+    const [confirmRevoke, setConfirmRevoke] = useState({ isOpen: false, eventId: null });
     const [confirmDelete, setConfirmDelete] = useState({ isOpen: false, eventId: null });
 
     const fetchEvents = async () => {
@@ -82,6 +84,21 @@ const EventsPage = () => {
             toast.error(error.response?.data?.message || "Không thể xuất bản sự kiện");
         } finally {
             setConfirmPublish({ isOpen: false, eventId: null });
+        }
+    };
+
+    const handleRevokePublish = async () => {
+        if (!confirmRevoke.eventId) return;
+        try {
+            const response = await eventService.revokePublishRequest(confirmRevoke.eventId);
+            if (response.data.success) {
+                toast.success("Đã rút yêu cầu xuất bản thành công!");
+                fetchEvents();
+            }
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Không thể rút yêu cầu xuất bản");
+        } finally {
+            setConfirmRevoke({ isOpen: false, eventId: null });
         }
     };
 
@@ -250,19 +267,28 @@ const EventsPage = () => {
                                             </div>
                                         </div>
 
-                                        <div className="flex items-center gap-2 mt-4">
+                                        <div className="flex flex-wrap items-center gap-2 mt-4">
                                             {event.status === "draft" && (
                                                 <button
                                                     onClick={() => setConfirmPublish({ isOpen: true, eventId: event._id })}
-                                                    className="flex-1 py-1.5 border border-gray-200 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-900 transition-colors"
+                                                    className="flex-[1_0_auto] px-2 py-1.5 whitespace-nowrap border border-gray-200 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-900 transition-colors"
                                                     title="Xuất bản sự kiện"
                                                 >
                                                     Xuất bản
                                                 </button>
                                             )}
+                                            {event.status === "pending" && (
+                                                <button
+                                                    onClick={() => setConfirmRevoke({ isOpen: true, eventId: event._id })}
+                                                    className="flex-[1_0_auto] px-2 py-1.5 whitespace-nowrap border border-amber-200 rounded-md text-sm font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 transition-colors"
+                                                    title="Rút lại yêu cầu duyệt"
+                                                >
+                                                    Rút yêu cầu
+                                                </button>
+                                            )}
                                             <button
                                                 onClick={() => navigate(`/organizer/events/${event._id}/tickets`)}
-                                                className="flex-1 py-1.5 border border-gray-200 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-900 transition-colors"
+                                                className="flex-[1_0_auto] px-2 py-1.5 whitespace-nowrap border border-gray-200 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-900 transition-colors"
                                             >
                                                 Quản lý vé
                                             </button>
@@ -278,6 +304,13 @@ const EventsPage = () => {
                                                 title="Khách mời VIP"
                                             >
                                                 <Gift size={16} />
+                                            </button>
+                                            <button
+                                                onClick={() => navigate(`/organizer/events/${event._id}/attendees`)}
+                                                className="p-1.5 border border-gray-200 rounded-md text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 hover:border-indigo-200 transition-colors"
+                                                title="Danh sách vé"
+                                            >
+                                                <Users size={16} />
                                             </button>
                                             <button
                                                 onClick={() => navigate(`/organizer/events/${event._id}/stats`)}
@@ -341,6 +374,14 @@ const EventsPage = () => {
                 message="Bạn có chắc chắn muốn xuất bản sự kiện này không? Sự kiện sẽ được công khai ngay lập tức. (Cần có ít nhất 1 hạng vé)"
                 confirmText="Xuất bản"
                 isDanger={false}
+            />
+
+            <ConfirmModal
+                isOpen={confirmRevoke.isOpen}
+                onClose={() => setConfirmRevoke({ isOpen: false, eventId: null })}
+                onConfirm={handleRevokePublish}
+                title="Rút yêu cầu xuất bản"
+                message="Bạn có chắc chắn muốn rút lại yêu cầu xuất bản sự kiện này không? Trạng thái sự kiện sẽ chuyển về Bản nháp và Quản trị viên sẽ không duyệt sự kiện này nữa."
             />
 
             <ConfirmModal

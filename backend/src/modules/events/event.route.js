@@ -23,6 +23,7 @@ import {
     getEventDashboard,
     getEventAttendees,
     lockTicket,
+    unlockTicket,
     publishEvent,
     cancelEventByBTC,
     mapTicketsToSections,
@@ -33,7 +34,8 @@ import {
     deleteDraftEvent,
     getPublicPromoCodes,
     validatePromoCode,
-    collectPromoCode
+    collectPromoCode,
+    revokePublishRequest
 } from "./event.controller.js";
 import { role, checkEventPermission } from "../../middleware/role.js";
 import { uploadEvent } from "../../middleware/upload.middleware.js";
@@ -82,8 +84,10 @@ router.delete("/:eventId/guest-list/:guestId", verifyToken, checkEventPermission
 router.get("/:eventId/dashboard", verifyToken, checkEventPermission("manager"), getEventDashboard);
 router.get("/:eventId/attendees", verifyToken, checkEventPermission("manager"), getEventAttendees);
 router.put("/:eventId/tickets/:ticketId/lock", verifyToken, checkEventPermission("manager"), lockTicket);
+router.put("/:eventId/tickets/:ticketId/unlock", verifyToken, checkEventPermission("manager"), unlockTicket);
 
 router.post("/:eventId/publish", verifyToken, checkEventPermission("manager"), publishEvent);
+router.post("/:eventId/revoke-publish", verifyToken, checkEventPermission("manager"), revokePublishRequest);
 router.post("/:eventId/cancel", verifyToken, checkEventPermission("owner"), cancelEventByBTC);
 router.delete("/:eventId/draft", verifyToken, checkEventPermission("owner"), deleteDraftEvent);
 router.post("/:eventId/seating/mapping", verifyToken, checkEventPermission("manager"), mapTicketsToSections);

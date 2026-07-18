@@ -379,8 +379,12 @@ const EventApprovalPage = () => {
 
 									<div>
 										<h5 className="font-semibold text-gray-800 mb-2">Mô tả sự kiện</h5>
-										<div className="text-sm text-gray-600 bg-white border border-gray-200 rounded-lg p-4 max-h-40 overflow-y-auto whitespace-pre-line">
-											{selectedEvent.raw?.description || "Không có mô tả."}
+										<div className="text-sm text-gray-600 bg-white border border-gray-200 rounded-lg p-4 max-h-60 overflow-y-auto">
+											{selectedEvent.raw?.description ? (
+												<div dangerouslySetInnerHTML={{ __html: selectedEvent.raw.description }} />
+											) : (
+												"Không có mô tả."
+											)}
 										</div>
 									</div>
 

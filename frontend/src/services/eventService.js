@@ -10,6 +10,7 @@ const eventService = {
 	getCategories: () => axiosInstance.get("/categories"),
 	getVenues: (params) => axiosInstance.get("/venues", { params }),
 	publishEvent: (eventId) => axiosInstance.post(`/events/${eventId}/publish`),
+	revokePublishRequest: (eventId) => axiosInstance.post(`/events/${eventId}/revoke-publish`),
 	getEventById: (id) => axiosInstance.get(`/events/${id}`),
 	updateEvent: (id, formData) =>
 		axiosInstance.put(`/events/${id}`, formData, {
@@ -40,6 +41,11 @@ const eventService = {
 	revokeGuestTicket: (eventId, guestId, reason) => axiosInstance.post(`/events/${eventId}/guest-list/${guestId}/revoke`, { reason }),
 	resendGuestTicket: (eventId, guestId) => axiosInstance.post(`/events/${eventId}/guest-list/${guestId}/resend`),
 	deleteGuest: (eventId, guestId) => axiosInstance.delete(`/events/${eventId}/guest-list/${guestId}`),
+
+	// Quản lý vé
+	getEventAttendees: (eventId, params) => axiosInstance.get(`/events/${eventId}/attendees`, { params }),
+	lockTicket: (eventId, ticketId, reason) => axiosInstance.put(`/events/${eventId}/tickets/${ticketId}/lock`, { reason }),
+	unlockTicket: (eventId, ticketId, reason) => axiosInstance.put(`/events/${eventId}/tickets/${ticketId}/unlock`, { reason }),
 };
 
 export default eventService;
