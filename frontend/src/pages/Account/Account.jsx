@@ -7,6 +7,7 @@ import TicketsContent from "./components/TicketsContent";
 import ArtistFollowContent from "./components/ArtistFollowContent";
 import TransactionContent from "./components/TransactionContent";
 import NotificationsContent from "./components/NotificationsContent";
+import WalletContent from "./components/WalletContent";
 import userServices from "../../services/userServices";
 
 const AccountPage = () => {
@@ -19,7 +20,7 @@ const AccountPage = () => {
 	useEffect(() => {
 		const params = new URLSearchParams(location.search);
 		const tab = params.get("tab");
-		const validTabs = ["profile", "tickets", "artists-follow", "transactions", "notifications"];
+		const validTabs = ["profile", "tickets", "artists-follow", "transactions", "notifications", "wallet"];
 
 		if (tab && validTabs.includes(tab)) setActiveTabId(tab);
 	}, [location.search]);
@@ -109,6 +110,8 @@ const AccountPage = () => {
 				return <TransactionContent />;
 			case "notifications":
 				return <NotificationsContent />;
+			case "wallet":
+				return <WalletContent user={userProfile} refreshProfile={fetchProfile} />;
 			default:
 				return (
 					<ProfileContent

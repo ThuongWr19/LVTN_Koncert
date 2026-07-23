@@ -26,7 +26,35 @@ orderSchema.pre("save", async function (next) {
         const random = Math.random().toString(36).substring(2, 6).toUpperCase();
         this.paymentCode = `KNC${this._id.toString().slice(-6).toUpperCase()}${timestamp}${random}`;
     }
-    next;
+    next();
+});
+
+const resaleOrderSchema = new mongoose.Schema(
+    {
+        buyerId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+        ticketTransferId: { type: mongoose.Schema.Types.ObjectId, ref: "TicketTransfer", required: true },
+        amount: { type: Number, required: true, min: 0 },
+        platformFee: { type: Number, default: 0 },
+        sellerAmount: { type: Number, required: true },
+        status: {
+            type: String,
+            enum: ["pending", "processing", "completed", "failed", "cancelled"],
+            default: "pending",
+        },
+        paymentMethod: { type: String, enum: ["sepay"], required: true },
+        paymentCode: { type: String, unique: true, sparse: true },
+    },
+    { timestamps: true },
+);
+
+resaleOrderSchema.pre("save", async function (next) {
+    if (this.paymentMethod === "sepay" && !this.paymentCode) {
+        const timestamp = Date.now();
+        const random = Math.random().toString(36).substring(2, 6).toUpperCase();
+        this.paymentCode = `REKNC${this._id.toString().slice(-6).toUpperCase()}${timestamp}${random}`;
+    }
+    next();
 });
 
 export const Order = mongoose.model("Order", orderSchema);
+export const ResaleOrder = mongoose.model("ResaleOrder", resaleOrderSchema);

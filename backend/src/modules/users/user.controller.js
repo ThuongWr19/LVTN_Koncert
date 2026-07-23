@@ -1,5 +1,8 @@
 import bcrypt from "bcryptjs";
-import { User } from "./user.model.js";
+import { User, WalletTransaction } from "./user.model.js";
+import { Review, Event } from "../events/event.model.js";
+import { Ticket } from "../tickets/ticket.model.js";
+import { WithdrawalRequest } from "../payments/payment.model.js";
 import { FollowArtist } from "../artists/artist.model.js";
 import { FollowOrganization } from "../organizers/organizer.model.js";
 import { transporter } from "../../utils/utils.js";
@@ -273,13 +276,6 @@ export const addEventReview = async (req, res) => {
 			return res.status(400).json({ success: false, message: "Vui lòng cung cấp số sao đánh giá và nội dung bình luận." });
 		}
 
-		// Optional: We could check if user has bought a ticket for this event
-		// const { Order } = await import("../orders/order.model.js");
-		// const hasBought = await Order.findOne({ userId, eventId, paymentStatus: "paid" });
-		// if (!hasBought) return res.status(403).json({ success: false, message: "Bạn chỉ có thể đánh giá sự kiện khi đã từng mua vé." });
-		
-		const { Review, Event } = await import("../events/event.model.js");
-		
 		const event = await Event.findById(eventId);
 		if (!event) {
 			return res.status(404).json({ success: false, message: "Sự kiện không tồn tại." });
@@ -290,7 +286,6 @@ export const addEventReview = async (req, res) => {
 			return res.status(400).json({ success: false, message: "Chỉ có thể đánh giá sau khi sự kiện đã kết thúc." });
 		}
 
-		const { Ticket } = await import("../tickets/ticket.model.js");
 		const hasTicket = await Ticket.findOne({ eventId, userId, status: { $in: ["active", "checked_in"] } });
 		if (!hasTicket) {
 			return res.status(403).json({ success: false, message: "Bạn chỉ có thể đánh giá những sự kiện đã tham gia hoặc đã mua vé." });
@@ -317,14 +312,13 @@ export const getMyEventReview = async (req, res) => {
 		const { eventId } = req.params;
 		const userId = req.user.userId;
 		
-		const { Review, Event } = await import("../events/event.model.js");
+
 		const existingReview = await Review.findOne({ eventId, userId });
 		
 		const event = await Event.findById(eventId);
 		const now = new Date();
 		const isCompleted = event && (new Date(event.endDate) <= now || event.status === "completed");
 		
-		const { Ticket } = await import("../tickets/ticket.model.js");
 		const hasTicket = await Ticket.findOne({ eventId, userId, status: { $in: ["active", "checked_in"] } });
 		
 		let canReview = true;
@@ -338,6 +332,89 @@ export const getMyEventReview = async (req, res) => {
 		}
 		
 		return res.status(200).json({ success: true, data: existingReview, canReview, reason });
+	} catch (error) {
+		return res.status(500).json({ success: false, message: error.message });
+	}
+};
+
+// [GET] /api/users/wallet
+export const getWallet = async (req, res) => {
+	try {
+		const userId = req.user.userId;
+		const user = await User.findById(userId).select("walletBalance bankInfo");
+		if (!user) return res.status(404).json({ success: false, message: "User not found" });
+
+		const transactions = await WalletTransaction.find({ userId }).sort({ createdAt: -1 });
+
+		return res.status(200).json({ success: true, balance: user.walletBalance, bankInfo: user.bankInfo, transactions });
+	} catch (error) {
+		return res.status(500).json({ success: false, message: error.message });
+	}
+};
+
+// [PUT] /api/users/wallet/bank
+export const updateBankInfo = async (req, res) => {
+	try {
+		const userId = req.user.userId;
+		const { bankName, accountName, accountNumber } = req.body;
+
+		const user = await User.findById(userId);
+		if (!user) return res.status(404).json({ success: false, message: "User not found" });
+
+		user.bankInfo = { bankName, accountName, accountNumber };
+		await user.save();
+
+		return res.status(200).json({ success: true, message: "Cập nhật thông tin ngân hàng thành công", bankInfo: user.bankInfo });
+	} catch (error) {
+		return res.status(500).json({ success: false, message: error.message });
+	}
+};
+
+// [POST] /api/users/wallet/withdraw
+export const requestWithdrawal = async (req, res) => {
+	try {
+		const userId = req.user.userId;
+		const { amount } = req.body;
+
+
+		const user = await User.findById(userId);
+		if (!user) return res.status(404).json({ success: false, message: "User not found" });
+
+		if (!user.bankInfo || !user.bankInfo.bankName || !user.bankInfo.accountNumber) {
+			return res.status(400).json({ success: false, message: "Vui lòng cập nhật thông tin ngân hàng trước khi rút tiền" });
+		}
+
+		if (amount < 100000) {
+			return res.status(400).json({ success: false, message: "Số tiền rút tối thiểu là 100.000 VNĐ" });
+		}
+
+		if (user.walletBalance < amount) {
+			return res.status(400).json({ success: false, message: "Số dư ví không đủ" });
+		}
+
+		
+		user.walletBalance -= amount;
+		await user.save();
+
+		const withdrawal = await WithdrawalRequest.create({
+			userId,
+			amount,
+			bankName: user.bankInfo.bankName,
+			accountNumber: user.bankInfo.accountNumber,
+			accountName: user.bankInfo.accountName,
+			status: "pending",
+		});
+
+		await WalletTransaction.create({
+			userId,
+			amount,
+			type: "withdrawal",
+			status: "pending",
+			description: `Yêu cầu rút tiền về tài khoản ${user.bankInfo.bankName} - ${user.bankInfo.accountNumber}`,
+			referenceId: withdrawal._id,
+		});
+
+		return res.status(200).json({ success: true, message: "Tạo yêu cầu rút tiền thành công. Vui lòng chờ admin duyệt." });
 	} catch (error) {
 		return res.status(500).json({ success: false, message: error.message });
 	}

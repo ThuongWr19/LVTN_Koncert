@@ -207,6 +207,13 @@ export const approveOrganizerRequest = async (req, res) => {
                 .json({ success: false, message: "Tài khoản này đã được duyệt làm ban tổ chức từ trước." });
         }
 
+        if (request.taxCode) {
+            const existingOrg = await Organization.findOne({ taxCode: request.taxCode });
+            if (existingOrg) {
+                return res.status(400).json({ success: false, message: "Mã số thuế hoặc CMND/CCCD này đã tồn tại trên hệ thống." });
+            }
+        }
+
         const organization = await Organization.create({
             name: request.orgName,
             taxCode: request.taxCode,
@@ -440,22 +447,27 @@ export const toggleLockOrganization = async (req, res) => {
         organization.status = targetStatus;
         await organization.save({ session });
 
-        let affectedEventsCount = 0;
-
-        if (lock) {
-            const updateResult = await Event.updateMany(
-                { orgId: organization._id, status: "published" },
-                {
-                    $set: {
-                        status: "locked",
-                        lockedBy: req.user.userId,
-                        lockedReason: reason || "Tổ chức quản lý bị khóa bởi hệ thống.",
-                    },
-                },
-                { session },
-            );
-            affectedEventsCount = updateResult.modifiedCount;
-        }
+        const updateResult = await Event.updateMany(
+            {
+                orgId: organization._id,
+                status: lock ? "published" : "locked",
+                ...(lock ? {} : { lockedReason: { $regex: /^Tổ chức bị khóa:/ } }),
+            },
+            lock
+                ? {
+                      $set: {
+                          status: "locked",
+                          lockedBy: req.user.userId,
+                          lockedReason: `Tổ chức bị khóa: ${reason || "Vi phạm chính sách hệ thống"}`,
+                      },
+                  }
+                : {
+                      $set: { status: "published" },
+                      $unset: { lockedBy: "", lockedReason: "" },
+                  },
+            { session }
+        );
+        const affectedEventsCount = updateResult.modifiedCount;
         await AuditLog.create(
             [
                 {
@@ -858,6 +870,13 @@ export const deleteCategory = async (req, res) => {
                 .json({ success: false, message: "Không thể xóa! Đang có địa điểm sử dụng danh mục này." });
         }
 
+        const eventInUse = await Event.findOne({ categoryId: id });
+        if (eventInUse) {
+            return res
+                .status(400)
+                .json({ success: false, message: "Không thể xóa! Đang có sự kiện sử dụng danh mục này." });
+        }
+
         await Category.findByIdAndDelete(id);
         return res.status(200).json({ success: true, message: "Xóa thành công" });
     } catch (error) {
@@ -1143,6 +1162,8 @@ export const updatePlatformFee = async (req, res) => {
             }
         } else if (applyTo === "all") {
             targetType = "all";
+        } else if (applyTo === "resale") {
+            targetType = "resale";
         } else {
             throw new Error("Trường applyTo không hợp lệ.");
         }

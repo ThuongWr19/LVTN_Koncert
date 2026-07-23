@@ -1,4 +1,4 @@
-import { User, Ticket, BookUser, ScrollText, Bell } from "lucide-react";
+import { User, Ticket, BookUser, ScrollText, Bell, Wallet } from "lucide-react";
 import { useState, useEffect } from "react";
 import notificationService from "../../../services/notificationService";
 
@@ -36,6 +36,11 @@ const Sidebar = ({ activeTabId, onTabChange }) => {
 			icon: User,
 		},
 		{
+			id: "wallet",
+			label: "Ví của tôi",
+			icon: Wallet,
+		},
+		{
 			id: "tickets",
 			label: "Danh sách vé",
 			icon: Ticket,
@@ -47,7 +52,7 @@ const Sidebar = ({ activeTabId, onTabChange }) => {
 		},
 		{
 			id: "transactions",
-			label: "Lịch sử giao dịch",
+			label: "Lịch sử mua vé",
 			icon: ScrollText,
 		},
 		{

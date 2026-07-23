@@ -23,10 +23,14 @@ const ticketTransferSchema = new mongoose.Schema({
 	toUserId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
 	transferType: { type: String, enum: ["gift", "resale"], required: true },
 	salePrice: Number,
-	status: { type: String, enum: ["pending", "accepted", "rejected", "cancelled"], default: "pending" },
+	status: { type: String, enum: ["pending", "accepted", "rejected", "cancelled", "expired"], default: "pending" },
 	requestedAt: { type: Date, default: Date.now },
 	completedAt: Date,
+	createdAt: { type: Date, default: Date.now },
 });
+
+
+ticketTransferSchema.index({ status: 1, createdAt: 1 });
 
 const ticketHistorySchema = new mongoose.Schema({
 	ticketId: { type: mongoose.Schema.Types.ObjectId, ref: "Ticket", required: true },

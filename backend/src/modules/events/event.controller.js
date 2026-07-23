@@ -781,7 +781,7 @@ export const getEventDashboard = async (req, res) => {
 export const getEventAttendees = async (req, res) => {
     try {
         const { eventId } = req.params;
-        const { status } = req.query;
+        const { status, search } = req.query;
         const page = parseInt(req.query.page) || 1;
         const limit = parseInt(req.query.limit) || 20;
         const skip = (page - 1) * limit;
@@ -789,7 +789,21 @@ export const getEventAttendees = async (req, res) => {
         let query = { eventId };
         if (status) query.status = status;
 
+        if (search) {
+            const searchRegex = new RegExp(search, "i");
+            const matchedUsers = await User.find({
+                $or: [{ email: searchRegex }, { phone: searchRegex }, { full_name: searchRegex }]
+            }).select("_id");
+            const userIds = matchedUsers.map((u) => u._id);
+
+            query.$or = [
+                { ticketCode: searchRegex },
+                { userId: { $in: userIds } }
+            ];
+        }
+
         const tickets = await Ticket.find(query)
+            .populate("userId", "email phone full_name")
             .populate("orderItemId")
             .populate("checkedInBy", "full_name")
             .sort({ issuedAt: -1 })

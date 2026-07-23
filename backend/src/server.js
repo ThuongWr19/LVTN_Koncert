@@ -60,6 +60,9 @@ app.use((err, req, res, next) => {
 
 import { startOrderCronJob } from "./cron/orderCron.js";
 import { startImageCleanupCronJob } from "./cron/imageCleanupCron.js";
+import { startResaleCronJob } from "./cron/resaleCron.js";
+import { startSeatCronJob } from "./cron/seatCron.js";
+import { startTransferCronJob } from "./cron/transferCron.js";
 import http from "http";
 import { Server } from "socket.io";
 import { setupSocketHandlers } from "./socket.js";
@@ -78,5 +81,8 @@ connectDB().then(() => {
 
         startOrderCronJob();
         startImageCleanupCronJob();
+        startResaleCronJob();
+        startSeatCronJob();
+        startTransferCronJob();
     });
 });

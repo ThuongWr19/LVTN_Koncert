@@ -74,6 +74,24 @@ const NotificationsContent = () => {
 		}
 	};
 
+	const handleDeleteNotification = async (id) => {
+		try {
+			await notificationService.deleteNotification(id);
+			setNotifications((prev) => {
+				const notif = prev.find((n) => n._id === id);
+				if (notif && !notif.isRead) {
+					setUnreadCount((count) => Math.max(0, count - 1));
+					window.dispatchEvent(new CustomEvent("notification-read"));
+				}
+				return prev.filter((n) => n._id !== id);
+			});
+			toast.success("Đã xoá thông báo");
+		} catch (error) {
+			console.error("Lỗi xoá thông báo", error);
+			toast.error("Không thể xoá thông báo");
+		}
+	};
+
 	const handleAcceptInvite = async (orgId, notifId) => {
 		setIsProcessing(true);
 		try {
@@ -373,14 +391,22 @@ const NotificationsContent = () => {
 									</p>
 								</div>
 
-								{!notif.isRead && (
+								<div className="flex flex-col gap-2 shrink-0">
+									{!notif.isRead && (
+										<button
+											onClick={() => handleMarkAsRead(notif._id)}
+											className="shrink-0 flex items-center justify-center w-10 h-10 text-[#1F7A54] bg-emerald-100/50 hover:bg-[#1F7A54] hover:text-white rounded-full transition-all duration-300 shadow-sm"
+											title="Đánh dấu đã đọc">
+											<Check className="w-5 h-5" />
+										</button>
+									)}
 									<button
-										onClick={() => handleMarkAsRead(notif._id)}
-										className="shrink-0 flex items-center justify-center w-10 h-10 text-[#1F7A54] bg-emerald-100/50 hover:bg-[#1F7A54] hover:text-white rounded-full transition-all duration-300 shadow-sm"
-										title="Đánh dấu đã đọc">
-										<Check className="w-5 h-5" />
+										onClick={() => handleDeleteNotification(notif._id)}
+										className="shrink-0 flex items-center justify-center w-10 h-10 text-red-500 bg-red-50 hover:bg-red-500 hover:text-white rounded-full transition-all duration-300 shadow-sm"
+										title="Xoá thông báo">
+										<X className="w-5 h-5" />
 									</button>
-								)}
+								</div>
 							</div>
 						</div>
 					))}

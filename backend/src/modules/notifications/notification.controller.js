@@ -84,3 +84,15 @@ export const testNotification = async (req, res) => {
 		});
 	}
 };
+
+// [DELETE] /api/notifications/:id
+export const deleteNotification = async (req, res) => {
+	try {
+		const notification = await Notification.findOneAndDelete({ _id: req.params.id, userId: req.userId });
+		if (!notification) return res.status(404).json({ success: false, message: "Không tìm thấy thông báo" });
+		
+		return res.status(200).json({ success: true, message: "Đã xoá thông báo" });
+	} catch (error) {
+		return res.status(500).json({ success: false, message: "Lỗi server", error: error.message });
+	}
+};
