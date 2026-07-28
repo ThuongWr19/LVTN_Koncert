@@ -2,8 +2,16 @@ import mongoose from "mongoose";
 import { User } from "../users/user.model.js";
 import { Organization, OrganizerMember, OrganizerRequest } from "../organizers/organizer.model.js";
 import { AuditLog, Venue, SystemSetting, Category, PlatformFee } from "./admin.model.js";
-import { transporter } from "../../utils/utils.js";
-import { Event, EventArtist } from "../events/event.model.js";
+import {
+    sendOrganizerApprovalEmail,
+    sendOrganizerRejectionEmail,
+    sendOrganizerLockStatusEmail,
+    sendFollowerNewEventEmail,
+    sendEventApprovalStatusEmail,
+    sendEventLockStatusEmail,
+    sendEventCancellationStatusEmail,
+} from "../../utils/utils.js";
+import { Event, EventArtist, TicketType, SeatingChart } from "../events/event.model.js";
 import { FollowArtist } from "../artists/artist.model.js";
 import { createNotification } from "../notifications/notification.controller.js";
 
@@ -137,6 +145,9 @@ export const toggleLockUser = async (req, res) => {
         if (!user) {
             return res.status(404).json({ success: false, message: "Không tìm thấy người dùng này trong hệ thống." });
         }
+        if (lock && !reason) {
+            return res.status(400).json({ success: false, message: "Vui lòng cung cấp lý do khóa tài khoản." });
+        }
         if (user.role === "admin") {
             return res.status(400).json({ success: false, message: "Không thể khóa tài khoản Admin." });
         }
@@ -204,13 +215,13 @@ export const approveOrganizerRequest = async (req, res) => {
         if (request.status !== "pending") {
             return res
                 .status(400)
-                .json({ success: false, message: "Tài khoản này đã được duyệt làm ban tổ chức từ trước." });
+                .json({ success: false, message: "Yêu cầu đã được xử lý trước đó." });
         }
 
         if (request.taxCode) {
             const existingOrg = await Organization.findOne({ taxCode: request.taxCode });
             if (existingOrg) {
-                return res.status(400).json({ success: false, message: "Mã số thuế hoặc CMND/CCCD này đã tồn tại trên hệ thống." });
+                return res.status(409).json({ success: false, message: "CCCD hoặc Mã số thuế đã được đăng ký bởi Tổ chức khác" });
             }
         }
 
@@ -236,6 +247,15 @@ export const approveOrganizerRequest = async (req, res) => {
         request.orgId = organization._id;
         await request.save();
 
+        await AuditLog.create({
+            actor_id: req.user.userId,
+            action: "approve_organizer_request",
+            target_type: "OrganizerRequest",
+            target_id: request._id,
+            reason: "Duyệt tổ chức",
+            severity: "info",
+        });
+
         await createNotification(
             request.userId._id,
             "Yêu cầu đăng ký Ban tổ chức được phê duyệt",
@@ -244,26 +264,7 @@ export const approveOrganizerRequest = async (req, res) => {
             { orgId: organization._id, requestId: request._id },
         );
 
-        const mailOptions = {
-            from: `"Koncert" <${process.env.EMAIL_USER}>`,
-            to: request.userId.email,
-            subject: "Yêu cầu đăng ký Ban tổ chức của bạn đã được phê duyệt - Koncert",
-            html: `
-				<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
-					<h2 style="color: #1F7A54; text-align: center;">KONCERT</h2>
-					<h3>Xin chào ${request.userId.full_name},</h3>
-					<p>Yêu cầu thiết lập Ban tổ chức cho <strong>${request.orgName}</strong> của bạn đã được Admin phê duyệt thành công.</p>
-					<p>Hiện tại bạn đã trở thành <strong>Chủ sở hữu (Owner)</strong> của tổ chức này trên hệ thống Koncert và có quyền kiến tạo sự kiện, quản lý nhân sự.</p>
-					<p>Vui lòng đăng nhập lại tài khoản của bạn để trải nghiệm các tính năng dành riêng cho Ban tổ chức.</p>
-					<hr style="margin-top: 30px; border: 0; border-top: 1px solid #eee;" />
-					<p style="color: #666; font-size: 12px; text-align: center;">Koncert - Nền tảng kiến tạo sự kiện trực tuyến</p>
-				</div>
-			`,
-        };
-
-        transporter.sendMail(mailOptions).catch((err) => {
-            console.error("Lỗi khi gửi email phê duyệt tổ chức:", err);
-        });
+        sendOrganizerApprovalEmail(request.userId.email, request.userId.full_name, request.orgName);
 
         return res.status(200).json({ success: true, data: { orgId: organization._id } });
     } catch (error) {
@@ -286,7 +287,7 @@ export const rejectOrganizerRequest = async (req, res) => {
         if (request.status !== "pending") {
             return res
                 .status(400)
-                .json({ success: false, message: "Tài khoản này đã được duyệt làm ban tổ chức từ trước." });
+                .json({ success: false, message: "Yêu cầu đã được xử lý trước đó." });
         }
 
         request.status = "rejected";
@@ -310,28 +311,7 @@ export const rejectOrganizerRequest = async (req, res) => {
             { requestId: request._id },
         );
 
-        const mailOptions = {
-            from: `"Koncert" <${process.env.EMAIL_USER}>`,
-            to: request.userId.email,
-            subject: "Thông báo kết quả đăng ký thiết lập Ban tổ chức - Koncert",
-            html: `
-				<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
-					<h2 style="color: #DC2626; text-align: center;">KONCERT</h2>
-					<h3>Xin chào ${request.userId.full_name},</h3>
-					<p>Chúng tôi rất tiếc phải thông báo yêu cầu đăng ký Ban tổ chức cho đơn vị <strong>${request.orgName}</strong> của bạn không được phê duyệt thành công.</p>
-					<p style="background-color: #fef2f2; border-left: 4px solid #ef4444; padding: 10px; color: #991b1b;">
-						<strong>Lý do từ chối:</strong> ${reason}
-					</p>
-					<p>Nếu bạn có bất kỳ thắc mắc nào hoặc muốn cập nhật lại thông tin hồ sơ pháp lý, vui lòng liên hệ với bộ phận CSKH để được hỗ trợ.</p>
-					<hr style="margin-top: 30px; border: 0; border-top: 1px solid #eee;" />
-					<p style="color: #666; font-size: 12px; text-align: center;">Koncert - Nền tảng kiến tạo sự kiện trực tuyến</p>
-				</div>
-			`,
-        };
-
-        transporter.sendMail(mailOptions).catch((err) => {
-            console.error("Lỗi khi gửi email từ chối tổ chức:", err);
-        });
+        sendOrganizerRejectionEmail(request.userId.email, request.userId.full_name, request.orgName, reason);
 
         return res.status(200).json({ success: true, message: "Đã từ chối yêu cầu" });
     } catch (error) {
@@ -434,6 +414,12 @@ export const toggleLockOrganization = async (req, res) => {
                 .json({ success: false, message: "Trường 'lock' bắt buộc phải là kiểu dữ liệu true hoặc false." });
         }
 
+        if (lock && !reason) {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(400).json({ success: false, message: "Vui lòng nhập lý do đình chỉ tổ chức." });
+        }
+
         const organization = await Organization.findById(orgId).session(session);
         if (!organization) {
             await session.abortTransaction();
@@ -482,8 +468,18 @@ export const toggleLockOrganization = async (req, res) => {
             ],
             { session },
         );
+
+        const ownerMember = await OrganizerMember.findOne({ orgId: organization._id, role: "owner" })
+            .populate("userId", "full_name email")
+            .session(session);
+
         await session.commitTransaction();
         session.endSession();
+
+        if (ownerMember && ownerMember.userId && ownerMember.userId.email) {
+            sendOrganizerLockStatusEmail(ownerMember.userId.email, ownerMember.userId.full_name, organization.name, lock, reason);
+        }
+
         return res
             .status(200)
             .json({
@@ -575,6 +571,29 @@ export const approveEvent = async (req, res) => {
                 .json({ success: false, message: "Sự kiện không ở trạng thái chờ duyệt, không thể thao tác." });
         }
 
+        if (approved) {
+            const ticketTypes = await TicketType.find({ eventId: event._id }).session(session);
+            if (!ticketTypes || ticketTypes.length === 0) {
+                await session.abortTransaction();
+                session.endSession();
+                return res.status(400).json({
+                    success: false,
+                    message: "Sự kiện chưa được thiết lập Hạng vé. Vui lòng yêu cầu Ban tổ chức thiết lập ít nhất 1 hạng vé trước khi duyệt xuất bản.",
+                });
+            }
+
+            const seatingChart = await SeatingChart.findOne({ eventId: event._id }).session(session);
+            const hasSeatedTicket = ticketTypes.some((t) => t.type === "seated");
+            if (hasSeatedTicket && !seatingChart) {
+                await session.abortTransaction();
+                session.endSession();
+                return res.status(400).json({
+                    success: false,
+                    message: "Sự kiện có hạng vé ngồi (seated) nhưng chưa thiết lập Sơ đồ ghế. Vui lòng hoàn thiện sơ đồ ghế trước khi duyệt xuất bản.",
+                });
+            }
+        }
+
         const oldStatus = event.status;
         const targetStatus = approved ? "published" : "draft";
         if (!approved) {
@@ -622,26 +641,9 @@ export const approveEvent = async (req, res) => {
                     await Promise.all(notifyPromises);
 
                     const followers = await User.find({ _id: { $in: uniqueUserIds } }).select("email full_name");
-                    const emailPromises = followers.map((user) => {
-                        return transporter.sendMail({
-                            from: `"Koncert" <${process.env.EMAIL_USER}>`,
-                            to: user.email,
-                            subject: `[Koncert] Nghệ sĩ bạn yêu thích vừa có sự kiện mới!`,
-                            html: `
-                                <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
-                                    <h2 style="color: #059669; text-align: center;">KONCERT</h2>
-                                    <h3>Xin chào ${user.full_name},</h3>
-                                    <p>Nghệ sĩ bạn đang theo dõi vừa tham gia sự kiện mới : <strong>${event.name}</strong>.</p>
-                                    <p>Sự kiện đã chính thức được mở bán trên nền tảng Koncert. Đừng bỏ lỡ cơ hội gặp gỡ thần tượng của bạn!</p>
-                                    <div style="text-align: center; margin: 30px 0;">
-                                        <a href="${process.env.FRONTEND_URL || 'http://localhost:5173'}/events/${event._id}" style="background-color: #2EB87E; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold;">Xem ngay</a>
-                                    </div>
-                                    <hr style="margin-top: 30px; border: 0; border-top: 1px solid #eee;" />
-                                    <p style="color: #6b7280; font-size: 12px; text-align: center;">Bạn nhận được email này vì bạn đang theo dõi nghệ sĩ trên nền tảng Koncert.</p>
-                                </div>
-                            `
-                        });
-                    });
+                    const emailPromises = followers.map((user) => 
+                        sendFollowerNewEventEmail(user.email, user.full_name, event.name, event._id)
+                    );
                     await Promise.allSettled(emailPromises);
                 }
             } catch (err) {
@@ -650,34 +652,7 @@ export const approveEvent = async (req, res) => {
         }
 
         if (event.createdBy?.email) {
-            const subject = approved
-                ? `[Koncert] Chúc mừng! Sự kiện "${event.name}" đã được phê duyệt`
-                : `[Koncert] Yêu cầu duyệt sự kiện "${event.name}" bị từ chối`;
-
-            const htmlContent = approved
-                ? `<p>Sự kiện <strong>${event.name}</strong> của bạn đã được Admin kiểm duyệt thành công và hiện đang hiển thị (published) trên hệ thống.</p>
-                   <p>Chúc sự kiện của bạn diễn ra thành công tốt đẹp!</p>`
-                : `<p>Yêu cầu kiểm duyệt nội dung cho sự kiện <strong>${event.name}</strong> của bạn không được Admin thông qua.</p>
-                   <p style="background-color: #fef2f2; border-left: 4px solid #ef4444; padding: 10px; color: #991b1b;">
-                       <strong>Lý do từ chối:</strong> ${reason}
-                   </p>
-                   <p>Vui lòng đăng nhập vào hệ thống quản lý Ban tổ chức để cập nhật lại thông tin sự kiện và gửi lại yêu cầu phê duyệt mới.</p>`;
-
-            const mailOptions = {
-                from: `"Koncert" <${process.env.EMAIL_USER}>`,
-                to: event.createdBy.email,
-                subject,
-                html: `
-                    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
-                        <h2 style="color: ${approved ? "#059669" : "#DC2626"}; text-align: center;">KONCERT</h2>
-                        <h3>Xin chào ${event.createdBy.full_name},</h3>
-                        ${htmlContent}
-                        <hr style="margin-top: 30px; border: 0; border-top: 1px solid #eee;" />
-                        <p style="color: #666; font-size: 12px; text-align: center;">Koncert - Nền tảng kiến tạo sự kiện trực tuyến</p>
-                    </div>
-                `,
-            };
-            transporter.sendMail(mailOptions).catch((err) => console.error("Lỗi gửi mail kiểm duyệt sự kiện:", err));
+            sendEventApprovalStatusEmail(event.createdBy.email, event.createdBy.full_name, event.name, approved, reason);
         }
 
         return res
@@ -758,36 +733,144 @@ export const toggleLockEvent = async (req, res) => {
         await session.commitTransaction();
         session.endSession();
         if (event.createdBy?.email) {
-            const subject = lock
-                ? `[Koncert] CẢNH BÁO: Sự kiện "${event.name}" đã bị đình chỉ hoạt động`
-                : `[Koncert] THÔNG BÁO: Sự kiện "${event.name}" đã được mở khóa`;
-
-            const htmlContent = lock
-                ? `<p>Rất tiếc phải thông báo rằng sự kiện <strong>${event.name}</strong> của bạn đã bị Admin hệ thống đình chỉ hoạt động.</p>
-                   <p style="background-color: #fef2f2; border-left: 4px solid #ef4444; padding: 10px; color: #991b1b;">
-                       <strong>Lý do đình chỉ:</strong> ${reason}
-                   </p>
-                   <p>Khán giả sẽ không thể tiếp tục đặt vé cho sự kiện này. Vui lòng liên hệ với bộ phận hỗ trợ của Koncert để được giải quyết.</p>`
-                : `<p>Sự kiện <strong>${event.name}</strong> của bạn đã được Admin gỡ bỏ lệnh đình chỉ.</p>
-                   <p>Sự kiện hiện đã hoạt động bình thường trở lại trên nền tảng (published) và khán giả có thể tiếp tục mua vé.</p>`;
-
-            const mailOptions = {
-                from: `"Koncert" <${process.env.EMAIL_USER}>`,
-                to: event.createdBy.email,
-                subject,
-                html: `
-                    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
-                        <h2 style="color: ${lock ? "#DC2626" : "#059669"}; text-align: center;">KONCERT</h2>
-                        <h3>Xin chào ${event.createdBy.full_name},</h3>
-                        ${htmlContent}
-                        <hr style="margin-top: 30px; border: 0; border-top: 1px solid #eee;" />
-                        <p style="color: #666; font-size: 12px; text-align: center;">Koncert - Nền tảng kiến tạo sự kiện trực tuyến</p>
-                    </div>
-                `,
-            };
-            transporter.sendMail(mailOptions).catch((err) => console.error("Lỗi gửi mail lock sự kiện:", err));
+            sendEventLockStatusEmail(event.createdBy.email, event.createdBy.full_name, event.name, lock, reason);
         }
-        return res.status(200).json({ success: true, message: lock ? "Đã đình chỉ sự kiện" : "Đã mở khóa sự kiện" });
+        return res.status(200).json({ success: true, message: lock ? "Đã đình chỉ sự kiện" : "Mở khóa sự kiện thành công" });
+    } catch (error) {
+        if (session.inTransaction()) await session.abortTransaction();
+        session.endSession();
+        return res.status(500).json({ success: false, message: "Lỗi server:", error: error.message });
+    }
+};
+
+// [POST] /api/admin/events/:eventId/cancellation/reject
+export const rejectEventCancellation = async (req, res) => {
+    const { eventId } = req.params;
+    const { reason } = req.body;
+
+    if (!reason || reason.trim() === "") {
+        return res.status(400).json({ success: false, message: "Vui lòng cung cấp lý do từ chối yêu cầu hủy." });
+    }
+
+    const session = await mongoose.startSession();
+    session.startTransaction();
+
+    try {
+        const event = await Event.findById(eventId).populate("createdBy").session(session);
+        if (!event) {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(404).json({ success: false, message: "Không tìm thấy sự kiện." });
+        }
+
+        if (event.status !== "pending_cancellation") {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(400).json({ success: false, message: "Sự kiện không ở trạng thái chờ duyệt hủy." });
+        }
+
+        const oldStatus = event.status;
+        event.status = "published";
+        event.cancellationReason = undefined;
+        await event.save({ session });
+
+        await AuditLog.create(
+            [
+                {
+                    actor_id: req.user.userId,
+                    action: "reject_event_cancellation",
+                    target_type: "Event",
+                    target_id: event._id,
+                    reason: reason,
+                    severity: "warning",
+                    details: { old_status: oldStatus, target_status: "published" },
+                },
+            ],
+            { session },
+        );
+
+        await session.commitTransaction();
+        session.endSession();
+
+        if (event.createdBy?._id) {
+            await createNotification(
+                event.createdBy._id,
+                "Yêu cầu hủy sự kiện bị từ chối",
+                `Yêu cầu hủy sự kiện "${event.name}" của bạn đã bị từ chối. Lý do: ${reason}`,
+                "system",
+                { eventId: event._id },
+            );
+        }
+
+        if (event.createdBy?.email) {
+            sendEventCancellationStatusEmail(event.createdBy.email, event.createdBy.full_name, event.name, false, reason);
+        }
+
+        return res.status(200).json({ success: true, message: "Đã từ chối hủy" });
+    } catch (error) {
+        if (session.inTransaction()) await session.abortTransaction();
+        session.endSession();
+        return res.status(500).json({ success: false, message: "Lỗi server:", error: error.message });
+    }
+};
+
+// [POST] /api/admin/events/:eventId/cancellation/approve
+export const approveEventCancellation = async (req, res) => {
+    const { eventId } = req.params;
+
+    const session = await mongoose.startSession();
+    session.startTransaction();
+
+    try {
+        const event = await Event.findById(eventId).populate("createdBy").session(session);
+        if (!event) {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(404).json({ success: false, message: "Không tìm thấy sự kiện." });
+        }
+
+        if (event.status !== "pending_cancellation") {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(400).json({ success: false, message: "Sự kiện không ở trạng thái chờ duyệt hủy." });
+        }
+
+        const oldStatus = event.status;
+        event.status = "cancelled";
+        await event.save({ session });
+
+        await AuditLog.create(
+            [
+                {
+                    actor_id: req.user.userId,
+                    action: "approve_event_cancellation",
+                    target_type: "Event",
+                    target_id: event._id,
+                    severity: "critical",
+                    details: { old_status: oldStatus, target_status: "cancelled" },
+                },
+            ],
+            { session },
+        );
+
+        await session.commitTransaction();
+        session.endSession();
+
+        if (event.createdBy?._id) {
+            await createNotification(
+                event.createdBy._id,
+                "Yêu cầu hủy sự kiện đã được chấp thuận",
+                `Yêu cầu hủy sự kiện "${event.name}" của bạn đã được phê duyệt. Sự kiện chính thức bị hủy.`,
+                "system",
+                { eventId: event._id },
+            );
+        }
+
+        if (event.createdBy?.email) {
+            sendEventCancellationStatusEmail(event.createdBy.email, event.createdBy.full_name, event.name, true, "");
+        }
+
+        return res.status(200).json({ success: true, message: "Đã phê duyệt hủy sự kiện thành công." });
     } catch (error) {
         if (session.inTransaction()) await session.abortTransaction();
         session.endSession();
@@ -1028,7 +1111,7 @@ export const updateVenue = async (req, res) => {
 
         await venue.save();
 
-        return res.status(200).json({ success: true, message: "Đã cập nhật" });
+        return res.status(200).json({ success: true, message: "Đã lưu sơ đồ sân khấu thành công" });
     } catch (error) {
         return res.status(500).json({ success: false, message: "Lỗi server:", error: error.message });
     }

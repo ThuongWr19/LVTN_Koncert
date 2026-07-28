@@ -18,7 +18,7 @@ export const createOrder = async (req, res) => {
             session.endSession();
             return res.status(400).json({ success: false, message: "Thiếu thông tin đơn hàng" });
         }
-        
+
         const now = new Date();
         const ticketTypeChecks = new Map();
         let computedTotalAmount = 0;
@@ -87,10 +87,10 @@ export const createOrder = async (req, res) => {
 
             const itemPrice = ticketType.price;
             computedTotalAmount += itemPrice * item.quantity;
-            
+
             ticketType.quantity -= item.quantity;
             await ticketType.save({ session });
-            
+
             item.unitPrice = itemPrice;
         }
 
@@ -98,11 +98,11 @@ export const createOrder = async (req, res) => {
         let platformFeeValue = 0;
 
         let feeConfig = await PlatformFee.findOne({ targetType: "event", eventId: eventId }).session(session);
-        
+
         if (!feeConfig && event && event.orgId) {
             feeConfig = await PlatformFee.findOne({ targetType: "organization", orgId: event.orgId }).session(session);
         }
-        
+
         if (!feeConfig) {
             feeConfig = await PlatformFee.findOne({ targetType: "all" }).session(session);
         }
@@ -185,15 +185,15 @@ export const createOrder = async (req, res) => {
 
         const finalAmount = computedTotalAmount - discountAmount;
 
-        const order = new Order({ 
-            userId, 
-            eventId, 
-            totalAmount: computedTotalAmount, 
+        const order = new Order({
+            userId,
+            eventId,
+            totalAmount: computedTotalAmount,
             discountAmount,
-            platformFee: platformFeeValue, 
-            finalAmount, 
-            paymentMethod, 
-            status: "pending" 
+            platformFee: platformFeeValue,
+            finalAmount,
+            paymentMethod,
+            status: "pending"
         });
         await order.save({ session });
 
@@ -218,13 +218,13 @@ export const createOrder = async (req, res) => {
                 subTotal: item.quantity * item.unitPrice,
             });
             await orderItem.save({ session });
-            
+
             if (item.seatIds && item.seatIds.length > 0) {
                 const { Seat } = await import("../events/event.model.js");
                 const seats = await Seat.find({ _id: { $in: item.seatIds } }).session(session);
                 const unavailableSeat = seats.find(s => {
-                    if (s.status === "available") return false; 
-                    if (s.status === "held" && s.heldBy && s.heldBy.toString() === userId.toString()) return false; 
+                    if (s.status === "available") return false;
+                    if (s.status === "held" && s.heldBy && s.heldBy.toString() === userId.toString()) return false;
                     return true;
                 });
                 if (unavailableSeat) {
@@ -246,16 +246,16 @@ export const createOrder = async (req, res) => {
                         return (a.label || "").localeCompare(b.label || "");
                     });
 
-                    let rowString = ""; 
+                    let rowString = "";
                     for (const s of rowSeats) {
                         const isBeingPurchased = item.seatIds.includes(s._id.toString());
                         const seatStatus = s.status || "available";
-                        const isOccupied = 
-                            isBeingPurchased || 
-                            seatStatus === "sold" || 
-                            seatStatus === "reserved" || 
+                        const isOccupied =
+                            isBeingPurchased ||
+                            seatStatus === "sold" ||
+                            seatStatus === "reserved" ||
                             seatStatus === "unavailable" ||
-                            (seatStatus === "held" && !isBeingPurchased); 
+                            (seatStatus === "held" && !isBeingPurchased);
 
                         rowString += isOccupied ? "1" : "0";
                     }
@@ -267,7 +267,7 @@ export const createOrder = async (req, res) => {
 
                 await Seat.updateMany(
                     { _id: { $in: item.seatIds } },
-                    { $set: { status: "held" } }, 
+                    { $set: { status: "held" } },
                     { session }
                 );
             }
@@ -280,11 +280,11 @@ export const createOrder = async (req, res) => {
             const bankAccount = process.env.SEPAY_BANK_ACCOUNT;
             const bankName = process.env.SEPAY_BANK_NAME;
             const qrUrl = `https://qr.sepay.vn/img?acc=${bankAccount}&bank=${bankName}&amount=${order.finalAmount}&des=${order.paymentCode}`;
-            
+
             const { SystemSetting } = await import("../admin/admin.model.js");
             const settings = await SystemSetting.findOne({});
             const ticketHoldTime = settings?.ticketHoldTime || 10;
-            
+
             return res
                 .status(201)
                 .json({
@@ -358,11 +358,11 @@ export const getOrderDetail = async (req, res) => {
             const bankAccount = process.env.SEPAY_BANK_ACCOUNT;
             const bankName = process.env.SEPAY_BANK_NAME;
             const qrUrl = `https://qr.sepay.vn/img?acc=${bankAccount}&bank=${bankName}&amount=${order.finalAmount}&des=${order.paymentCode}`;
-            
+
             const { SystemSetting } = await import("../admin/admin.model.js");
             const settings = await SystemSetting.findOne({});
             const ticketHoldTime = settings?.ticketHoldTime || 10;
-            
+
             paymentInfo = {
                 qrCodeUrl: qrUrl,
                 bankAccount,
@@ -427,7 +427,7 @@ export const cancelOrder = async (req, res) => {
             if (item.seatIds && item.seatIds.length > 0) {
                 seatIdsToRelease = seatIdsToRelease.concat(item.seatIds);
             }
-            
+
             await TicketType.findByIdAndUpdate(item.ticketTypeId, {
                 $inc: { quantity: item.quantity }
             });
@@ -450,4 +450,3 @@ export const cancelOrder = async (req, res) => {
         return res.status(500).json({ success: false, message: "Lỗi khi huỷ đơn hàng" });
     }
 };
-    

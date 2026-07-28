@@ -5,7 +5,7 @@ import { Ticket } from "../tickets/ticket.model.js";
 import { WithdrawalRequest } from "../payments/payment.model.js";
 import { FollowArtist } from "../artists/artist.model.js";
 import { FollowOrganization } from "../organizers/organizer.model.js";
-import { transporter } from "../../utils/utils.js";
+import { sendPasswordChangeEmail } from "../../utils/utils.js";
 
 //[GET] /api/users/me
 export const getMe = async (req, res) => {
@@ -143,24 +143,7 @@ export const changePassword = async (req, res) => {
 		user.password = hashedPassword;
 		await user.save();
 
-		const mailOptions = {
-			from: `"Koncert" <${process.env.EMAIL_USER}>`,
-			to: user.email,
-			subject: "Thông báo thay đổi mật khẩu - Koncert",
-			html: `
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; line-height: 1.5;">
-          <h2>Xin chào ${user.full_name},</h2>
-          <p>Mật khẩu tài khoản Koncert của bạn vừa được thay đổi thành công vào lúc ${new Date().toLocaleString("vi-VN")}.</p>
-          <p style="color: red;">Nếu bạn <strong>KHÔNG</strong> thực hiện yêu cầu này, vui lòng liên hệ với bộ phận hỗ trợ của chúng tôi ngay lập tức để bảo vệ tài khoản.</p>
-          <hr />
-          <p style="color: #666; font-size: 12px;">Koncert - Đặt vé sự kiện trực tuyến</p>
-        </div>
-      `,
-		};
-
-		transporter.sendMail(mailOptions).catch((err) => {
-			console.error("Lỗi khi gửi email thông báo đổi mật khẩu:", err);
-		});
+		sendPasswordChangeEmail(user.email, user.full_name);
 
 		return res.status(200).json({
 			message: "Đổi mật khẩu thành công",
