@@ -40,8 +40,12 @@ const Navbar = () => {
             }
         };
         fetchUnreadCount();
-        const interval = setInterval(() => { if (isMounted) fetchUnreadCount(); }, 30000);
-        const handleNotificationRead = () => { if (isMounted) fetchUnreadCount(); };
+        const interval = setInterval(() => {
+            if (isMounted) fetchUnreadCount();
+        }, 30000);
+        const handleNotificationRead = () => {
+            if (isMounted) fetchUnreadCount();
+        };
         window.addEventListener("notification-read", handleNotificationRead);
         return () => {
             isMounted = false;
@@ -88,10 +92,18 @@ const Navbar = () => {
     return (
         <nav className="sticky top-0 z-50 w-full bg-[#0a1913]/95 backdrop-blur-xl border-b border-white/5 font-sans transition-all duration-300 shadow-sm">
             <div className="max-w-7xl mx-auto px-4 md:px-8 h-20 flex items-center justify-between gap-6">
-
-                <Link to="/" className="text-2xl font-black tracking-widest text-white flex-shrink-0 flex items-center gap-3 group">
-
+                <Link
+                    to="/"
+                    className="text-2xl font-black tracking-widest text-white shrink-0 flex items-center gap-3 group"
+                >
                     <span className="hidden sm:block group-hover:text-emerald-100 transition-colors">KONCERT</span>
+                </Link>
+
+                <Link
+                    to="/resale"
+                    className="hidden lg:flex items-center justify-center bg-linear-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white text-sm font-bold py-2 px-5 rounded-full transition-all shadow-lg hover:shadow-emerald-500/25 hover:-translate-y-0.5 border border-emerald-400/20"
+                >
+                    Sàn chuyển nhượng
                 </Link>
 
                 <form onSubmit={handleSearch} className="flex-1 max-w-xl hidden md:flex items-center group relative">
@@ -113,7 +125,7 @@ const Navbar = () => {
                     </button>
                 </form>
 
-                <div className="flex items-center justify-end gap-3 sm:gap-4 flex-shrink-0">
+                <div className="flex items-center justify-end gap-3 sm:gap-4 shrink-0">
                     {isAuthenticated ? (
                         <>
                             <Link
@@ -122,7 +134,7 @@ const Navbar = () => {
                             >
                                 <Bell className="w-5 h-5 text-gray-300 group-hover:text-white transition-colors" />
                                 {unreadCount > 0 && (
-                                    <span className="absolute top-0 right-0 translate-x-1/4 -translate-y-1/4 bg-red-500 text-white text-[10px] font-black rounded-full min-w-[20px] h-[20px] flex items-center justify-center border-2 border-[#0a1913] shadow-sm">
+                                    <span className="absolute top-0 right-0 translate-x-1/4 -translate-y-1/4 bg-red-500 text-white text-[10px] font-black rounded-full min-w-5 h-5 flex items-center justify-center border-2 border-[#0a1913] shadow-sm">
                                         {unreadCount > 9 ? "9+" : unreadCount}
                                     </span>
                                 )}
@@ -141,13 +153,17 @@ const Navbar = () => {
                                     <span className="hidden sm:block text-sm font-semibold text-gray-200 group-hover:text-white transition-colors">
                                         {user?.full_name?.split(" ")[0] || user?.email?.split("@")[0] || "User"}
                                     </span>
-                                    <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform ${dropdownOpen ? "rotate-180" : ""}`} />
+                                    <ChevronDown
+                                        className={`w-4 h-4 text-gray-400 transition-transform ${dropdownOpen ? "rotate-180" : ""}`}
+                                    />
                                 </button>
 
                                 {dropdownOpen && (
                                     <div className="absolute right-0 mt-3 w-64 bg-white rounded-2xl shadow-2xl py-2 z-50 animate-in fade-in slide-in-from-top-4 border border-gray-100 ring-1 ring-black/5">
                                         <div className="px-5 py-3 border-b border-gray-100/80 mb-2">
-                                            <p className="text-xs text-gray-500 font-medium mb-0.5">Đăng nhập với tên</p>
+                                            <p className="text-xs text-gray-500 font-medium mb-0.5">
+                                                Đăng nhập với tên
+                                            </p>
                                             <p className="text-sm font-bold text-gray-900 truncate">{user?.email}</p>
                                         </div>
 
@@ -166,7 +182,8 @@ const Navbar = () => {
                                                 className="flex items-center gap-3 px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-emerald-50 hover:text-emerald-600 transition-colors"
                                                 onClick={() => setDropdownOpen(false)}
                                             >
-                                                <LayoutDashboard size={18} className="text-gray-400" /> Dashboard Organizer
+                                                <LayoutDashboard size={18} className="text-gray-400" /> Dashboard
+                                                Organizer
                                             </Link>
                                         )}
 
@@ -191,7 +208,11 @@ const Navbar = () => {
                                                 onClick={handleLogout}
                                                 className="flex items-center gap-3 px-5 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50 w-full text-left transition-colors group"
                                             >
-                                                <LogOut size={18} className="text-red-400 group-hover:text-red-600 transition-colors" /> Đăng xuất
+                                                <LogOut
+                                                    size={18}
+                                                    className="text-red-400 group-hover:text-red-600 transition-colors"
+                                                />{" "}
+                                                Đăng xuất
                                             </button>
                                         </div>
                                     </div>
@@ -210,7 +231,7 @@ const Navbar = () => {
 
                     {user?.role !== "organizer" && user?.role !== "admin" && (
                         <button
-                            className="hidden lg:flex items-center justify-center bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white text-sm font-bold py-2 px-5 rounded-full transition-all shadow-lg hover:shadow-emerald-500/25 hover:-translate-y-0.5 border border-emerald-400/20"
+                            className="hidden lg:flex items-center justify-center bg-linear-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white text-sm font-bold py-2 px-5 rounded-full transition-all shadow-lg hover:shadow-emerald-500/25 hover:-translate-y-0.5 border border-emerald-400/20"
                             onClick={() => navigate("/become")}
                         >
                             Đăng ký BTC
