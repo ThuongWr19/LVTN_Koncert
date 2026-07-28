@@ -8,6 +8,10 @@ const ticketService = {
 	acceptTicketTransfer: (transferId) => axiosInstance.post(`/tickets/transfers/${transferId}/accept`),
 	rejectTicketTransfer: (transferId) => axiosInstance.post(`/tickets/transfers/${transferId}/reject`),
 	mockBuyTicket: (data) => axiosInstance.post("/tickets/mock-buy", data),
+	listTicketForResale: (ticketId, salePrice) => axiosInstance.post(`/tickets/${ticketId}/resale`, { salePrice }),
+	getResaleTickets: (params) => axiosInstance.get("/tickets/resale/market", { params }),
+	buyResaleTicket: (transferId) => axiosInstance.post(`/tickets/resale/${transferId}/buy`),
+	
 };
 
 export default ticketService;

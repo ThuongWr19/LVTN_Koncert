@@ -73,7 +73,7 @@ const WalletContent = () => {
 				toast.success("Đã gửi yêu cầu rút tiền thành công!");
 				setShowWithdrawModal(false);
 				setWithdrawAmount("");
-				fetchWalletData(); // Refresh data
+				fetchWalletData();
 			}
 		} catch (error) {
 			toast.error(error.response?.data?.message || "Lỗi khi rút tiền");

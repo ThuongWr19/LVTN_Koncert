@@ -338,8 +338,6 @@ export const getEventReviews = async (req, res) => {
         const { eventId } = req.params;
         const { page = 1, limit = 10 } = req.query;
         const skip = (parseInt(page) - 1) * parseInt(limit);
-        
-        // Dynamic import to avoid circular dependency issues if any
         const { Review } = await import("../events/event.model.js");
         
         const reviews = await Review.find({ eventId })
