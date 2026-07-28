@@ -42,6 +42,7 @@ import OrganizerDetailPage from "../pages/Organizer/OrganizerDetailPage.jsx";
 import CheckoutPage from "../pages/Checkout/CheckoutPage.jsx";
 import PaymentSuccess from "../pages/Checkout/PaymentSuccess.jsx";
 import ArtistsOrganizersPage from "../pages/Artist/ArtistsOrganizersPage.jsx";
+import ResaleMartketPage from "../pages/Resale/ResaleMartketPage.jsx";
 
 export default function AppRoutes() {
     return (
@@ -116,6 +117,7 @@ export default function AppRoutes() {
             <Route path="/events/:id" element={<EventDetailPage />} />
             <Route path="/events/:id/seating-chart" element={<SeatingChartPage />} />
             <Route path="/artists/:id" element={<ArtistDetailPage />} />
+            <Route path="/resale" element={<ResaleMartketPage />} />
 
             {/* 404 */}
             <Route path="*" element={<NotFound />} />

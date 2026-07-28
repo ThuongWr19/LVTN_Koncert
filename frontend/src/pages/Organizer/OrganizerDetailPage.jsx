@@ -27,7 +27,7 @@ const OrganizerDetailPage = () => {
                     setOrganizer(res.data.data);
                     setEvents(res.data.data.events || []);
                 }
-                
+
                 if (isAuthenticated) {
                     try {
                         const followRes = await userServices.checkFollowOrganization(id);
@@ -46,7 +46,7 @@ const OrganizerDetailPage = () => {
         };
         fetchDetail();
         window.scrollTo(0, 0);
-    }, [id, navigate]);
+    }, [id, navigate, isAuthenticated]);
 
     if (loading)
         return (
@@ -70,11 +70,11 @@ const OrganizerDetailPage = () => {
             if (res.data.success) {
                 setIsFollowing(res.data.isFollowing);
                 toast.success(res.data.message);
-                setOrganizer(prev => ({
+                setOrganizer((prev) => ({
                     ...prev,
-                    followerCount: res.data.isFollowing 
-                        ? (prev.followerCount || 0) + 1 
-                        : Math.max(0, (prev.followerCount || 0) - 1)
+                    followerCount: res.data.isFollowing
+                        ? (prev.followerCount || 0) + 1
+                        : Math.max(0, (prev.followerCount || 0) - 1),
                 }));
             }
         } catch (error) {
@@ -143,16 +143,16 @@ const OrganizerDetailPage = () => {
                                 <span className="inline-block bg-[#1F7A54]/10 text-[#1F7A54] text-xs font-black px-3.5 py-1.5 rounded-full uppercase tracking-widest mb-4">
                                     Ban tổ chức
                                 </span>
-                                
+
                                 <p className="text-sm text-gray-500 font-bold mb-8">
                                     {organizer.followerCount || 0} người theo dõi
                                 </p>
 
-                                <button 
+                                <button
                                     onClick={handleFollow}
                                     disabled={followLoading}
                                     className={`w-full font-black py-4 rounded-2xl transition-all duration-300 shadow-[0_8px_30px_rgb(31,122,84,0.3)] hover:-translate-y-1 flex items-center justify-center gap-2 text-lg ${
-                                        isFollowing 
+                                        isFollowing
                                             ? "bg-gray-100 text-gray-700 hover:bg-gray-200 hover:shadow-none"
                                             : "bg-[#1F7A54] hover:bg-[#155A3E] text-white hover:shadow-[0_8px_30px_rgb(31,122,84,0.5)]"
                                     } ${followLoading ? "opacity-70 cursor-not-allowed" : ""}`}
