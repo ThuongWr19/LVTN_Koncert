@@ -2,7 +2,6 @@ import { useState, useEffect } from "react";
 import { Search, Lock, Unlock, X, Eye } from "lucide-react";
 import { adminService } from "../../services/adminService";
 import { formatDate } from "../../utils/formatters";
-import { USER_ROLES } from "../../utils/constants";
 
 const UserManagementPage = () => {
 	const [users, setUsers] = useState([]);
@@ -14,12 +13,6 @@ const UserManagementPage = () => {
 	const [lockReason, setLockReason] = useState("");
 	const [error, setError] = useState(null);
 	const [detailModalOpen, setDetailModalOpen] = useState(false);
-
-	const roleDisplay = {
-		[USER_ROLES.CUSTOMER]: "Khách",
-		[USER_ROLES.ORGANIZER]: "BTC",
-		[USER_ROLES.ADMIN]: "Admin",
-	};
 
 	useEffect(() => {
 		const fetchUsers = async () => {
@@ -59,7 +52,7 @@ const UserManagementPage = () => {
 
 	const filteredUsers = users.filter((user) => {
 		const matchesSearch = user.name.toLowerCase().includes(searchTerm.toLowerCase()) || user.email.toLowerCase().includes(searchTerm.toLowerCase());
-		const matchesRole = roleDisplay[user.role];
+		const matchesRole = roleFilter === "All" || user.role === roleFilter;
 		const matchesStatus = statusFilter === "All" || user.status === statusFilter;
 		return matchesSearch && matchesRole && matchesStatus;
 	});

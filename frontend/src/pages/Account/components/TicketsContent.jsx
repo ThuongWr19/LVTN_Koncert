@@ -14,7 +14,7 @@ const TicketsContent = () => {
 
 	const [searchTerm, setSearchTerm] = useState("");
 	const [debouncedSearch, setDebouncedSearch] = useState("");
-	const [statusFilter, setStatusFilter] = useState("all"); // 'all', 'active', 'checked_in', 'cancelled', 'transferred'
+	const [statusFilter, setStatusFilter] = useState("all"); // 'all', 'active', 'checked_in', 'cancelled', 'pending_refund', 'transferred'
 	const [currentPage, setCurrentPage] = useState(1);
 	const [totalPages, setTotalPages] = useState(1);
 	const [viewMode, setViewMode] = useState("card");
@@ -268,6 +268,7 @@ const TicketsContent = () => {
 						{ key: "active", label: "Hợp lệ" },
 						{ key: "checked_in", label: "Đã dùng" },
 						{ key: "cancelled", label: "Đã hủy" },
+						{ key: "pending_refund", label: "Chờ hoàn" },
 						{ key: "transferred", label: "Đang tặng" },
 					].map((tab) => (
 						<button
@@ -374,8 +375,10 @@ const TicketsContent = () => {
 																	? "Hợp lệ"
 																	: ticket.status === "transferred"
 																		? "Đang tặng"
-																		: ticket.status === "cancelled"
-																			? "Đã hủy"
+																		: ticket.status === "pending_refund"
+																			? "Chờ hoàn"
+																			: ticket.status === "cancelled"
+																				? "Đã hủy"
 																			: "Đã dùng"}
 															</span>
 														</div>
@@ -439,8 +442,10 @@ const TicketsContent = () => {
 																		? "Hợp lệ"
 																		: ticket.status === "transferred"
 																			? "Đang tặng"
-																			: ticket.status === "cancelled"
-																				? "Đã hủy"
+																			: ticket.status === "pending_refund"
+																				? "Chờ hoàn"
+																				: ticket.status === "cancelled"
+																					? "Đã hủy"
 																				: "Đã dùng"}
 																</span>
 															</td>

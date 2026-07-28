@@ -1,9 +1,10 @@
 import crypto from "crypto";
-import { Order } from "../orders/order.model.js";
+import { Order, ResaleOrder } from "../orders/order.model.js";
 import { Payment } from "./payment.model.js";
 import { OrderItem } from "../orders/orderItem.model.js";
-import { Ticket } from "../tickets/ticket.model.js";
+import { Ticket, TicketTransfer, TicketHistory } from "../tickets/ticket.model.js";
 import { TicketType } from "../events/event.model.js";
+import { User, WalletTransaction } from "../users/user.model.js";
 import QRCode from "qrcode";
 
 const SECRET_KEY = process.env.SEPAY_WEBHOOK_SECRET;
@@ -80,17 +81,26 @@ export const sepayWebhook = async (req, res) => {
     const { id: transactionId, code, transferAmount, transferType } = req.body;
     if (transferType !== "in") return res.status(200).json({ success: true });
 
-    // Nhiều ngân hàng tự động viết hoa toàn bộ nội dung chuyển khoản, 
-    // dẫn đến SePay gửi mã 'code' in hoa toàn bộ. 
-    // Cần tìm kiếm không phân biệt hoa/thường (case-insensitive).
-    const order = await Order.findOne({ paymentCode: new RegExp(`^${code}$`, "i") });
+    const isResale = /^REKNC/i.test(code);
+    let order, orderType, expectedAmount;
+
+    if (isResale) {
+        order = await ResaleOrder.findOne({ paymentCode: new RegExp(`^${code}$`, "i") });
+        orderType = "resale";
+        expectedAmount = order ? order.amount : 0;
+    } else {
+        order = await Order.findOne({ paymentCode: new RegExp(`^${code}$`, "i") });
+        orderType = "primary";
+        expectedAmount = order ? order.finalAmount : 0;
+    }
+
     if (!order) return res.status(404).json({ success: false, message: "Order not found" });
 
     if (order.status !== "pending") {
         return res.status(400).json({ success: false, message: "Order is already processed or cancelled" });
     }
 
-    if (order.finalAmount !== transferAmount) return res.status(400).json({ success: false, message: "Amount mismatch" });
+    if (expectedAmount !== transferAmount) return res.status(400).json({ success: false, message: "Amount mismatch" });
 
     const existingPayment = await Payment.findOne({ transactionCode: transactionId });
     if (existingPayment) return res.status(200).json({ success: true, message: "Already processed" });
@@ -99,16 +109,55 @@ export const sepayWebhook = async (req, res) => {
     await order.save();
 
     await Payment.create({
-        orderId: order._id,
+        orderId: orderType === "primary" ? order._id : undefined,
+        resaleOrderId: orderType === "resale" ? order._id : undefined,
         paymentMethod: "sepay",
         transactionCode: transactionId,
-        amount: order.finalAmount,
+        amount: expectedAmount,
         gatewayResponse: req.body,
         status: "success",
         paidAt: new Date(),
     });
 
-    await generateTicketsForOrder(order);
+    if (orderType === "resale") {
+        const transfer = await TicketTransfer.findById(order.ticketTransferId);
+        transfer.status = "accepted";
+        transfer.toUserId = order.buyerId;
+        transfer.completedAt = new Date();
+        await transfer.save();
+
+        const ticket = await Ticket.findById(transfer.ticketId);
+        const newQrCode = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+        const newTicketCode = newQrCode.substring(0, 8).toUpperCase();
+        
+        ticket.userId = order.buyerId;
+        ticket.status = "active";
+        ticket.qrCodeUrl = await QRCode.toDataURL(newTicketCode);
+        ticket.ticketCode = newTicketCode;
+        await ticket.save();
+
+        await TicketHistory.create({
+            ticketId: ticket._id,
+            action: "transferred",
+            performedBy: order.buyerId,
+            reason: `Mua lại vé thành công qua sàn giao dịch.`,
+        });
+
+        await User.findByIdAndUpdate(transfer.fromUserId, {
+            $inc: { walletBalance: order.sellerAmount }
+        });
+
+        await WalletTransaction.create({
+            userId: transfer.fromUserId,
+            amount: order.sellerAmount,
+            type: "resale_sale",
+            status: "success",
+            description: `Tiền thu được từ việc bán lại vé ${ticket.ticketCode}`,
+            referenceId: order._id
+        });
+    } else {
+        await generateTicketsForOrder(order);
+    }
 
     return res.status(200).json({ success: true });
 };

@@ -271,8 +271,6 @@ export const sendInviteResultEmail = async (to, orgName, isAccepted) => {
 
 export const sendGuestTicketEmail = async (to, eventName, ticketTypeName, ticketCode, qrCodeUrl, guestName) => {
 	const subject = `Vé mời tham dự sự kiện - ${eventName}`;
-
-	// Tách phần base64 thực sự từ chuỗi data URL (data:image/png;base64,...)
 	const base64Data = qrCodeUrl.split("base64,")[1];
 
 	const html = `
@@ -386,5 +384,237 @@ export const sendTicketStatusEmail = async (to, eventName, guestName, isLocked, 
 		});
 	} catch (error) {
 		console.error("Lỗi gửi email khóa/mở khóa vé:", error);
+	}
+};
+
+export const sendPasswordChangeEmail = async (to, full_name) => {
+	try {
+		await transporter.sendMail({
+			from: `"Koncert" <${process.env.EMAIL_USER}>`,
+			to,
+			subject: "Thông báo thay đổi mật khẩu - Koncert",
+			html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; line-height: 1.5;">
+          <h2>Xin chào ${full_name},</h2>
+          <p>Mật khẩu tài khoản Koncert của bạn vừa được thay đổi thành công vào lúc ${new Date().toLocaleString("vi-VN")}.</p>
+          <p style="color: red;">Nếu bạn <strong>KHÔNG</strong> thực hiện yêu cầu này, vui lòng liên hệ với bộ phận hỗ trợ của chúng tôi ngay lập tức để bảo vệ tài khoản.</p>
+          <hr />
+          <p style="color: #666; font-size: 12px;">Koncert - Đặt vé sự kiện trực tuyến</p>
+        </div>
+      `,
+		});
+	} catch (error) {
+		console.error("Lỗi khi gửi email thông báo đổi mật khẩu:", error);
+	}
+};
+
+export const sendOrganizerApprovalEmail = async (to, full_name, orgName) => {
+	try {
+		await transporter.sendMail({
+			from: `"Koncert" <${process.env.EMAIL_USER}>`,
+			to,
+			subject: "Yêu cầu đăng ký Ban tổ chức của bạn đã được phê duyệt - Koncert",
+			html: `
+				<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
+					<h2 style="color: #1F7A54; text-align: center;">KONCERT</h2>
+					<h3>Xin chào ${full_name},</h3>
+					<p>Yêu cầu thiết lập Ban tổ chức cho <strong>${orgName}</strong> của bạn đã được Admin phê duyệt thành công.</p>
+					<p>Hiện tại bạn đã trở thành <strong>Chủ sở hữu (Owner)</strong> của tổ chức này trên hệ thống Koncert và có quyền kiến tạo sự kiện, quản lý nhân sự.</p>
+					<p>Vui lòng đăng nhập lại tài khoản của bạn để trải nghiệm các tính năng dành riêng cho Ban tổ chức.</p>
+					<hr style="margin-top: 30px; border: 0; border-top: 1px solid #eee;" />
+					<p style="color: #666; font-size: 12px; text-align: center;">Koncert - Nền tảng kiến tạo sự kiện trực tuyến</p>
+				</div>
+			`,
+		});
+	} catch (error) {
+		console.error("Lỗi khi gửi email phê duyệt tổ chức:", error);
+	}
+};
+
+export const sendOrganizerRejectionEmail = async (to, full_name, orgName, reason) => {
+	try {
+		await transporter.sendMail({
+			from: `"Koncert" <${process.env.EMAIL_USER}>`,
+			to,
+			subject: "Thông báo kết quả đăng ký thiết lập Ban tổ chức - Koncert",
+			html: `
+				<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
+					<h2 style="color: #DC2626; text-align: center;">KONCERT</h2>
+					<h3>Xin chào ${full_name},</h3>
+					<p>Chúng tôi rất tiếc phải thông báo yêu cầu đăng ký Ban tổ chức cho đơn vị <strong>${orgName}</strong> của bạn không được phê duyệt thành công.</p>
+					<p style="background-color: #fef2f2; border-left: 4px solid #ef4444; padding: 10px; color: #991b1b;">
+						<strong>Lý do từ chối:</strong> ${reason}
+					</p>
+					<p>Nếu bạn có bất kỳ thắc mắc nào hoặc muốn cập nhật lại thông tin hồ sơ pháp lý, vui lòng liên hệ với bộ phận CSKH để được hỗ trợ.</p>
+					<hr style="margin-top: 30px; border: 0; border-top: 1px solid #eee;" />
+					<p style="color: #666; font-size: 12px; text-align: center;">Koncert - Nền tảng kiến tạo sự kiện trực tuyến</p>
+				</div>
+			`,
+		});
+	} catch (error) {
+		console.error("Lỗi khi gửi email từ chối tổ chức:", error);
+	}
+};
+
+export const sendOrganizerLockStatusEmail = async (to, full_name, orgName, lock, reason) => {
+	try {
+		const subject = lock
+			? `[Khẩn cấp] Thông báo đình chỉ hoạt động Ban tổ chức ${orgName} - Koncert`
+			: `Thông báo khôi phục hoạt động Ban tổ chức ${orgName} - Koncert`;
+		const htmlContent = lock
+			? `
+				<p>Ban tổ chức <strong>${orgName}</strong> của bạn vừa bị tạm khóa trên hệ thống Koncert.</p>
+				<p><strong>Lý do đình chỉ:</strong> <span style="color: #DC2626;">${reason}</span></p>
+				<p>Trong thời gian bị khóa, toàn bộ sự kiện đang hoạt động của Ban tổ chức cũng sẽ tạm thời bị đình chỉ hiển thị và ngưng bán vé mới.</p>
+				<p>Vui lòng liên hệ với bộ phận CSKH hoặc phản hồi email này để được hỗ trợ giải quyết vi phạm và khôi phục hoạt động.</p>
+			`
+			: `
+				<p>Ban tổ chức <strong>${orgName}</strong> của bạn đã được Admin gỡ lệnh tạm khóa và khôi phục hoạt động bình thường trên hệ thống.</p>
+				<p>Toàn bộ sự kiện bị khóa liên đới trước đó cũng đã được mở khóa trở lại.</p>
+				<p>Chúc bạn có những sự kiện bùng nổ và thành công cùng Koncert!</p>
+			`;
+		await transporter.sendMail({
+			from: `"Koncert" <${process.env.EMAIL_USER}>`,
+			to,
+			subject,
+			html: `
+				<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
+					<h2 style="color: ${lock ? "#DC2626" : "#059669"}; text-align: center;">KONCERT</h2>
+					<h3>Xin chào ${full_name},</h3>
+					${htmlContent}
+					<hr style="margin-top: 30px; border: 0; border-top: 1px solid #eee;" />
+					<p style="color: #666; font-size: 12px; text-align: center;">Koncert - Nền tảng kiến tạo sự kiện trực tuyến</p>
+				</div>
+			`,
+		});
+	} catch (error) {
+		console.error("Lỗi gửi mail lock tổ chức:", error);
+	}
+};
+
+export const sendFollowerNewEventEmail = async (to, full_name, eventName, eventId) => {
+	try {
+		await transporter.sendMail({
+			from: `"Koncert" <${process.env.EMAIL_USER}>`,
+			to,
+			subject: `[Koncert] Nghệ sĩ bạn yêu thích vừa có sự kiện mới!`,
+			html: `
+				<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
+					<h2 style="color: #059669; text-align: center;">KONCERT</h2>
+					<h3>Xin chào ${full_name},</h3>
+					<p>Nghệ sĩ bạn đang theo dõi vừa tham gia sự kiện mới : <strong>${eventName}</strong>.</p>
+					<p>Sự kiện đã chính thức được mở bán trên nền tảng Koncert. Đừng bỏ lỡ cơ hội gặp gỡ thần tượng của bạn!</p>
+					<div style="text-align: center; margin: 30px 0;">
+						<a href="${process.env.FRONTEND_URL || 'http://localhost:5173'}/events/${eventId}" style="background-color: #2EB87E; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold;">Xem ngay</a>
+					</div>
+					<hr style="margin-top: 30px; border: 0; border-top: 1px solid #eee;" />
+					<p style="color: #6b7280; font-size: 12px; text-align: center;">Bạn nhận được email này vì bạn đang theo dõi nghệ sĩ trên nền tảng Koncert.</p>
+				</div>
+			`,
+		});
+	} catch (error) {
+		console.error("Lỗi gửi mail thông báo cho follower:", error);
+	}
+};
+
+export const sendEventApprovalStatusEmail = async (to, full_name, eventName, approved, reason) => {
+	try {
+		const subject = approved
+			? `[Koncert] Chúc mừng! Sự kiện "${eventName}" đã được phê duyệt`
+			: `[Koncert] Yêu cầu duyệt sự kiện "${eventName}" bị từ chối`;
+
+		const htmlContent = approved
+			? `<p>Sự kiện <strong>${eventName}</strong> của bạn đã được Admin kiểm duyệt thành công và hiện đang hiển thị (published) trên hệ thống.</p>
+			   <p>Chúc sự kiện của bạn diễn ra thành công tốt đẹp!</p>`
+			: `<p>Yêu cầu kiểm duyệt nội dung cho sự kiện <strong>${eventName}</strong> của bạn không được Admin thông qua.</p>
+			   <p style="background-color: #fef2f2; border-left: 4px solid #ef4444; padding: 10px; color: #991b1b;">
+				   <strong>Lý do từ chối:</strong> ${reason}
+			   </p>
+			   <p>Vui lòng đăng nhập vào hệ thống quản lý Ban tổ chức để cập nhật lại thông tin sự kiện và gửi lại yêu cầu phê duyệt mới.</p>`;
+
+		await transporter.sendMail({
+			from: `"Koncert" <${process.env.EMAIL_USER}>`,
+			to,
+			subject,
+			html: `
+				<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
+					<h2 style="color: ${approved ? "#059669" : "#DC2626"}; text-align: center;">KONCERT</h2>
+					<h3>Xin chào ${full_name},</h3>
+					${htmlContent}
+					<hr style="margin-top: 30px; border: 0; border-top: 1px solid #eee;" />
+					<p style="color: #666; font-size: 12px; text-align: center;">Koncert - Nền tảng kiến tạo sự kiện trực tuyến</p>
+				</div>
+			`,
+		});
+	} catch (error) {
+		console.error("Lỗi gửi mail kiểm duyệt sự kiện:", error);
+	}
+};
+
+export const sendEventLockStatusEmail = async (to, full_name, eventName, lock, reason) => {
+	try {
+		const subject = lock
+			? `[Koncert] CẢNH BÁO: Sự kiện "${eventName}" đã bị đình chỉ hoạt động`
+			: `[Koncert] THÔNG BÁO: Sự kiện "${eventName}" đã được mở khóa`;
+
+		const htmlContent = lock
+			? `<p>Rất tiếc phải thông báo rằng sự kiện <strong>${eventName}</strong> của bạn đã bị Admin hệ thống đình chỉ hoạt động.</p>
+			   <p style="background-color: #fef2f2; border-left: 4px solid #ef4444; padding: 10px; color: #991b1b;">
+				   <strong>Lý do đình chỉ:</strong> ${reason}
+			   </p>
+			   <p>Khán giả sẽ không thể tiếp tục đặt vé cho sự kiện này. Vui lòng liên hệ với bộ phận hỗ trợ của Koncert để được giải quyết.</p>`
+			: `<p>Sự kiện <strong>${eventName}</strong> của bạn đã được Admin gỡ bỏ lệnh đình chỉ.</p>
+			   <p>Sự kiện hiện đã hoạt động bình thường trở lại trên nền tảng (published) và khán giả có thể tiếp tục mua vé.</p>`;
+
+		await transporter.sendMail({
+			from: `"Koncert" <${process.env.EMAIL_USER}>`,
+			to,
+			subject,
+			html: `
+				<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
+					<h2 style="color: ${lock ? "#DC2626" : "#059669"}; text-align: center;">KONCERT</h2>
+					<h3>Xin chào ${full_name},</h3>
+					${htmlContent}
+					<hr style="margin-top: 30px; border: 0; border-top: 1px solid #eee;" />
+					<p style="color: #666; font-size: 12px; text-align: center;">Koncert - Nền tảng kiến tạo sự kiện trực tuyến</p>
+				</div>
+			`,
+		});
+	} catch (error) {
+		console.error("Lỗi gửi mail lock sự kiện:", error);
+	}
+};
+
+export const sendEventCancellationStatusEmail = async (to, full_name, eventName, approved, reason) => {
+	try {
+		const subject = approved
+			? `[Koncert] THÔNG BÁO: Yêu cầu hủy sự kiện "${eventName}" đã được phê duyệt`
+			: `[Koncert] THÔNG BÁO: Yêu cầu hủy sự kiện "${eventName}" bị từ chối`;
+
+		const htmlContent = approved
+			? `<p>Yêu cầu hủy sự kiện <strong>${eventName}</strong> của bạn đã được Ban quản trị phê duyệt thành công.</p>
+			   <p>Sự kiện chính thức chuyển sang trạng thái <strong>Đã hủy (cancelled)</strong>. Hệ thống sẽ tiến hành các thủ tục hoàn tiền cho khán giả theo quy định.</p>`
+			: `<p>Rất tiếc, yêu cầu hủy sự kiện <strong>${eventName}</strong> của bạn đã bị Ban quản trị từ chối.</p>
+			   <p style="background-color: #fef2f2; border-left: 4px solid #ef4444; padding: 10px; color: #991b1b;">
+				   <strong>Lý do từ chối hủy:</strong> ${reason || "Không đủ điều kiện hủy sự kiện theo quy định."}
+			   </p>
+			   <p>Sự kiện đã được khôi phục về trạng thái <strong>Hoạt động (published)</strong> bình thường trên hệ thống.</p>`;
+
+		await transporter.sendMail({
+			from: `"Koncert" <${process.env.EMAIL_USER}>`,
+			to,
+			subject,
+			html: `
+				<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
+					<h2 style="color: ${approved ? "#059669" : "#DC2626"}; text-align: center;">KONCERT</h2>
+					<h3>Xin chào ${full_name},</h3>
+					${htmlContent}
+					<hr style="margin-top: 30px; border: 0; border-top: 1px solid #eee;" />
+					<p style="color: #666; font-size: 12px; text-align: center;">Koncert - Nền tảng kiến tạo sự kiện trực tuyến</p>
+				</div>
+			`,
+		});
+	} catch (error) {
+		console.error("Lỗi gửi mail cancellation status sự kiện:", error);
 	}
 };

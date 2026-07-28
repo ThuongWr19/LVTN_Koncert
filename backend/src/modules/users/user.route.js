@@ -1,5 +1,5 @@
 import express from "express";
-import { getMe, updateMe, changePassword, toggleFollowArtist, checkFollowArtist, getFollowedArtists, toggleFollowOrganization, checkFollowOrganization, getFollowedOrganizations, addEventReview, getMyEventReview } from "./user.controller.js";
+import { getMe, updateMe, changePassword, toggleFollowArtist, checkFollowArtist, getFollowedArtists, toggleFollowOrganization, checkFollowOrganization, getFollowedOrganizations, addEventReview, getMyEventReview, getWallet, updateBankInfo, requestWithdrawal } from "./user.controller.js";
 import { verifyToken } from "../../middleware/middleware.js";
 import { uploadCloud } from "../../middleware/upload.middleware.js";
 
@@ -18,5 +18,9 @@ router.get("/organizers/following", verifyToken, getFollowedOrganizations);
 
 router.post("/events/:eventId/reviews", verifyToken, addEventReview);
 router.get("/events/:eventId/reviews/me", verifyToken, getMyEventReview);
+
+router.get("/wallet", verifyToken, getWallet);
+router.put("/wallet/bank", verifyToken, updateBankInfo);
+router.post("/wallet/withdraw", verifyToken, requestWithdrawal);
 
 export default router;

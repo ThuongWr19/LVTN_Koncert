@@ -10,7 +10,7 @@ export const setupSocketHandlers = (io) => {
                 try {
                     const updatedSeat = await Seat.findOneAndUpdate(
                         { _id: dbSeatId, status: "available" },
-                        { status: "held", heldExpiresAt: new Date(Date.now() + 1 * 60000), heldBy: userId || null }, // Khoá 1 phút
+                        { status: "held", heldExpiresAt: new Date(Date.now() + 10 * 60000), heldBy: userId || null },
                         { returnDocument: "after" },
                     );
 

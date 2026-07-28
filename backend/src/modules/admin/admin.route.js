@@ -15,6 +15,8 @@ import {
     updateVenue,
     deleteVenue,
     toggleLockEvent,
+    approveEventCancellation,
+    rejectEventCancellation,
     getSettings,
     updateSettings,
     getCategories,
@@ -44,6 +46,8 @@ router.put("/organizers/:orgId/lock", toggleLockOrganization);
 
 router.get("/events", getAllEvents);
 router.post("/events/:eventId/approve", approveEvent);
+router.post("/events/:eventId/cancellation/approve", approveEventCancellation);
+router.post("/events/:eventId/cancellation/reject", rejectEventCancellation);
 router.put("/events/:eventId/lock", toggleLockEvent);
 router.put("/events/:eventId/featured", toggleEventFeatured);
 

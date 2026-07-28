@@ -582,7 +582,38 @@ export const collectPromoCode = async (req, res) => {
 //[PUT] /organizer/events/:eventId/promo-codes/:promoId
 export const updatePromoCode = async (req, res) => {
     try {
-        const promo = await PromoCode.findByIdAndUpdate(req.params.promoId, req.body, { returnDocument: "after" });
+        const { promoId } = req.params;
+        const { discountType, discountValue, code } = req.body;
+
+        const currentPromo = await PromoCode.findById(promoId);
+        if (!currentPromo) {
+            return res.status(404).json({ success: false, message: "Không tìm thấy mã giảm giá" });
+        }
+
+        // Bước 5 - 8: Kiểm tra mã đã được sử dụng chưa trong bảng orders (OrderModel)
+        const usedCount = await Order.countDocuments({
+            promoId: promoId,
+            status: { $in: ["paid", "completed", "pending"] },
+        });
+
+        // Bước 9: Kiểm tra logic chỉnh sửa
+        if (usedCount > 0 || (currentPromo.usedCount && currentPromo.usedCount > 0)) {
+            const isChangingDiscount =
+                (discountValue !== undefined && Number(discountValue) !== Number(currentPromo.discountValue)) ||
+                (discountType !== undefined && discountType !== currentPromo.discountType) ||
+                (code !== undefined && code.trim().toUpperCase() !== currentPromo.code);
+
+            if (isChangingDiscount) {
+                // Bước 9.1: Phản hồi lỗi không hợp lệ (Mã 403)
+                return res.status(403).json({
+                    success: false,
+                    message: "Mã đã được sử dụng, không thể sửa mức giảm, chỉ có thể vô hiệu hóa",
+                });
+            }
+        }
+
+        // Bước 10 - 13: Yêu cầu cập nhật mã giảm giá vào CSDL
+        const promo = await PromoCode.findByIdAndUpdate(promoId, req.body, { returnDocument: "after" });
         return res.status(200).json({ success: true, message: "Cập nhật mã thành công", data: { promo } });
     } catch (error) {
         return res.status(500).json({ success: false, message: "Lỗi cập nhật mã", error: error.message });
@@ -592,10 +623,33 @@ export const updatePromoCode = async (req, res) => {
 //[DELETE] /organizer/events/:eventId/promo-codes/:promoId
 export const deletePromoCode = async (req, res) => {
     try {
-        const promo = await PromoCode.findByIdAndDelete(req.params.promoId);
-        return res.status(200).json({ success: true, message: "Xoá mã giảm giá sthành công", data: { promo } });
+        const { promoId } = req.params;
+        const currentPromo = await PromoCode.findById(promoId);
+        if (!currentPromo) {
+            return res.status(404).json({ success: false, message: "Không tìm thấy mã giảm giá" });
+        }
+
+        // Bước 5 - 8: Kiểm tra mã đã được sử dụng chưa trong bảng orders (OrderModel)
+        const usedCount = await Order.countDocuments({
+            promoId: promoId,
+            status: { $in: ["paid", "completed", "pending"] },
+        });
+
+        // Bước 9 - 16: Nếu mã đã được người dùng sử dụng -> Vô hiệu hóa (Khóa) mã thay vì xóa
+        if (usedCount > 0 || (currentPromo.usedCount && currentPromo.usedCount > 0)) {
+            const promo = await PromoCode.findByIdAndUpdate(promoId, { isActive: false }, { returnDocument: "after" });
+            return res.status(200).json({
+                success: true,
+                message: "Mã giảm giá đã được sử dụng nên chỉ được vô hiệu hóa",
+                data: { promo },
+            });
+        }
+
+        // Bước 17 - 24: Nếu mã chưa từng sử dụng -> Xóa vĩnh viễn bản ghi khỏi CSDL
+        const promo = await PromoCode.findByIdAndDelete(promoId);
+        return res.status(200).json({ success: true, message: "Xóa mã giảm giá thành công", data: { promo } });
     } catch (error) {
-        return res.status(500).json({ success: false, message: "Lỗi xoá mã", error: error.message });
+        return res.status(500).json({ success: false, message: "Lỗi xóa mã giảm giá", error: error.message });
     }
 };
 
@@ -781,7 +835,7 @@ export const getEventDashboard = async (req, res) => {
 export const getEventAttendees = async (req, res) => {
     try {
         const { eventId } = req.params;
-        const { status } = req.query;
+        const { status, search } = req.query;
         const page = parseInt(req.query.page) || 1;
         const limit = parseInt(req.query.limit) || 20;
         const skip = (page - 1) * limit;
@@ -789,7 +843,21 @@ export const getEventAttendees = async (req, res) => {
         let query = { eventId };
         if (status) query.status = status;
 
+        if (search) {
+            const searchRegex = new RegExp(search, "i");
+            const matchedUsers = await User.find({
+                $or: [{ email: searchRegex }, { phone: searchRegex }, { full_name: searchRegex }]
+            }).select("_id");
+            const userIds = matchedUsers.map((u) => u._id);
+
+            query.$or = [
+                { ticketCode: searchRegex },
+                { userId: { $in: userIds } }
+            ];
+        }
+
         const tickets = await Ticket.find(query)
+            .populate("userId", "email phone full_name")
             .populate("orderItemId")
             .populate("checkedInBy", "full_name")
             .sort({ issuedAt: -1 })
@@ -962,13 +1030,30 @@ export const cancelEventByBTC = async (req, res) => {
         if (!reason) return res.status(400).json({ success: false, message: "Vui lòng nhập lý do hủy." });
 
         const event = req.event;
-        if (event.status === "cancelled")
-            return res.status(400).json({ success: false, message: "Sự kiện đã bị hủy." });
+        if (event.status === "cancelled" || event.status === "pending_cancellation") {
+            return res.status(400).json({ success: false, message: "Sự kiện đã bị hủy hoặc đang chờ duyệt hủy." });
+        }
 
-        event.status = "cancelled";
+        // Bước 6 - 9: Kiểm tra xem sự kiện đã có vé bán ra chưa (TicketModel - status: active/checked_in)
+        const ticketsSold = await Ticket.countDocuments({
+            eventId: event._id,
+            status: { $in: ["active", "checked_in"] },
+        });
+
+        // Bước 10 - 13: Rẽ nhánh cập nhật trạng thái sự kiện
+        if (ticketsSold > 0) {
+            // Nhánh 1: Đã có vé bán ra -> Đổi trạng thái thành "Chờ duyệt hủy"
+            event.status = "pending_cancellation";
+        } else {
+            // Nhánh 2: Chưa có vé bán ra -> Đổi trạng thái trực tiếp thành "Đã hủy"
+            event.status = "cancelled";
+        }
+
         event.cancellationReason = reason;
         event.updatedAt = Date.now();
         await event.save();
+
+        // Bước 14 - 17: Ghi vết bảo mật hành động hủy sự kiện kèm lý do qua AuditLogModel
         await AuditLog.create({
             actor_id: req.userId,
             action: "cancel_event",
@@ -977,7 +1062,12 @@ export const cancelEventByBTC = async (req, res) => {
             reason: reason,
             severity: "critical",
         });
-        return res.status(200).json({ success: true, message: "Đã hủy sự kiện và gửi lệnh hoàn tiền." });
+
+        // Bước 18 - 21: Phản hồi xử lý thành công (Mã 200)
+        const message = ticketsSold > 0
+            ? "Đã gửi yêu cầu hủy sự kiện tới Quản trị viên."
+            : "Đã hủy sự kiện thành công.";
+        return res.status(200).json({ success: true, message });
     } catch (error) {
         return res.status(500).json({ success: false, message: "Lỗi đóng sự kiện.", error: error.message });
     }

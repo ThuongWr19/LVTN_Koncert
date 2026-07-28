@@ -1,5 +1,5 @@
 import express from "express";
-import { getMyTickets, mockBuyTicket, getTicketDetail, requestCancelTicket, giftTicket, acceptTransfer, rejectTransfer } from "./ticket.controller.js";
+import { getMyTickets, mockBuyTicket, getTicketDetail, requestCancelTicket, giftTicket, acceptTransfer, rejectTransfer, checkinTicket, listTicketForResale, getResaleTickets, buyResaleTicket } from "./ticket.controller.js";
 import { verifyToken } from "../../middleware/middleware.js";
 
 const router = express.Router();
@@ -11,5 +11,10 @@ router.post("/:ticketId/cancel-request", verifyToken, requestCancelTicket);
 router.post("/:ticketId/transfer/gift", verifyToken, giftTicket);
 router.post("/transfers/:transferId/accept", verifyToken, acceptTransfer);
 router.post("/transfers/:transferId/reject", verifyToken, rejectTransfer);
+router.post("/check-in", verifyToken, checkinTicket);
+
+router.get("/resale/market", getResaleTickets);
+router.post("/:ticketId/resale", verifyToken, listTicketForResale);
+router.post("/resale/:transferId/buy", verifyToken, buyResaleTicket);
 
 export default router;

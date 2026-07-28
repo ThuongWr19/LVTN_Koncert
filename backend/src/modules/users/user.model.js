@@ -19,9 +19,27 @@ const userSchema = new mongoose.Schema(
       enum: ["active", "locked", "verification_pending"],
       default: "verification_pending",
     },
+    walletBalance: { type: Number, default: 0 },
+    bankInfo: {
+      bankName: { type: String },
+      accountName: { type: String },
+      accountNumber: { type: String }
+    },
     isGuestAccount: { type: Boolean, default: false },
   },
   { timestamps: true },
+);
+
+const walletTransactionSchema = new mongoose.Schema(
+  {
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    amount: { type: Number, required: true },
+    type: { type: String, enum: ["deposit", "withdrawal", "resale_sale"], required: true },
+    status: { type: String, enum: ["pending", "success", "failed"], default: "success" },
+    description: { type: String },
+    referenceId: { type: mongoose.Schema.Types.ObjectId },
+  },
+  { timestamps: true }
 );
 
 const otpSchema = new mongoose.Schema(
@@ -40,3 +58,4 @@ const otpSchema = new mongoose.Schema(
 
 export const User = mongoose.model("User", userSchema);
 export const OTP = mongoose.model("OTP", otpSchema);
+export const WalletTransaction = mongoose.model("WalletTransaction", walletTransactionSchema);

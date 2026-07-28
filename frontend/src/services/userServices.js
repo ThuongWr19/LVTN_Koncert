@@ -12,6 +12,9 @@ const userServices = {
 	getFollowedOrganizations: () => axiosInstance.get(`/users/organizers/following`),
 	addEventReview: (eventId, data) => axiosInstance.post(`/users/events/${eventId}/reviews`, data),
 	getMyEventReview: (eventId) => axiosInstance.get(`/users/events/${eventId}/reviews/me`),
+	getWallet: () => axiosInstance.get(`/users/wallet`),
+	updateBankInfo: (data) => axiosInstance.put(`/users/wallet/bank`, data),
+	requestWithdrawal: (data) => axiosInstance.post(`/users/wallet/withdraw`, data),
 };
 
 export default userServices;

@@ -13,4 +13,18 @@ const paymentSchema = new mongoose.Schema(
     { timestamps: true },
 );
 
+const withdrawalRequestSchema = new mongoose.Schema(
+    {
+        userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+        amount: { type: Number, required: true },
+        bankName: { type: String, required: true },
+        accountNumber: { type: String, required: true },
+        accountName: { type: String, required: true },
+        status: { type: String, enum: ["pending", "approved", "rejected"], default: "pending" },
+        adminNote: { type: String },
+    },
+    { timestamps: true }
+);
+
 export const Payment = mongoose.model("Payment", paymentSchema);
+export const WithdrawalRequest = mongoose.model("WithdrawalRequest", withdrawalRequestSchema);
