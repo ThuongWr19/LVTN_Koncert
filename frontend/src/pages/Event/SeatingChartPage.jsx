@@ -524,7 +524,7 @@ const SeatingChartPage = () => {
                     sectionName: section ? section.name : null
                 },
             ]);
-            socket.emit("hold_seat", { seatId: id, eventId: event._id, dbSeatId: dbSeat?._id, userId: user?._id });
+            socket.emit("hold_seat", { seatId: id, eventId: event._id, dbSeatId: dbSeat?._id, userId: user?.userId || user?._id });
         }
     };
 

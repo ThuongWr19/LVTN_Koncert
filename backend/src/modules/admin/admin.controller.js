@@ -1008,21 +1008,6 @@ export const updateVenue = async (req, res) => {
         }
 
         if (seatingLayout !== undefined) {
-            const { Ticket } = await import("../tickets/ticket.model.js");
-            const eventsUsingVenue = await Event.find({ venueId: id }).select('_id');
-            if (eventsUsingVenue.length > 0) {
-                const eventIds = eventsUsingVenue.map(e => e._id);
-                const ticketsSold = await Ticket.countDocuments({
-                    eventId: { $in: eventIds },
-                    status: { $in: ["active", "checked_in"] }
-                });
-                if (ticketsSold > 0) {
-                    return res.status(403).json({ 
-                        success: false, 
-                        message: "Không thể thay đổi sơ đồ ghế của Địa điểm này vì đã có sự kiện đang phát hành vé. Việc này sẽ làm hỏng dữ liệu vé của khách." 
-                    });
-                }
-            }
             venue.seatingLayout = seatingLayout;
         }
 

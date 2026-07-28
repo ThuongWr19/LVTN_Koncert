@@ -20,13 +20,12 @@ const orderSchema = new mongoose.Schema(
     { timestamps: true },
 );
 
-orderSchema.pre("save", async function (next) {
+orderSchema.pre("save", async function () {
     if (this.paymentMethod === "sepay" && !this.paymentCode) {
         const timestamp = Date.now();
         const random = Math.random().toString(36).substring(2, 6).toUpperCase();
         this.paymentCode = `KNC${this._id.toString().slice(-6).toUpperCase()}${timestamp}${random}`;
     }
-    next();
 });
 
 const resaleOrderSchema = new mongoose.Schema(
@@ -47,13 +46,12 @@ const resaleOrderSchema = new mongoose.Schema(
     { timestamps: true },
 );
 
-resaleOrderSchema.pre("save", async function (next) {
+resaleOrderSchema.pre("save", async function () {
     if (this.paymentMethod === "sepay" && !this.paymentCode) {
         const timestamp = Date.now();
         const random = Math.random().toString(36).substring(2, 6).toUpperCase();
         this.paymentCode = `REKNC${this._id.toString().slice(-6).toUpperCase()}${timestamp}${random}`;
     }
-    next();
 });
 
 export const Order = mongoose.model("Order", orderSchema);
