@@ -227,100 +227,100 @@ export const getArtistById = async (req, res) => {
 
 // [GET] /api/artists/requests (Admin only)
 export const getArtistRequests = async (req, res) => {
-    try {
-        const { status = "pending", page = 1, limit = 20 } = req.query;
-        const parsedPage = parseInt(page);
-        const parsedLimit = parseInt(limit);
-        const skip = (parsedPage - 1) * parsedLimit;
+	try {
+		const { status = "pending", page = 1, limit = 20 } = req.query;
+		const parsedPage = parseInt(page);
+		const parsedLimit = parseInt(limit);
+		const skip = (parsedPage - 1) * parsedLimit;
 
-        const query = { status };
-        const requests = await Artist.find(query).populate("requestedBy", "name").sort({ createdAt: -1 }).skip(skip).limit(parsedLimit).lean();
-        const total = await Artist.countDocuments(query);
+		const query = { status };
+		const requests = await Artist.find(query).populate("requestedBy", "name").sort({ createdAt: -1 }).skip(skip).limit(parsedLimit).lean();
+		const total = await Artist.countDocuments(query);
 
-        return res.status(200).json({
-            success: true,
-            data: {
-                requests,
-                total,
-                page: parsedPage,
-                limit: parsedLimit,
-                totalPages: Math.ceil(total / parsedLimit),
-            }
-        });
-    } catch (error) {
-        return res.status(500).json({ success: false, message: "Lỗi server", error: error.message });
-    }
+		return res.status(200).json({
+			success: true,
+			data: {
+				requests,
+				total,
+				page: parsedPage,
+				limit: parsedLimit,
+				totalPages: Math.ceil(total / parsedLimit),
+			}
+		});
+	} catch (error) {
+		return res.status(500).json({ success: false, message: "Lỗi server", error: error.message });
+	}
 };
 
 // [PUT] /api/artists/:id/approve (Admin only)
 export const approveArtist = async (req, res) => {
-    try {
-        const artist = await Artist.findByIdAndUpdate(req.params.id, { status: "approved" }, { new: true });
-        if (!artist) return res.status(404).json({ success: false, message: "Không tìm thấy" });
+	try {
+		const artist = await Artist.findByIdAndUpdate(req.params.id, { status: "approved" }, { new: true });
+		if (!artist) return res.status(404).json({ success: false, message: "Không tìm thấy" });
 
-        if (artist.requestedBy) {
-            try {
-                const members = await OrganizerMember.find({ orgId: artist.requestedBy, status: "active" }).populate("userId", "email");
-                const notifications = members.map(m => ({
-                    userId: m.userId._id,
-                    title: "Nghệ sĩ đã được duyệt",
-                    content: `Yêu cầu tạo nghệ sĩ "${artist.name}" của bạn đã được Admin phê duyệt.`,
-                    type: "organizer",
-                    metadata: { artistId: artist._id }
-                }));
-                if (notifications.length > 0) {
-                    await Notification.insertMany(notifications);
-                }
-                
-                for (const m of members) {
-                    if (m.userId && m.userId.email && (m.role === "owner" || m.role === "manager")) {
-                        sendArtistApprovalEmail(m.userId.email, artist.name, true);
-                    }
-                }
-            } catch (err) {
-                console.error("Lỗi tạo thông báo duyệt nghệ sĩ:", err);
-            }
-        }
+		if (artist.requestedBy) {
+			try {
+				const members = await OrganizerMember.find({ orgId: artist.requestedBy, status: "active" }).populate("userId", "email");
+				const notifications = members.map(m => ({
+					userId: m.userId._id,
+					title: "Nghệ sĩ đã được duyệt",
+					content: `Yêu cầu tạo nghệ sĩ "${artist.name}" của bạn đã được Admin phê duyệt.`,
+					type: "organizer",
+					metadata: { artistId: artist._id }
+				}));
+				if (notifications.length > 0) {
+					await Notification.insertMany(notifications);
+				}
 
-        return res.status(200).json({ success: true, message: "Đã duyệt nghệ sĩ", data: artist });
-    } catch (error) {
-        return res.status(500).json({ success: false, message: "Lỗi server", error: error.message });
-    }
+				for (const m of members) {
+					if (m.userId && m.userId.email && (m.role === "owner" || m.role === "manager")) {
+						sendArtistApprovalEmail(m.userId.email, artist.name, true);
+					}
+				}
+			} catch (err) {
+				console.error("Lỗi tạo thông báo duyệt nghệ sĩ:", err);
+			}
+		}
+
+		return res.status(200).json({ success: true, message: "Đã duyệt nghệ sĩ", data: artist });
+	} catch (error) {
+		return res.status(500).json({ success: false, message: "Lỗi server", error: error.message });
+	}
 };
 
 // [PUT] /api/artists/:id/reject (Admin only)
 export const rejectArtist = async (req, res) => {
-    try {
-        const { reason } = req.body;
-        const artist = await Artist.findByIdAndUpdate(req.params.id, { status: "rejected", rejectionReason: reason }, { new: true });
-        if (!artist) return res.status(404).json({ success: false, message: "Không tìm thấy" });
+	try {
+		const { reason } = req.body;
+		const artist = await Artist.findByIdAndUpdate(req.params.id, { status: "rejected", rejectionReason: reason }, { new: true });
+		if (!artist) return res.status(404).json({ success: false, message: "Không tìm thấy" });
 
-        if (artist.requestedBy) {
-            try {
-                const members = await OrganizerMember.find({ orgId: artist.requestedBy, status: "active" }).populate("userId", "email");
-                const notifications = members.map(m => ({
-                    userId: m.userId._id,
-                    title: "Yêu cầu tạo nghệ sĩ bị từ chối",
-                    content: `Yêu cầu tạo nghệ sĩ "${artist.name}" đã bị từ chối. Lý do: ${reason || "Không có lý do"}.`,
-                    type: "organizer",
-                    metadata: { artistId: artist._id }
-                }));
-                if (notifications.length > 0) {
-                    await Notification.insertMany(notifications);
-                }
+		if (artist.requestedBy) {
+			try {
+				const members = await OrganizerMember.find({ orgId: artist.requestedBy, status: "active" }).populate("userId", "email");
+				const notifications = members.map(m => ({
+					userId: m.userId._id,
+					title: "Yêu cầu tạo nghệ sĩ bị từ chối",
+					content: `Yêu cầu tạo nghệ sĩ "${artist.name}" đã bị từ chối. Lý do: ${reason || "Không có lý do"}.`,
+					type: "organizer",
+					metadata: { artistId: artist._id }
+				}));
+				if (notifications.length > 0) {
+					await Notification.insertMany(notifications);
+				}
 
-                for (const m of members) {
-                    if (m.userId && m.userId.email && (m.role === "owner" || m.role === "manager")) {
-                        sendArtistApprovalEmail(m.userId.email, artist.name, false, reason);
-                    }
-                }
-            } catch (err) {
-                console.error("Lỗi tạo thông báo từ chối nghệ sĩ:", err);
-            }
-        }
+				for (const m of members) {
+					if (m.userId && m.userId.email && (m.role === "owner" || m.role === "manager")) {
+						sendArtistApprovalEmail(m.userId.email, artist.name, false, reason);
+					}
+				}
+			} catch (err) {
+				console.error("Lỗi tạo thông báo từ chối nghệ sĩ:", err);
+			}
+		}
 
-        return res.status(200).json({ success: true, message: "Đã từ chối nghệ sĩ", data: artist });
-    } catch (error) {
-        return res.status(500).json({ success: false, message: "Lỗi server", error: error.message });
-    }
+		return res.status(200).json({ success: true, message: "Đã từ chối nghệ sĩ", data: artist });
+	} catch (error) {
+		return res.status(500).json({ success: false, message: "Lỗi server", error: error.message });
+	}
 };

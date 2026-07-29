@@ -1,18 +1,9 @@
-import {
-    Ticket,
-    TicketHistory,
-    TicketTransfer,
-    CheckinLog,
-} from "./ticket.model.js";
+import { Ticket, TicketHistory, TicketTransfer, CheckinLog } from "./ticket.model.js";
 import { User } from "../users/user.model.js";
 import { Event, RefundRequest, TicketType } from "../events/event.model.js";
 import { Notification } from "../notifications/notification.model.js";
-import {
-    sendTicketGiftInvitation,
-    sendTicketGiftConfirmation,
-    sendTicketGiftResultEmail,
-} from "../../utils/utils.js";
-import { PlatformFee } from "../admin/admin.model.js";
+import { sendTicketGiftInvitation, sendTicketGiftConfirmation, sendTicketGiftResultEmail } from "../../utils/utils.js";
+import { PlatformFee, SystemSetting } from "../admin/admin.model.js";
 import { ResaleOrder } from "../orders/order.model.js";
 import mongoose from "mongoose";
 // [GET] /api/tickets/my-tickets
@@ -27,14 +18,10 @@ export const getMyTickets = async (req, res) => {
         if (search) {
             const searchRegex = new RegExp(search, "i");
 
-            const matchedEvent = await Event.find({ name: searchRegex }).select(
-                "_id",
-            );
+            const matchedEvent = await Event.find({ name: searchRegex }).select("_id");
             const eventIds = matchedEvent.map((e) => e._id);
 
-            const matchedTicketTypes = await TicketType.find({
-                name: searchRegex,
-            }).select("_id");
+            const matchedTicketTypes = await TicketType.find({ name: searchRegex }).select("_id");
             const ticketTypeIds = matchedTicketTypes.map((t) => t._id);
 
             filter.$or = [
@@ -77,28 +64,24 @@ export const getMyTickets = async (req, res) => {
                 startDate: t.eventId.startDate,
                 venue: t.eventId?.venueId?.name || "Chưa cập nhật địa điểm",
                 orgName: t.eventId?.orgId?.name || "Koncert Event",
-                orgLogo:
-                    t.eventId?.orgId?.logoUrl ||
-                    "https://ui-avatars.com/api/?name=K&background=1F7A54&color=fff",
+                orgLogo: t.eventId?.orgId?.logoUrl || "https://ui-avatars.com/api/?name=K&background=1F7A54&color=fff",
             },
         }));
 
-        return res.status(200).json({
-            success: true,
-            data: formattedTickets,
-            pagination: {
-                total: totalTickets,
-                page: pageNumber,
-                limit: limitNumber,
-                totalPages: Math.ceil(totalTickets / limitNumber),
-            },
-        });
+        return res
+            .status(200)
+            .json({
+                success: true,
+                data: formattedTickets,
+                pagination: {
+                    total: totalTickets,
+                    page: pageNumber,
+                    limit: limitNumber,
+                    totalPages: Math.ceil(totalTickets / limitNumber),
+                },
+            });
     } catch (error) {
-        return res.status(500).json({
-            success: false,
-            message: "Lỗi lấy danh sách vé",
-            error: error.message,
-        });
+        return res.status(500).json({ success: false, message: "Lỗi lấy danh sách vé", error: error.message });
     }
 };
 
@@ -116,31 +99,25 @@ export const getTicketDetail = async (req, res) => {
             })
             .populate("ticketTypeId", "name price");
 
-        if (!ticket)
-            return res
-                .status(404)
-                .json({ success: false, message: "Không tìm thấy vé." });
-        return res.status(200).json({
-            success: true,
-            data: {
-                ticketId: ticket._id,
-                ticketCode: ticket.ticketCode,
-                qrCodeUrl:
-                    ticket.qrCodeUrl ||
-                    "https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=" +
-                        ticket.ticketCode,
-                status: ticket.status,
-                seat: ticket.seat,
-                ticketType: ticket.ticketTypeId,
-                event: ticket.eventId,
-            },
-        });
+        if (!ticket) return res.status(404).json({ success: false, message: "Không tìm thấy vé." });
+        return res
+            .status(200)
+            .json({
+                success: true,
+                data: {
+                    ticketId: ticket._id,
+                    ticketCode: ticket.ticketCode,
+                    qrCodeUrl:
+                        ticket.qrCodeUrl ||
+                        "https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=" + ticket.ticketCode,
+                    status: ticket.status,
+                    seat: ticket.seat,
+                    ticketType: ticket.ticketTypeId,
+                    event: ticket.eventId,
+                },
+            });
     } catch (error) {
-        return res.status(500).json({
-            success: false,
-            message: "Lỗi hệ thống",
-            error: error.message,
-        });
+        return res.status(500).json({ success: false, message: "Lỗi hệ thống", error: error.message });
     }
 };
 
@@ -151,31 +128,16 @@ export const requestCancelTicket = async (req, res) => {
         const { reason } = req.body;
         const userId = req.userId;
 
-        const ticket = await Ticket.findOne({ _id: ticketId, userId }).populate(
-            "ticketTypeId",
-            "price",
-        );
+        const ticket = await Ticket.findOne({ _id: ticketId, userId }).populate("ticketTypeId", "price");
 
-        if (!ticket)
-            return res
-                .status(404)
-                .json({ success: false, message: "Không tìm thấy vé." });
+        if (!ticket) return res.status(404).json({ success: false, message: "Không tìm thấy vé." });
 
         if (ticket.status !== "active")
-            return res.status(400).json({
-                success: false,
-                message: "Vé không trong trạng thái hợp lệ để hủy.",
-            });
+            return res.status(400).json({ success: false, message: "Vé không trong trạng thái hợp lệ để hủy." });
 
-        const existingRequest = await RefundRequest.findOne({
-            ticketId,
-            status: "pending",
-        });
+        const existingRequest = await RefundRequest.findOne({ ticketId, status: "pending" });
         if (existingRequest)
-            return res.status(400).json({
-                success: false,
-                message: "Bạn đã gửi yêu cầu hủy vé này rồi.",
-            });
+            return res.status(400).json({ success: false, message: "Bạn đã gửi yêu cầu hủy vé này rồi." });
 
         const refundRequest = await RefundRequest.create({
             ticketId: ticket._id,
@@ -194,16 +156,9 @@ export const requestCancelTicket = async (req, res) => {
             reason: "Khách gửi yêu cầu hoàn vé",
         });
 
-        return res.status(200).json({
-            success: true,
-            message: "Đã gửi yêu cầu hủy vé. Vui lòng chờ phê duyệt.",
-        });
+        return res.status(200).json({ success: true, message: "Đã gửi yêu cầu hủy vé. Vui lòng chờ phê duyệt." });
     } catch (error) {
-        return res.status(500).json({
-            success: false,
-            message: "Lỗi hệ thống",
-            error: error.message,
-        });
+        return res.status(500).json({ success: false, message: "Lỗi hệ thống", error: error.message });
     }
 };
 
@@ -214,51 +169,33 @@ export const giftTicket = async (req, res) => {
         const { toEmail } = req.body;
         const fromUserId = req.userId;
 
-        if (!toEmail)
-            return res.status(400).json({
-                success: false,
-                message: "Vui lòng nhập email người nhận.",
-            });
+        if (!toEmail) return res.status(400).json({ success: false, message: "Vui lòng nhập email người nhận." });
 
-        const ticket = await Ticket.findOne({
-            _id: ticketId,
-            userId: fromUserId,
-        }).populate("eventId", "name");
-        if (!ticket)
-            return res
-                .status(404)
-                .json({ success: false, message: "Không tìm thấy vé." });
+        const ticket = await Ticket.findOne({ _id: ticketId, userId: fromUserId }).populate("eventId", "name");
+        if (!ticket) return res.status(404).json({ success: false, message: "Không tìm thấy vé." });
 
         if (ticket.status !== "active") {
-            return res.status(400).json({
-                success: false,
-                message: "Vé không ở trạng thái hợp lệ để tặng.",
-            });
+            return res.status(400).json({ success: false, message: "Vé không ở trạng thái hợp lệ để tặng." });
+        }
+
+        // Bổ sung: Chặn vé khách mời không được phép tặng
+        if (ticket.ticketCode && ticket.ticketCode.startsWith("GUEST-")) {
+            return res.status(400).json({ success: false, message: "Vé dành cho khách mời không được phép tặng." });
         }
 
         const fromUser = await User.findById(fromUserId);
         if (!fromUser) {
-            return res.status(404).json({
-                success: false,
-                message: "Không tìm thấy thông tin người dùng hiện tại.",
-            });
+            return res.status(404).json({ success: false, message: "Không tìm thấy thông tin người dùng hiện tại." });
         }
-        const toUser = await User.findOne({
-            email: toEmail.trim().toLowerCase(),
-        });
+        const toUser = await User.findOne({ email: toEmail.trim().toLowerCase() });
         if (!toUser) {
-            return res.status(404).json({
-                success: false,
-                message:
-                    "Email người nhận chưa đăng ký tài khoản trên hệ thống.",
-            });
+            return res
+                .status(404)
+                .json({ success: false, message: "Email người nhận chưa đăng ký tài khoản trên hệ thống." });
         }
 
         if (toUser._id.toString() === fromUserId) {
-            return res.status(400).json({
-                success: false,
-                message: "Bạn không thể tự tặng vé cho chính mình.",
-            });
+            return res.status(400).json({ success: false, message: "Bạn không thể tự tặng vé cho chính mình." });
         }
 
         const transfer = await TicketTransfer.create({
@@ -290,34 +227,22 @@ export const giftTicket = async (req, res) => {
         });
 
         try {
-            await sendTicketGiftInvitation(
-                toUser.email,
-                fromUser.full_name,
-                eventName,
-            );
-            await sendTicketGiftConfirmation(
-                fromUser.email,
-                fromUser.full_name,
-                toUser.email,
-                eventName,
-            );
+            await sendTicketGiftInvitation(toUser.email, fromUser.full_name, eventName);
+            await sendTicketGiftConfirmation(fromUser.email, fromUser.full_name, toUser.email, eventName);
         } catch (emailErr) {
             console.error("Gửi email tặng vé thất bại:", emailErr);
         }
 
-        return res.status(200).json({
-            success: true,
-            message:
-                "Đã gửi lời mời tặng vé thành công. Vui lòng kiểm tra email xác nhận.",
-            data: { transferId: transfer._id },
-        });
+        return res
+            .status(200)
+            .json({
+                success: true,
+                message: "Đã gửi lời mời tặng vé thành công. Vui lòng kiểm tra email xác nhận.",
+                data: { transferId: transfer._id },
+            });
     } catch (error) {
         console.log(error);
-        return res.status(500).json({
-            success: false,
-            message: "Lỗi hệ thống",
-            error: error.message,
-        });
+        return res.status(500).json({ success: false, message: "Lỗi hệ thống", error: error.message });
     }
 };
 
@@ -330,15 +255,10 @@ export const mockBuyTicket = async (req, res) => {
             eventId,
             ticketTypeId,
             seat: seat || "Khu A",
-            ticketCode:
-                "KNC-" + Math.floor(10000000 + Math.random() * 90000000),
+            ticketCode: "KNC-" + Math.floor(10000000 + Math.random() * 90000000),
             status: "active",
         });
-        return res.status(201).json({
-            success: true,
-            message: "Mua vé thành công",
-            data: ticket,
-        });
+        return res.status(201).json({ success: true, message: "Mua vé thành công", data: ticket });
     } catch (error) {
         return res.status(500).json({ success: false, error: error.message });
     }
@@ -350,23 +270,17 @@ export const acceptTransfer = async (req, res) => {
         const { transferId } = req.params;
         const userId = req.userId;
 
-        const transfer = await TicketTransfer.findOne({
-            _id: transferId,
-            toUserId: userId,
-            status: "pending",
-        });
+        const transfer = await TicketTransfer.findOne({ _id: transferId, toUserId: userId, status: "pending" });
         if (!transfer)
-            return res.status(404).json({
-                success: false,
-                message:
-                    "Không tìm thấy lời mời tặng vé hoặc lời mời đã hết hạn/được xử lý.",
-            });
-
-        const ticket = await Ticket.findById(transfer.ticketId);
-        if (!ticket)
             return res
                 .status(404)
-                .json({ success: false, message: "Không tìm thấy vé." });
+                .json({
+                    success: false,
+                    message: "Không tìm thấy lời mời tặng vé hoặc lời mời đã hết hạn/được xử lý.",
+                });
+
+        const ticket = await Ticket.findById(transfer.ticketId);
+        if (!ticket) return res.status(404).json({ success: false, message: "Không tìm thấy vé." });
 
         transfer.status = "accepted";
         await transfer.save();
@@ -392,11 +306,7 @@ export const acceptTransfer = async (req, res) => {
         });
 
         await Notification.updateMany(
-            {
-                userId,
-                "metadata.transferId": transferId,
-                title: "Lời mời nhận vé tặng",
-            },
+            { userId, "metadata.transferId": transferId, title: "Lời mời nhận vé tặng" },
             { $set: { "metadata.status": "accepted" } },
         );
 
@@ -411,17 +321,11 @@ export const acceptTransfer = async (req, res) => {
             "accepted",
         );
 
-        return res.status(200).json({
-            success: true,
-            message:
-                "Đã nhận vé thành công. Bạn có thể kiểm tra trong Danh sách vé.",
-        });
+        return res
+            .status(200)
+            .json({ success: true, message: "Đã nhận vé thành công. Bạn có thể kiểm tra trong Danh sách vé." });
     } catch (error) {
-        return res.status(500).json({
-            success: false,
-            message: "Lỗi hệ thống",
-            error: error.message,
-        });
+        return res.status(500).json({ success: false, message: "Lỗi hệ thống", error: error.message });
     }
 };
 
@@ -431,23 +335,17 @@ export const rejectTransfer = async (req, res) => {
         const { transferId } = req.params;
         const userId = req.userId;
 
-        const transfer = await TicketTransfer.findOne({
-            _id: transferId,
-            toUserId: userId,
-            status: "pending",
-        });
+        const transfer = await TicketTransfer.findOne({ _id: transferId, toUserId: userId, status: "pending" });
         if (!transfer)
-            return res.status(404).json({
-                success: false,
-                message:
-                    "Không tìm thấy lời mời tặng vé hoặc lời mời đã hết hạn/được xử lý.",
-            });
-
-        const ticket = await Ticket.findById(transfer.ticketId);
-        if (!ticket)
             return res
                 .status(404)
-                .json({ success: false, message: "Không tìm thấy vé." });
+                .json({
+                    success: false,
+                    message: "Không tìm thấy lời mời tặng vé hoặc lời mời đã hết hạn/được xử lý.",
+                });
+
+        const ticket = await Ticket.findById(transfer.ticketId);
+        if (!ticket) return res.status(404).json({ success: false, message: "Không tìm thấy vé." });
 
         transfer.status = "rejected";
         await transfer.save();
@@ -472,11 +370,7 @@ export const rejectTransfer = async (req, res) => {
         });
 
         await Notification.updateMany(
-            {
-                userId,
-                "metadata.transferId": transferId,
-                title: "Lời mời nhận vé tặng",
-            },
+            { userId, "metadata.transferId": transferId, title: "Lời mời nhận vé tặng" },
             { $set: { "metadata.status": "rejected" } },
         );
 
@@ -491,15 +385,9 @@ export const rejectTransfer = async (req, res) => {
             "rejected",
         );
 
-        return res
-            .status(200)
-            .json({ success: true, message: "Đã từ chối lời mời nhận vé." });
+        return res.status(200).json({ success: true, message: "Đã từ chối lời mời nhận vé." });
     } catch (error) {
-        return res.status(500).json({
-            success: false,
-            message: "Lỗi hệ thống",
-            error: error.message,
-        });
+        return res.status(500).json({ success: false, message: "Lỗi hệ thống", error: error.message });
     }
 };
 
@@ -509,44 +397,31 @@ export const checkinTicket = async (req, res) => {
         const { ticketCode, gateId } = req.body;
         const staffId = req.userId;
 
-        if (!ticketCode)
-            return res
-                .status(400)
-                .json({ success: false, message: "Vui lòng cung cấp mã vé." });
+        if (!ticketCode) return res.status(400).json({ success: false, message: "Vui lòng cung cấp mã vé." });
 
         // Nếu tìm kiếm thủ công, có thể tìm theo họ tên khách ở API khác, nhưng ở API này xử lý mã vé.
         const ticket = await Ticket.findOne({ ticketCode })
             .populate("ticketTypeId", "name")
             .populate("eventId", "name");
 
-        if (!ticket)
-            return res.status(404).json({
-                success: false,
-                message: "Vé không tồn tại hoặc sai mã.",
-            });
+        if (!ticket) return res.status(404).json({ success: false, message: "Vé không tồn tại hoặc sai mã." });
 
         if (ticket.status === "locked")
-            return res.status(403).json({
-                success: false,
-                message: "Vé này đã bị khóa bởi Ban tổ chức.",
-            });
+            return res.status(403).json({ success: false, message: "Vé này đã bị khóa bởi Ban tổ chức." });
 
         if (ticket.status === "checked_in") {
-            const previousLog = await CheckinLog.findOne({
-                ticketId: ticket._id,
-            }).sort({ createdAt: -1 });
-            return res.status(409).json({
-                success: false,
-                message: "Vé này đã được check-in trước đó.",
-                checkedInAt: previousLog ? previousLog.createdAt : null,
-            });
+            const previousLog = await CheckinLog.findOne({ ticketId: ticket._id }).sort({ createdAt: -1 });
+            return res
+                .status(409)
+                .json({
+                    success: false,
+                    message: "Vé này đã được check-in trước đó.",
+                    checkedInAt: previousLog ? previousLog.createdAt : null,
+                });
         }
 
         if (ticket.status !== "active")
-            return res.status(400).json({
-                success: false,
-                message: `Trạng thái vé không hợp lệ (${ticket.status}).`,
-            });
+            return res.status(400).json({ success: false, message: `Trạng thái vé không hợp lệ (${ticket.status}).` });
 
         ticket.status = "checked_in";
         await ticket.save();
@@ -565,22 +440,20 @@ export const checkinTicket = async (req, res) => {
             reason: `Check-in thành công tại cổng ${gateId || "Mặc định"}`,
         });
 
-        return res.status(200).json({
-            success: true,
-            message: "Check-in thành công.",
-            data: {
-                ticketCode: ticket.ticketCode,
-                seat: ticket.seat,
-                ticketType: ticket.ticketTypeId?.name || "Thường",
-                eventName: ticket.eventId?.name || "Sự kiện",
-            },
-        });
+        return res
+            .status(200)
+            .json({
+                success: true,
+                message: "Check-in thành công.",
+                data: {
+                    ticketCode: ticket.ticketCode,
+                    seat: ticket.seat,
+                    ticketType: ticket.ticketTypeId?.name || "Thường",
+                    eventName: ticket.eventId?.name || "Sự kiện",
+                },
+            });
     } catch (error) {
-        return res.status(500).json({
-            success: false,
-            message: "Lỗi hệ thống",
-            error: error.message,
-        });
+        return res.status(500).json({ success: false, message: "Lỗi hệ thống", error: error.message });
     }
 };
 
@@ -592,9 +465,7 @@ export const listTicketForResale = async (req, res) => {
         const userId = req.userId;
 
         if (!salePrice || isNaN(salePrice) || salePrice <= 0) {
-            return res
-                .status(400)
-                .json({ success: false, message: "Giá bán không hợp lệ." });
+            return res.status(400).json({ success: false, message: "Giá bán không hợp lệ." });
         }
 
         const ticket = await Ticket.findOne({ _id: ticketId, userId })
@@ -602,34 +473,35 @@ export const listTicketForResale = async (req, res) => {
             .populate("eventId", "startDate");
 
         if (!ticket) {
-            return res.status(404).json({
-                success: false,
-                message: "Không tìm thấy vé hoặc bạn không có quyền.",
-            });
+            return res.status(404).json({ success: false, message: "Không tìm thấy vé hoặc bạn không có quyền." });
         }
 
         if (ticket.status !== "active") {
-            return res.status(400).json({
-                success: false,
-                message:
-                    "Vé không đủ điều kiện chuyển nhượng (đã sử dụng, đang xử lý, hoặc đã khóa).",
-            });
+            return res
+                .status(400)
+                .json({
+                    success: false,
+                    message: "Vé không đủ điều kiện chuyển nhượng (đã sử dụng, đang xử lý, hoặc đã khóa).",
+                });
+        }
+
+        if (ticket.ticketCode && ticket.ticketCode.startsWith("GUEST-")) {
+            return res.status(400).json({ success: false, message: "Vé dành cho khách mời không được phép đăng bán." });
         }
 
         const originalPrice = ticket.ticketTypeId?.price || 0;
         if (salePrice > originalPrice) {
-            return res.status(400).json({
-                success: false,
-                message: `Giá bán vượt mức cho phép. Giá bán tối đa là ${originalPrice.toLocaleString()}đ.`,
-            });
+            return res
+                .status(400)
+                .json({
+                    success: false,
+                    message: `Giá bán vượt mức cho phép. Giá bán tối đa là ${originalPrice.toLocaleString()}đ.`,
+                });
         }
         const sevenDaysLater = new Date(Date.now() + 7 * 60 * 60 * 1000);
 
         if (new Date(ticket.eventId.startDate) < new Date()) {
-            return res.status(400).json({
-                success: false,
-                message: "Sự kiện đã diễn ra, không thể bán lại vé.",
-            });
+            return res.status(400).json({ success: false, message: "Sự kiện đã diễn ra, không thể bán lại vé." });
         }
 
         const transfer = new TicketTransfer({
@@ -653,17 +525,9 @@ export const listTicketForResale = async (req, res) => {
             reason: `Đăng bán vé trên sàn giao dịch với giá ${salePrice}đ`,
         });
 
-        return res.status(200).json({
-            success: true,
-            message: "Đăng bán vé thành công.",
-            data: transfer,
-        });
+        return res.status(200).json({ success: true, message: "Đăng bán vé thành công.", data: transfer });
     } catch (error) {
-        return res.status(500).json({
-            success: false,
-            message: "Lỗi hệ thống",
-            error: error.message,
-        });
+        return res.status(500).json({ success: false, message: "Lỗi hệ thống", error: error.message });
     }
 };
 
@@ -679,11 +543,7 @@ export const getResaleTickets = async (req, res) => {
         const query = {
             transferType: "resale",
             status: "pending",
-            $or: [
-                { lockedUntil: { $exists: false } },
-                { lockedUntil: null },
-                { lockedUntil: { $lt: now } },
-            ],
+            $or: [{ lockedUntil: { $exists: false } }, { lockedUntil: null }, { lockedUntil: { $lt: now } }],
         };
 
         const totalTransfers = await TicketTransfer.countDocuments(query);
@@ -705,10 +565,7 @@ export const getResaleTickets = async (req, res) => {
         let filteredTransfers = transfers;
         if (eventId) {
             filteredTransfers = transfers.filter(
-                (t) =>
-                    t.ticketId &&
-                    t.ticketId.eventId &&
-                    t.ticketId.eventId._id.toString() === eventId,
+                (t) => t.ticketId && t.ticketId.eventId && t.ticketId.eventId._id.toString() === eventId,
             );
         }
 
@@ -731,22 +588,20 @@ export const getResaleTickets = async (req, res) => {
             })
             .filter(Boolean);
 
-        return res.status(200).json({
-            success: true,
-            data: formattedTransfers,
-            pagination: {
-                total: totalTransfers,
-                page: pageNumber,
-                limit: limitNumber,
-                totalPages: Math.ceil(totalTransfers / limitNumber),
-            },
-        });
+        return res
+            .status(200)
+            .json({
+                success: true,
+                data: formattedTransfers,
+                pagination: {
+                    total: totalTransfers,
+                    page: pageNumber,
+                    limit: limitNumber,
+                    totalPages: Math.ceil(totalTransfers / limitNumber),
+                },
+            });
     } catch (error) {
-        return res.status(500).json({
-            success: false,
-            message: "Lỗi hệ thống",
-            error: error.message,
-        });
+        return res.status(500).json({ success: false, message: "Lỗi hệ thống", error: error.message });
     }
 };
 
@@ -767,61 +622,49 @@ export const buyResaleTicket = async (req, res) => {
         if (!transfer) {
             await session.abortTransaction();
             session.endSession();
-            return res.status(404).json({
-                success: false,
-                message: "Tin đăng không tồn tại hoặc đã có người khác mua.",
-            });
+            return res
+                .status(404)
+                .json({ success: false, message: "Tin đăng không tồn tại hoặc đã có người khác mua." });
         }
 
         const now = new Date();
         if (transfer.lockedUntil && new Date(transfer.lockedUntil) > now) {
             await session.abortTransaction();
             session.endSession();
-            return res.status(400).json({
-                success: false,
-                message:
-                    "Vé này đang được một khách hàng khác giữ để thanh toán. Vui lòng thử lại sau 15 phút!",
-            });
+            return res
+                .status(400)
+                .json({
+                    success: false,
+                    message: "Vé này đang được một khách hàng khác giữ để thanh toán. Vui lòng thử lại sau 15 phút!",
+                });
         }
 
         if (transfer.expiresAt && new Date(transfer.expiresAt) < now) {
             await session.abortTransaction();
             session.endSession();
-            return res
-                .status(400)
-                .json({ success: false, message: "Tin đăng này đã hết hạn." });
+            return res.status(400).json({ success: false, message: "Tin đăng này đã hết hạn." });
         }
 
         if (transfer.fromUserId.toString() === buyerId.toString()) {
             await session.abortTransaction();
             session.endSession();
-            return res.status(400).json({
-                success: false,
-                message: "Bạn không thể tự mua lại vé của chính mình.",
-            });
+            return res.status(400).json({ success: false, message: "Bạn không thể tự mua lại vé của chính mình." });
         }
 
-        const ticket = await Ticket.findOne({
-            _id: transfer.ticketId,
-            status: "listed",
-        }).session(session);
+        const ticket = await Ticket.findOne({ _id: transfer.ticketId, status: "listed" }).session(session);
         if (!ticket) {
             await session.abortTransaction();
             session.endSession();
-            return res.status(404).json({
-                success: false,
-                message: "Vé này không khả dụng hoặc trạng thái không đúng.",
-            });
+            return res
+                .status(404)
+                .json({ success: false, message: "Vé này không khả dụng hoặc trạng thái không đúng." });
         }
 
-        let platformFeeConfig = await PlatformFee.findOne({
-            targetType: "resale",
-        }).session(session);
+        let platformFeeConfig = await PlatformFee.findOne({ targetType: "resale" }).session(session);
         let platformFeeAmount = 0;
         if (platformFeeConfig) {
             if (platformFeeConfig.type === "percentage") {
-                platformFeeAmount =
-                    (transfer.salePrice * platformFeeConfig.value) / 100;
+                platformFeeAmount = (transfer.salePrice * platformFeeConfig.value) / 100;
             } else {
                 platformFeeAmount = platformFeeConfig.value;
             }
@@ -851,23 +694,104 @@ export const buyResaleTicket = async (req, res) => {
         await session.commitTransaction();
         session.endSession();
 
-        return res.status(200).json({
-            success: true,
-            message:
-                "Tạo đơn hàng chuyển nhượng thành công. Vui lòng thanh toán.",
-            data: {
-                orderId: resaleOrder._id,
-                paymentCode: resaleOrder.paymentCode,
-                amount: resaleOrder.amount,
-            },
-        });
+        return res
+            .status(200)
+            .json({
+                success: true,
+                message: "Tạo đơn hàng chuyển nhượng thành công. Vui lòng thanh toán.",
+                data: { orderId: resaleOrder._id, paymentCode: resaleOrder.paymentCode, amount: resaleOrder.amount },
+            });
     } catch (error) {
         await session.abortTransaction();
         session.endSession();
-        return res.status(500).json({
-            success: false,
-            message: "Lỗi hệ thống",
-            error: error.message,
+        return res.status(500).json({ success: false, message: "Lỗi hệ thống", error: error.message });
+    }
+};
+
+// [POST] /api/tickets/:ticketId/revoke-transfer
+export const revokeTransfer = async (req, res) => {
+    try {
+        const { ticketId } = req.params;
+        const transfer = await TicketTransfer.findOne({ ticketId, fromUserId: req.userId, status: "pending" });
+        if (!transfer)
+            return res.status(404).json({ success: false, message: "Không tìm thấy giao dịch đang chờ của vé này." });
+
+        if (transfer.lockedUntil && new Date(transfer.lockedUntil) > new Date())
+            return res
+                .status(400)
+                .json({ success: false, message: "Vé đang có người giao dịch thanh toán, không thể thu hồi lúc này." });
+
+        transfer.status = "cancelled";
+        transfer.completedAt = new Date();
+        await transfer.save();
+
+        await Ticket.findByIdAndUpdate(ticketId, { status: "active" });
+
+        await TicketHistory.create({
+            ticketId,
+            action: "cancelled",
+            performedBy: req.userId,
+            reason: transfer.transferType === "resale" ? "Chủ vé gỡ khỏi sàn giao dịch." : "Chủ vé huỷ lời mời tặng vé",
         });
+
+        return res.status(200).json({ success: true, message: "Thu hồi vé thành công!" });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+// [POST] /api/tickets/resale/estimate-fee
+export const estimateResaleFee = async (req, res) => {
+    try {
+        const { salePrice } = req.body;
+        if (!salePrice || salePrice < 0)
+            return res.status(400).json({ success: false, message: "Giá bán không hợp lệ" });
+
+        const feeConfig = await PlatformFee.findOne({ targetType: "resale" });
+
+        let platformFeeAmount = 0;
+        let feePercent = 0;
+        let feeType = "percentage";
+
+        if (feeConfig) {
+            feeType = feeConfig.type;
+            if (feeConfig.type === "percentage") {
+                feePercent = feeConfig.value;
+                platformFeeAmount = Math.round((salePrice * feeConfig.value) / 100);
+            } else if (feeConfig.type === "fixed") platformFeeAmount = feeConfig.value;
+        } else {
+            feePercent = 5;
+            platformFeeAmount = Math.round((salePrice * feePercent) / 100);
+        }
+
+        const sellerAmount = salePrice - platformFeeAmount;
+
+        return res
+            .status(200)
+            .json({ success: true, data: { salePrice, platformFeeAmount, sellerAmount, feePercent, feeType } });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: error.message });
+    }
+};
+// [POST] /api/tickets/resale/market/:transferId
+export const getResaleTicketDetail = async (req, res) => {
+    try {
+        const { transferId } = req.params;
+        const transfer = await TicketTransfer.findById(transferId)
+            .populate({
+                path: "ticketId",
+                populate: [
+                    { path: "eventId", select: "name imageUrl venue venueId startDate endDate" },
+                    { path: "ticketTypeId", select: "name price" },
+                ],
+            })
+            .populate("fromUserId", "full_name avatarUrl");
+
+        if (!transfer || transfer.transferType !== "resale" || transfer.status !== "pending")
+            return res.status(404).json({ success: false, message: "Vé không tồn tại hoặc đã bị mua." });
+
+        return res.status(200).json({ success: true, data: transfer });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: error.message });
     }
 };

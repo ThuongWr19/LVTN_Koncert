@@ -26,7 +26,7 @@ const generateTicketsForOrder = async (order) => {
                 const { Seat } = await import("../events/event.model.js");
                 const seatDoc = await Seat.findById(seatId).populate({
                     path: "rowId",
-                    populate: { path: "sectionId" }
+                    populate: { path: "sectionId" },
                 });
 
                 if (seatDoc) {
@@ -78,10 +78,18 @@ export const sepayWebhook = async (req, res) => {
             return res.status(401).json({ success: false, message: "Invalid signature" });
     }
 
-    const { id: transactionId, code, transferAmount, transferType } = req.body;
+    const { id: transactionId, code: sepayCode, transferAmount, transferType, content } = req.body;
     if (transferType !== "in") return res.status(200).json({ success: true });
 
-    const isResale = /^REKNC/i.test(code);
+    let code = sepayCode;
+    if (content) {
+        const match = content.match(/(REKNC|KNC)[A-Z0-9]+/i);
+        if (match) {
+            code = match[0];
+        }
+    }
+
+    const isResale = /^REKNC/i.test(code || "");
     let order, orderType, expectedAmount;
 
     if (isResale) {
@@ -121,6 +129,18 @@ export const sepayWebhook = async (req, res) => {
 
     if (orderType === "resale") {
         const transfer = await TicketTransfer.findById(order.ticketTransferId);
+
+        if (transfer.status !== "pending") {
+            order.status = "failed";
+            await order.save();
+
+            await Payment.findOneAndUpdate(
+                { transactionCode: transactionId },
+                { status: "failed", note: "Thanh toán thành công nhưng vé đã được người khác mua hoặc thu hồi." },
+            );
+            return res.status(200).json({ success: true, message: "Processed but ticket was unavailable" });
+        }
+
         transfer.status = "accepted";
         transfer.toUserId = order.buyerId;
         transfer.completedAt = new Date();
@@ -129,7 +149,7 @@ export const sepayWebhook = async (req, res) => {
         const ticket = await Ticket.findById(transfer.ticketId);
         const newQrCode = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
         const newTicketCode = newQrCode.substring(0, 8).toUpperCase();
-        
+
         ticket.userId = order.buyerId;
         ticket.status = "active";
         ticket.qrCodeUrl = await QRCode.toDataURL(newTicketCode);
@@ -143,9 +163,7 @@ export const sepayWebhook = async (req, res) => {
             reason: `Mua lại vé thành công qua sàn giao dịch.`,
         });
 
-        await User.findByIdAndUpdate(transfer.fromUserId, {
-            $inc: { walletBalance: order.sellerAmount }
-        });
+        await User.findByIdAndUpdate(transfer.fromUserId, { $inc: { walletBalance: order.sellerAmount } });
 
         await WalletTransaction.create({
             userId: transfer.fromUserId,
@@ -153,7 +171,7 @@ export const sepayWebhook = async (req, res) => {
             type: "resale_sale",
             status: "success",
             description: `Tiền thu được từ việc bán lại vé ${ticket.ticketCode}`,
-            referenceId: order._id
+            referenceId: order._id,
         });
     } else {
         await generateTicketsForOrder(order);

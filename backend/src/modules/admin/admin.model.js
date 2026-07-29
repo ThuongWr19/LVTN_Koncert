@@ -44,7 +44,7 @@ const systemSettingSchema = new mongoose.Schema(
 const platformFeeSchema = new mongoose.Schema(
     {
         type: { type: String, enum: ["percentage", "fixed"], required: true },
-        value: { type: Number, required: true },
+        value: { type: Number, required: true, default: 5, min: 0, max: 100 },
         targetType: { type: String, enum: ["all", "organization", "event", "resale"], required: true, default: "all" },
         orgId: { type: mongoose.Schema.Types.ObjectId, ref: "Organization" },
         eventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event" },

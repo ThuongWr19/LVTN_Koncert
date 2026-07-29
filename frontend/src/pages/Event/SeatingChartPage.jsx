@@ -78,15 +78,17 @@ const SeatingChartPage = () => {
                         });
                     }
 
-                    const sectionsData = (data.sections || []).map((s) => ({ ...s, rows: s.rows || [], cols: s.cols || [] }));
+                    const sectionsData = (data.sections || []).map((s) => ({
+                        ...s,
+                        rows: s.rows || [],
+                        cols: s.cols || [],
+                    }));
                     setSections(sectionsData);
 
                     const seatsMap = {};
                     const recoveredSeats = [];
                     (data.seats || []).forEach((s) => {
                         seatsMap[s.id] = s;
-                        
-                        
                     });
                     setDbSeats(seatsMap);
                 }
@@ -106,7 +108,7 @@ const SeatingChartPage = () => {
             const recoveredSeats = [];
             Object.values(dbSeats).forEach((s) => {
                 if (s.status === "held" && s.heldBy?.toString() === user._id?.toString()) {
-                    const alreadySelected = selectedSeats.find(ss => ss.seatId === s.id);
+                    const alreadySelected = selectedSeats.find((ss) => ss.seatId === s.id);
                     if (!alreadySelected) {
                         const [r, c] = s.id.split("_");
                         const row = parseInt(r);
@@ -126,19 +128,19 @@ const SeatingChartPage = () => {
                                 name: ticketType.name,
                                 row,
                                 col,
-                                sectionName: section ? section.name : null
+                                sectionName: section ? section.name : null,
                             });
                         }
                     }
                 }
             });
-            
+
             if (recoveredSeats.length > 0) {
-                setSelectedSeats(prev => {
+                setSelectedSeats((prev) => {
                     const newSeats = [...prev];
                     let added = 0;
-                    recoveredSeats.forEach(rs => {
-                        if (!newSeats.find(ss => ss.seatId === rs.seatId)) {
+                    recoveredSeats.forEach((rs) => {
+                        if (!newSeats.find((ss) => ss.seatId === rs.seatId)) {
                             newSeats.push(rs);
                             added++;
                         }
@@ -228,8 +230,6 @@ const SeatingChartPage = () => {
         return ticketTypes.find((tt) => tt._id?.toString() === ttId || tt._id === ttId) || null;
     };
 
-
-
     const getOrphanSeatsCausedByMe = useCallback(() => {
         const causedOrphans = [];
         const mySeatIds = selectedSeats.map((s) => s.seatId);
@@ -270,7 +270,8 @@ const SeatingChartPage = () => {
                 // Find orphans
                 for (let i = 0; i < rowString.length; i++) {
                     if (rowString[i] === "0") {
-                        const leftIsBoundaryOrOccupied = i === 0 || rowString[i - 1] === "1" || rowString[i - 1] === "x";
+                        const leftIsBoundaryOrOccupied =
+                            i === 0 || rowString[i - 1] === "1" || rowString[i - 1] === "x";
                         const rightIsBoundaryOrOccupied =
                             i === rowString.length - 1 || rowString[i + 1] === "1" || rowString[i + 1] === "x";
 
@@ -344,7 +345,7 @@ const SeatingChartPage = () => {
         });
 
         const orphans = getOrphanSeatsCausedByMe();
-        
+
         for (let row = 0; row < rows; row++) {
             for (let col = 0; col < columns; col++) {
                 const seatId = `${row}_${col}`;
@@ -362,7 +363,7 @@ const SeatingChartPage = () => {
 
                 const isReserved = reservedSeats.includes(seatId);
                 const isDisabled = disabledSeats.includes(seatId) || seatStatus === "unavailable";
-                
+
                 let isUnavailableTime = false;
                 const ticketType = getTicketTypeForSeat(row, col);
                 if (ticketType) {
@@ -398,8 +399,8 @@ const SeatingChartPage = () => {
                 ctx.strokeStyle = isOrphan
                     ? "#ef4444"
                     : isSelected
-                    ? "#ffffff"
-                    : hasSection && !isReserved && !isSold && !isHeld && !isDisabled
+                      ? "#ffffff"
+                      : hasSection && !isReserved && !isSold && !isHeld && !isDisabled
                         ? section.color
                         : "#ffffff10";
                 ctx.strokeRect(x, y, seatSize, seatSize);
@@ -420,7 +421,17 @@ const SeatingChartPage = () => {
                 }
             }
         }
-    }, [seatingLayout, canvasSize, selectedSeats, sections, dbSeats, getSectionForSeat, ticketTypes, getOrphanSeatsCausedByMe]);
+    }, [
+        seatingLayout,
+        canvasSize,
+        selectedSeats,
+        sections,
+        dbSeats,
+        getSectionForSeat,
+        ticketTypes,
+        getOrphanSeatsCausedByMe,
+        getTicketTypeForSeat,
+    ]);
 
     useEffect(() => {
         if (seatingLayout) drawSeatmap();
@@ -455,7 +466,7 @@ const SeatingChartPage = () => {
             navigate("/signin", { state: { redirect: location.pathname } });
             return;
         }
-        
+
         const seat = getSeatFromClick(e.clientX, e.clientY);
         if (!seat) return;
         const { row, col, id } = seat;
@@ -491,11 +502,15 @@ const SeatingChartPage = () => {
 
         const now = new Date();
         if (ticketType.saleStart && new Date(ticketType.saleStart) > now) {
-            toast.error(`Hạng vé "${ticketType.name}" chưa đến thời gian mở bán (bắt đầu từ ${new Date(ticketType.saleStart).toLocaleString("vi-VN")}).`);
+            toast.error(
+                `Hạng vé "${ticketType.name}" chưa đến thời gian mở bán (bắt đầu từ ${new Date(ticketType.saleStart).toLocaleString("vi-VN")}).`,
+            );
             return;
         }
         if (ticketType.saleEnd && new Date(ticketType.saleEnd) < now) {
-            toast.error(`Hạng vé "${ticketType.name}" đã kết thúc mở bán vào lúc ${new Date(ticketType.saleEnd).toLocaleString("vi-VN")}.`);
+            toast.error(
+                `Hạng vé "${ticketType.name}" đã kết thúc mở bán vào lúc ${new Date(ticketType.saleEnd).toLocaleString("vi-VN")}.`,
+            );
             return;
         }
 
@@ -521,10 +536,15 @@ const SeatingChartPage = () => {
                     name: ticketType.name,
                     row,
                     col,
-                    sectionName: section ? section.name : null
+                    sectionName: section ? section.name : null,
                 },
             ]);
-            socket.emit("hold_seat", { seatId: id, eventId: event._id, dbSeatId: dbSeat?._id, userId: user?.userId || user?._id });
+            socket.emit("hold_seat", {
+                seatId: id,
+                eventId: event._id,
+                dbSeatId: dbSeat?._id,
+                userId: user?.userId || user?._id,
+            });
         }
     };
 
@@ -557,7 +577,6 @@ const SeatingChartPage = () => {
     };
 
     const totalPrice = selectedSeats.reduce((sum, s) => sum + s.price, 0);
-
 
     const handleConfirmOrder = () => {
         if (selectedSeats.length === 0) {
@@ -843,7 +862,8 @@ const SeatingChartPage = () => {
                             <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-xl flex gap-2 text-red-400">
                                 <Info className="w-5 h-5 shrink-0" />
                                 <p className="text-xs">
-                                    Ghế bạn chọn đang để lại ghế trống lẻ loi (viền đỏ). Vui lòng chọn thêm để lấp khoảng trống.
+                                    Ghế bạn chọn đang để lại ghế trống lẻ loi (viền đỏ). Vui lòng chọn thêm để lấp
+                                    khoảng trống.
                                 </p>
                             </div>
                         )}

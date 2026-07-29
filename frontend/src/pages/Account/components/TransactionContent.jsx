@@ -116,7 +116,7 @@ const TransactionContent = () => {
             </div>
 
             {orders.length === 0 ? (
-                <div className="bg-white border border-gray-200 rounded-2xl p-10 flex flex-col items-center justify-center text-center shadow-sm min-h-[300px]">
+                <div className="bg-white border border-gray-200 rounded-2xl p-10 flex flex-col items-center justify-center text-center shadow-sm min-h-75">
                     <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mb-4">
                         <Receipt className="w-8 h-8 text-gray-300" />
                     </div>

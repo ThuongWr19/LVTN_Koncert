@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { Order } from "./order.model.js";
+import { Order, ResaleOrder } from "./order.model.js";
 import { OrderItem } from "./orderItem.model.js";
 import { TicketType, Event, PromoCode } from "../events/event.model.js";
 import { User } from "../users/user.model.js";
@@ -145,15 +145,22 @@ export const createOrder = async (req, res) => {
             if (computedTotalAmount < appliedPromo.minOrderValue) {
                 await session.abortTransaction();
                 session.endSession();
-                return res.status(400).json({ success: false, message: `Đơn hàng phải từ ${appliedPromo.minOrderValue}đ để áp dụng mã.` });
+                return res
+                    .status(400)
+                    .json({
+                        success: false,
+                        message: `Đơn hàng phải từ ${appliedPromo.minOrderValue}đ để áp dụng mã.`,
+                    });
             }
             if (totalQuantity < appliedPromo.minTicketQuantity) {
                 await session.abortTransaction();
                 session.endSession();
-                return res.status(400).json({ success: false, message: `Cần mua ít nhất ${appliedPromo.minTicketQuantity} vé.` });
+                return res
+                    .status(400)
+                    .json({ success: false, message: `Cần mua ít nhất ${appliedPromo.minTicketQuantity} vé.` });
             }
             // User limits
-            const userUsageCount = appliedPromo.usedBy.filter(u => u.userId.toString() === userId.toString()).length;
+            const userUsageCount = appliedPromo.usedBy.filter((u) => u.userId.toString() === userId.toString()).length;
             if (userUsageCount >= appliedPromo.maxUsesPerUser) {
                 await session.abortTransaction();
                 session.endSession();
@@ -161,8 +168,8 @@ export const createOrder = async (req, res) => {
             }
             // Ticket Types constraints
             if (appliedPromo.applicableTicketTypes && appliedPromo.applicableTicketTypes.length > 0) {
-                const promoTicketTypeIds = appliedPromo.applicableTicketTypes.map(id => id.toString());
-                const hasValid = items.some(item => promoTicketTypeIds.includes(item.ticketTypeId.toString()));
+                const promoTicketTypeIds = appliedPromo.applicableTicketTypes.map((id) => id.toString());
+                const hasValid = items.some((item) => promoTicketTypeIds.includes(item.ticketTypeId.toString()));
                 if (!hasValid) {
                     await session.abortTransaction();
                     session.endSession();
@@ -193,18 +200,14 @@ export const createOrder = async (req, res) => {
             platformFee: platformFeeValue,
             finalAmount,
             paymentMethod,
-            status: "pending"
+            status: "pending",
         });
         await order.save({ session });
 
         // Ghi nhận mã giảm giá
         if (appliedPromo) {
             appliedPromo.usedCount += 1;
-            appliedPromo.usedBy.push({
-                userId,
-                orderId: order._id,
-                usedAt: new Date()
-            });
+            appliedPromo.usedBy.push({ userId, orderId: order._id, usedAt: new Date() });
             await appliedPromo.save({ session });
         }
 
@@ -222,7 +225,7 @@ export const createOrder = async (req, res) => {
             if (item.seatIds && item.seatIds.length > 0) {
                 const { Seat } = await import("../events/event.model.js");
                 const seats = await Seat.find({ _id: { $in: item.seatIds } }).session(session);
-                const unavailableSeat = seats.find(s => {
+                const unavailableSeat = seats.find((s) => {
                     if (s.status === "available") return false;
                     if (s.status === "held" && s.heldBy && s.heldBy.toString() === userId.toString()) return false;
                     return true;
@@ -234,9 +237,9 @@ export const createOrder = async (req, res) => {
                 await Seat.updateMany(
                     { _id: { $in: item.seatIds } },
                     { $set: { status: "locked", lockedByOrder: order._id } },
-                    { session }
+                    { session },
                 );
-                const rowIds = [...new Set(seats.map(s => s.rowId.toString()))];
+                const rowIds = [...new Set(seats.map((s) => s.rowId.toString()))];
                 for (const rId of rowIds) {
                     const rowSeats = await Seat.find({ rowId: rId }).session(session);
                     rowSeats.sort((a, b) => {
@@ -261,15 +264,13 @@ export const createOrder = async (req, res) => {
                     }
 
                     if (rowString.includes("101")) {
-                        throw new Error(`Vị trí ghế bạn chọn tạo ra 1 ghế trống lẻ loi. Vui lòng không để trống 1 ghế.`);
+                        throw new Error(
+                            `Vị trí ghế bạn chọn tạo ra 1 ghế trống lẻ loi. Vui lòng không để trống 1 ghế.`,
+                        );
                     }
                 }
 
-                await Seat.updateMany(
-                    { _id: { $in: item.seatIds } },
-                    { $set: { status: "held" } },
-                    { session }
-                );
+                await Seat.updateMany({ _id: { $in: item.seatIds } }, { $set: { status: "held" } }, { session });
             }
         }
 
@@ -299,7 +300,7 @@ export const createOrder = async (req, res) => {
                         bankAccount,
                         bankName,
                         createdAt: order.createdAt,
-                        ticketHoldTime
+                        ticketHoldTime,
                     },
                 });
         }
@@ -316,7 +317,18 @@ export const createOrder = async (req, res) => {
 export const getOrderStatus = async (req, res) => {
     try {
         const { orderId } = req.params;
-        const order = await Order.findById(orderId).select("status finalAmount paymentCode userId");
+        let order = await Order.findById(orderId).select("status finalAmount paymentCode userId");
+        if (!order) {
+            const resaleOrder = await ResaleOrder.findById(orderId).select("status amount paymentCode buyerId");
+            if (resaleOrder)
+                order = {
+                    _id: resaleOrder._id,
+                    status: resaleOrder.status,
+                    finalAmount: resaleOrder.amount,
+                    paymentCode: resaleOrder.paymentCode,
+                    userId: resaleOrder.buyerId,
+                };
+        }
         if (!order) return res.status(404).json({ success: false, message: "Không tìm thấy đơn hàng" });
 
         if (!order.userId) {
@@ -324,8 +336,7 @@ export const getOrderStatus = async (req, res) => {
         }
         if (order.userId.toString() !== req.userId)
             return res.status(403).json({ success: false, message: "Không có quyền truy cập" });
-        console.log("req.userId:", req.userId);
-        console.log("order.userId:", order.userId);
+
         return res
             .status(200)
             .json({
@@ -346,32 +357,70 @@ export const getOrderDetail = async (req, res) => {
             .populate("eventId", "name startDate venueId imageUrl")
             .populate("userId", "full_name email");
 
-        if (!order) return res.status(404).json({ success: false, message: "Không tìm thấy đơn hàng" });
+        if (order) {
+            if (order.userId._id.toString() !== req.userId)
+                return res.status(403).json({ success: false, message: "Không có quyền truy cập" });
 
-        if (order.userId._id.toString() !== req.userId)
-            return res.status(403).json({ success: false, message: "Không có quyền truy cập" });
+            const items = await OrderItem.find({ orderId: order._d }).populate("ticketTypeId", "name price");
 
-        const items = await OrderItem.find({ orderId: order._id }).populate("ticketTypeId", "name price");
+            let paymentInfo = null;
+            if (order.paymentMethod === "sepay" && order.status === "pending") {
+                const bankAccount = process.env.SEPAY_BANK_ACCOUNT;
+                const bankName = process.env.SEPAY_BANK_NAME;
+                const qrUrl = `https://qr.sepay.vn/img?acc=${bankAccount}&bank=${bankName}&amount=${order.finalAmount}&des=${order.paymentCode}`;
 
-        let paymentInfo = null;
-        if (order.paymentMethod === "sepay" && order.status === "pending") {
-            const bankAccount = process.env.SEPAY_BANK_ACCOUNT;
-            const bankName = process.env.SEPAY_BANK_NAME;
-            const qrUrl = `https://qr.sepay.vn/img?acc=${bankAccount}&bank=${bankName}&amount=${order.finalAmount}&des=${order.paymentCode}`;
+                const { SystemSetting } = await import("../admin/admin.model.js");
+                const settings = await SystemSetting.findOne({});
+                const ticketHoldTime = settings?.ticketHoldTime || 10;
 
-            const { SystemSetting } = await import("../admin/admin.model.js");
-            const settings = await SystemSetting.findOne({});
-            const ticketHoldTime = settings?.ticketHoldTime || 10;
+                paymentInfo = { qrCodeUrl: qrUrl, bankAccount, bankName, ticketHoldTime };
+            }
 
-            paymentInfo = {
-                qrCodeUrl: qrUrl,
-                bankAccount,
-                bankName,
-                ticketHoldTime
-            };
+            return res
+                .status(200)
+                .json({
+                    success: true,
+                    data: { order: { ...order.toObject(), orderType: "primary" }, items, paymentInfo },
+                });
         }
 
-        return res.status(200).json({ success: true, data: { order, items, paymentInfo } });
+        const resaleOrder = await ResaleOrder.findById(orderId).populate("buyerId", "full_name email");
+
+        if (resaleOrder) {
+            if (resaleOrder.buyerId._id.toString() !== req.userId)
+                return res.status(403).json({ success: false, message: "Không có quyền truy cập" });
+
+            const { TicketTransfer } = await import("../tickets/ticket.model.js");
+            const transfer = await TicketTransfer.findById(resaleOrder.ticketTransferId).populate({
+                path: "ticketId",
+                populate: { path: "eventId", select: "name startDate venueId imageUrl" },
+            });
+
+            const formattedResaleOrder = {
+                ...resaleOrder.toObject(),
+                orderType: "resale",
+                finalAmount: resaleOrder.amount,
+                userId: resaleOrder.buyerId,
+                eventId: transfer?.ticketId?.eventId,
+            };
+
+            let paymentInfo = null;
+            if (resaleOrder.paymentMethod === "sepay" && resaleOrder.status === "pending") {
+                const bankAccount = process.env.SEPAY_BANK_ACCOUNT;
+                const bankName = process.env.SEPAY_BANK_NAME;
+                const qrUrl = `https://qr.sepay.vn/img?acc=${bankAccount}&bank=${bankName}&amount=${resaleOrder.amount}&des=${resaleOrder.paymentCode}`;
+
+                const { SystemSetting } = await import("../admin/admin.model.js");
+                const settings = await SystemSetting.findOne({});
+                const ticketHoldTime = settings?.ticketHoldTime || 15;
+
+                paymentInfo = { qrCodeUrl: qrUrl, bankAccount, bankName, ticketHoldTime };
+            }
+            return res
+                .status(200)
+                .json({ success: true, data: { order: formattedResaleOrder, items: [], paymentInfo } });
+        }
+        return res.status(404).json({ success: false, message: "Không tìm thấy đơn hàng" });
     } catch (error) {
         return res.status(500).json({ success: false, message: "Lỗi lấy chi tiết đơn hàng" });
     }
@@ -381,11 +430,42 @@ export const getOrderDetail = async (req, res) => {
 export const getMyOrders = async (req, res) => {
     try {
         const userId = req.userId;
-        const orders = await Order.find({ userId })
-            .populate("eventId", "name startDate")
-            .sort({ createdAt: -1 });
+        const primaryOrders = await Order.find({ userId }).populate("eventId", "name startDate").lean();
+        
+        // Fetch resale orders
+        const resaleOrdersRaw = await ResaleOrder.find({ buyerId: userId })
+            .populate({
+                path: "ticketTransferId",
+                populate: {
+                    path: "ticketId",
+                    populate: {
+                        path: "eventId",
+                        select: "name startDate"
+                    }
+                }
+            }).lean();
 
-        return res.status(200).json({ success: true, data: orders });
+        // Map resale orders to match the format of primary orders for the frontend
+        const formattedResaleOrders = resaleOrdersRaw.map(ro => {
+            const eventId = ro.ticketTransferId?.ticketId?.eventId;
+            return {
+                _id: ro._id,
+                userId: ro.buyerId,
+                status: ro.status,
+                paymentMethod: ro.paymentMethod,
+                paymentCode: ro.paymentCode,
+                finalAmount: ro.amount,
+                createdAt: ro.createdAt,
+                updatedAt: ro.updatedAt,
+                eventId: eventId,
+                isResale: true
+            };
+        });
+
+        let allOrders = [...primaryOrders, ...formattedResaleOrders];
+        allOrders.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+        return res.status(200).json({ success: true, data: allOrders });
     } catch (error) {
         return res.status(500).json({ success: false, message: "Lỗi lấy lịch sử giao dịch", error: error.message });
     }
@@ -416,7 +496,7 @@ export const cancelOrder = async (req, res) => {
         const promo = await PromoCode.findOne({ "usedBy.orderId": order._id });
         if (promo) {
             promo.usedCount = Math.max(0, promo.usedCount - 1);
-            promo.usedBy = promo.usedBy.filter(u => u.orderId.toString() !== order._id.toString());
+            promo.usedBy = promo.usedBy.filter((u) => u.orderId.toString() !== order._id.toString());
             await promo.save();
         }
 
@@ -428,15 +508,13 @@ export const cancelOrder = async (req, res) => {
                 seatIdsToRelease = seatIdsToRelease.concat(item.seatIds);
             }
 
-            await TicketType.findByIdAndUpdate(item.ticketTypeId, {
-                $inc: { quantity: item.quantity }
-            });
+            await TicketType.findByIdAndUpdate(item.ticketTypeId, { $inc: { quantity: item.quantity } });
         }
 
         if (seatIdsToRelease.length > 0) {
             await Seat.updateMany(
                 { _id: { $in: seatIdsToRelease } },
-                { $set: { status: "available", heldBy: null, lockedByOrder: null } }
+                { $set: { status: "available", heldBy: null, lockedByOrder: null } },
             );
 
             if (global.io) {

@@ -1,647 +1,835 @@
 import { useState, useEffect, useCallback } from "react";
-import { Ticket, CalendarDays, MapPin, QrCode, Send, XCircle, AlertTriangle, Gift, Info, LayoutGrid, TableIcon, Search, Loader2Icon, ChevronLeft, ChevronRight } from "lucide-react";
+import {
+    Ticket,
+    CalendarDays,
+    MapPin,
+    QrCode,
+    Send,
+    XCircle,
+    AlertTriangle,
+    Gift,
+    Info,
+    LayoutGrid,
+    TableIcon,
+    Search,
+    Loader2Icon,
+    ChevronLeft,
+    ChevronRight,
+    Store,
+    RotateCcw,
+} from "lucide-react";
 import ticketService from "../../../services/ticketService";
 import toast from "react-hot-toast";
 import { useSelector } from "react-redux";
 import Modal from "../../../components/common/Modal";
-import { formatDateTime } from "../../../utils/formatters";
+import { formatCurrency, formatDateTime } from "../../../utils/formatters";
 
 const TicketsContent = () => {
-	const [tickets, setTickets] = useState([]);
-	const [loading, setLoading] = useState(true);
+    const [tickets, setTickets] = useState([]);
+    const [loading, setLoading] = useState(true);
 
-	const { user } = useSelector((state) => state.auth);
+    const { user } = useSelector((state) => state.auth);
 
-	const [searchTerm, setSearchTerm] = useState("");
-	const [debouncedSearch, setDebouncedSearch] = useState("");
-	const [statusFilter, setStatusFilter] = useState("all"); // 'all', 'active', 'checked_in', 'cancelled', 'pending_refund', 'transferred'
-	const [currentPage, setCurrentPage] = useState(1);
-	const [totalPages, setTotalPages] = useState(1);
-	const [viewMode, setViewMode] = useState("card");
+    const [searchTerm, setSearchTerm] = useState("");
+    const [debouncedSearch, setDebouncedSearch] = useState("");
+    const [statusFilter, setStatusFilter] = useState("all"); // 'all', 'active', 'checked_in', 'cancelled', 'transfer', 'transferred'
+    const [currentPage, setCurrentPage] = useState(1);
+    const [totalPages, setTotalPages] = useState(1);
+    const [viewMode, setViewMode] = useState("card");
 
-	const [selectedTicketId, setSelectedTicketId] = useState(null);
-	const [isProcessing, setIsProcessing] = useState(false);
+    const [selectedTicketId, setSelectedTicketId] = useState(null);
+    const [isProcessing, setIsProcessing] = useState(false);
 
-	const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
-	const [cancelReason, setCancelReason] = useState("");
+    const [isGiftModalOpen, setIsGiftModalOpen] = useState(false);
+    const [giftEmail, setGiftEmail] = useState("");
 
-	const [isGiftModalOpen, setIsGiftModalOpen] = useState(false);
-	const [giftEmail, setGiftEmail] = useState("");
+    const [isConfirmCloseModalOpen, setIsConfirmCloseModalOpen] = useState(false);
 
-	const [isConfirmCloseModalOpen, setIsConfirmCloseModalOpen] = useState(false);
+    const [isQrModalOpen, setIsQrModalOpen] = useState(false);
+    const [qrCodeUrl, setQrCodeUrl] = useState("");
 
-	const [isQrModalOpen, setIsQrModalOpen] = useState(false);
-	const [qrCodeUrl, setQrCodeUrl] = useState("");
+    const [isResaleModalOpen, setIsResaleModalOpen] = useState(false);
+    const [resalePrice, setResalePrice] = useState("");
+    const [feeInfo, setFeeInfo] = useState({ fee: 0, sellerAmount: 0 });
+    const [isCalculatingFee, setIsCalculatingFee] = useState(false);
 
-	//Chỉ gọi cập nhật danh sách vé sau khi bấm nút huỷ, tặng vé
-	const fetchTicketsDataOnly = useCallback(async () => {
-		try {
-			const params = {
-				search: debouncedSearch || undefined,
-				status: statusFilter !== "all" ? statusFilter : undefined,
-				page: currentPage,
-				limit: 6,
-			};
-			const response = await ticketService.getMyTickets(params);
-			if (response.data.success) {
-				setTickets(response.data.data);
-				if (response.data.pagination) {
-					setTotalPages(response.data.pagination.totalPages || 1);
-				}
-			}
-		} catch (error) {
-			console.error("Lỗi làm mới vé ngầm:", error);
-		}
-	}, [debouncedSearch, statusFilter, currentPage]);
+    const [isRevokeModalOpen, setIsRevokeModalOpen] = useState(false);
 
-	useEffect(() => {
-		const handler = setTimeout(() => {
-			setDebouncedSearch(searchTerm);
-			setCurrentPage(1);
-		}, 500);
-		return () => {
-			clearTimeout(handler);
-		};
-	}, [searchTerm]);
+    const fetchTicketsDataOnly = useCallback(async () => {
+        try {
+            const params = {
+                search: debouncedSearch || undefined,
+                status: statusFilter !== "all" ? statusFilter : undefined,
+                page: currentPage,
+                limit: 6,
+            };
+            const response = await ticketService.getMyTickets(params);
+            if (response.data.success) {
+                setTickets(response.data.data);
+                if (response.data.pagination) {
+                    setTotalPages(response.data.pagination.totalPages || 1);
+                }
+            }
+        } catch (error) {
+            console.error("Lỗi làm mới vé ngầm:", error);
+        }
+    }, [debouncedSearch, statusFilter, currentPage]);
 
-	useEffect(() => {
-		let isMounted = true;
+    useEffect(() => {
+        const handler = setTimeout(() => {
+            setDebouncedSearch(searchTerm);
+            setCurrentPage(1);
+        }, 500);
+        return () => {
+            clearTimeout(handler);
+        };
+    }, [searchTerm]);
 
-		const loadData = async () => {
-			setTimeout(() => {
-				if (isMounted) setLoading(true);
-			}, 0);
+    useEffect(() => {
+        let isMounted = true;
 
-			try {
-				const params = {
-					search: debouncedSearch || undefined,
-					status: statusFilter !== "all" ? statusFilter : undefined,
-					page: currentPage,
-					limit: 6,
-				};
-				const response = await ticketService.getMyTickets(params);
-				if (isMounted && response.data.success) {
-					setTickets(response.data.data);
-					if (response.data.pagination) setTotalPages(response.data.pagination.totalPages || 1);
-				}
-			} catch (error) {
-				console.error("Lỗi lấy vé:", error);
-				toast.error("Không thể tải danh sách vé.");
-			} finally {
-				if (isMounted) setLoading(false);
-			}
-		};
+        const loadData = async () => {
+            setTimeout(() => {
+                if (isMounted) setLoading(true);
+            }, 0);
 
-		loadData();
+            try {
+                const params = {
+                    search: debouncedSearch || undefined,
+                    status: statusFilter !== "all" ? statusFilter : undefined,
+                    page: currentPage,
+                    limit: 6,
+                };
+                const response = await ticketService.getMyTickets(params);
+                if (isMounted && response.data.success) {
+                    setTickets(response.data.data);
+                    if (response.data.pagination) setTotalPages(response.data.pagination.totalPages || 1);
+                }
+            } catch (error) {
+                console.error("Lỗi lấy vé:", error);
+                toast.error("Không thể tải danh sách vé.");
+            } finally {
+                if (isMounted) setLoading(false);
+            }
+        };
 
-		return () => {
-			isMounted = false;
-		};
-	}, [debouncedSearch, statusFilter, currentPage]);
+        loadData();
 
-	const getGroupedTickets = () => {
-		return tickets.reduce((acc, ticket) => {
-			const eventName = ticket.event?.name || "Sự kiện không xác định";
-			if (!acc[eventName]) {
-				acc[eventName] = {
-					eventInfo: ticket.event,
-					ticketsList: [],
-				};
-			}
-			acc[eventName].ticketsList.push(ticket);
-			return acc;
-		}, {});
-	};
+        return () => {
+            isMounted = false;
+        };
+    }, [debouncedSearch, statusFilter, currentPage]);
 
-	const openCancelModal = (ticketId) => {
-		if (selectedTicketId !== ticketId) setCancelReason("");
-		setSelectedTicketId(ticketId);
-		setIsCancelModalOpen(true);
-	};
+    useEffect(() => {
+        if (!resalePrice || isNaN(resalePrice) || resalePrice <= 0) {
+            setFeeInfo({ fee: 0, sellerAmount: 0 });
+            return;
+        }
+        const delay = setTimeout(async () => {
+            setIsCalculatingFee(true);
+            try {
+                const response = await ticketService.estimateResaleFee(resalePrice);
+                if (response.data?.success)
+                    setFeeInfo({
+                        fee: response.data.data.platformFeeAmount,
+                        sellerAmount: response.data.data.sellerAmount,
+                    });
+            } catch (error) {
+                console.error("Lỗi tính phí:", error);
+                toast.error("Không thể tính phí.");
+            } finally {
+                setIsCalculatingFee(false);
+            }
+        }, 500);
+        return () => clearTimeout(delay);
+    }, [resalePrice]);
 
-	const openGiftModal = (ticketId) => {
-		setSelectedTicketId(ticketId);
-		setGiftEmail("");
-		setIsGiftModalOpen(true);
-	};
+    const getGroupedTickets = () => {
+        return tickets.reduce((acc, ticket) => {
+            const eventName = ticket.event?.name || "Sự kiện không xác định";
+            if (!acc[eventName]) {
+                acc[eventName] = { eventInfo: ticket.event, ticketsList: [] };
+            }
+            acc[eventName].ticketsList.push(ticket);
+            return acc;
+        }, {});
+    };
 
-	const closeModals = () => {
-		const hasCancelDraft = isCancelModalOpen && cancelReason.trim() !== "";
-		const hasGiftDraft = isGiftModalOpen && giftEmail.trim() !== "";
+    const openGiftModal = (ticketId) => {
+        setSelectedTicketId(ticketId);
+        setGiftEmail("");
+        setIsGiftModalOpen(true);
+    };
 
-		if (hasCancelDraft || hasGiftDraft) {
-			setIsConfirmCloseModalOpen(true);
-			return;
-		}
+    const openResaleModal = (ticketId) => {
+        setSelectedTicketId(ticketId);
+        setResalePrice("");
+        setFeeInfo({ fee: 0, sellerAmount: 0 });
+        setIsResaleModalOpen(true);
+    };
 
-		executeClose();
-	};
+    const openRevokeModal = (ticketId) => {
+        setSelectedTicketId(ticketId);
+        setIsRevokeModalOpen(true);
+    };
 
-	const executeClose = () => {
-		setIsConfirmCloseModalOpen(false);
-		setIsCancelModalOpen(false);
-		setIsGiftModalOpen(false);
-		setIsQrModalOpen(false);
-		setGiftEmail("");
-	};
+    const closeModals = () => {
+        const hasGiftDraft = isGiftModalOpen && giftEmail.trim() !== "";
 
-	const confirmCancelTicket = async () => {
-		setIsProcessing(true);
-		try {
-			const reason = cancelReason.trim() !== "" ? cancelReason : "Khách hàng đổi ý";
-			const response = await ticketService.cancelTicket(selectedTicketId, reason);
-			if (response.data.success) {
-				toast.success(response.data.message);
-				fetchTicketsDataOnly();
+        if (hasGiftDraft) {
+            setIsConfirmCloseModalOpen(true);
+            return;
+        }
 
-				setCancelReason("");
-				setSelectedTicketId(null);
-				setIsCancelModalOpen(false);
-			}
-		} catch (error) {
-			toast.error(error.response?.data?.message || "Không thể hủy vé.");
-		} finally {
-			setIsProcessing(false);
-		}
-	};
+        executeClose();
+    };
 
-	const confirmGiftTicket = async () => {
-		if (!giftEmail || !giftEmail.includes("@")) return toast.error("Vui lòng nhập địa chỉ email hợp lệ");
+    const executeClose = () => {
+        setIsConfirmCloseModalOpen(false);
+        setIsGiftModalOpen(false);
+        setIsQrModalOpen(false);
+        setGiftEmail("");
+        setIsResaleModalOpen(false);
+    };
 
-		setIsProcessing(true);
-		try {
-			const response = await ticketService.giftTicket(selectedTicketId, giftEmail);
-			if (response.data.success) {
-				toast.success("Đã gửi lời mời tặng vé!");
-				fetchTicketsDataOnly();
+    const confirmGiftTicket = async () => {
+        if (!giftEmail || !giftEmail.includes("@")) return toast.error("Vui lòng nhập địa chỉ email hợp lệ");
 
-				setGiftEmail("");
-				setSelectedTicketId(null);
-				setIsGiftModalOpen(false);
-			}
-		} catch (error) {
-			toast.error(error.response?.data?.message || "Lỗi tặng vé.");
-		} finally {
-			setIsProcessing(false);
-		}
-	};
+        setIsProcessing(true);
+        try {
+            const response = await ticketService.giftTicket(selectedTicketId, giftEmail);
+            if (response.data.success) {
+                toast.success("Đã gửi lời mời tặng vé!");
+                fetchTicketsDataOnly();
 
-	const showQR = async (ticketId) => {
-		setIsProcessing(true);
-		try {
-			const res = await ticketService.getTicketDetail(ticketId);
-			if (res.data.success) {
-				setQrCodeUrl(res.data.data.qrCodeUrl);
-				setIsQrModalOpen(true);
-			}
-		} catch (error) {
-			toast.error(error.response?.data?.message || "Không thể lấy mã QR.");
-		} finally {
-			setIsProcessing(false);
-		}
-	};
+                setGiftEmail("");
+                setSelectedTicketId(null);
+                setIsGiftModalOpen(false);
+            }
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Lỗi tặng vé.");
+        } finally {
+            setIsProcessing(false);
+        }
+    };
 
-	const renderBarcode = () => (
-		<div className="flex h-12 w-full justify-center items-center gap-0.5 opacity-80 overflow-hidden">
-			{Array.from({ length: 45 }).map((_, i) => (
-				<div
-					key={i}
-					className={`bg-gray-800 h-full ${Math.random() > 0.6 ? "w-0.75" : "w-px"}`}></div>
-			))}
-		</div>
-	);
+    const confirmResaleTicket = async () => {
+        if (!resalePrice || resalePrice <= 0) return toast.error("Vui lòng nhập giá bán hợp lệ.");
 
-	// const handleTestBuyTicket = async () => {
-	// 	try {
-	// 		const payload = {
-	// 			eventId: "6a1f0af29667d653f0b95eb7",
-	// 			ticketTypeId: "6a1f0c609667d653f0b95eb8",
-	// 			seat: "Ghế VIP - Hàng A",
-	// 		};
-	// 		const res = await ticketService.mockBuyTicket(payload);
-	// 		if (res.data.success) {
-	// 			toast.success("Đã tạo thành công 1 vé giả lập!");
-	// 			fetchTicketsDataOnly();
-	// 		}
-	// 	} catch (error) {
-	// 		toast.error("Lỗi tạo vé: " + error.response?.data?.message);
-	// 	}
-	// };
+        setIsProcessing(true);
+        try {
+            const response = await ticketService.listTicketForResale(selectedTicketId, resalePrice);
+            if (response.data.success) {
+                toast.success("Đăng bán vé thành công!");
+                fetchTicketsDataOnly();
+                setIsResaleModalOpen(false);
+            }
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Lỗi đăng bán vé.");
+        } finally {
+            setIsProcessing(false);
+        }
+    };
 
-	const groupedTickets = getGroupedTickets();
-	const hasNoTickets = Object.keys(groupedTickets).length === 0;
+    const confirmRevokeTransfer = async () => {
+        setIsProcessing(true);
+        try {
+            const response = await ticketService.revokeTransfer(selectedTicketId);
+            if (response.data.success) {
+                toast.success("Thu hồi vé thành công!");
+                fetchTicketsDataOnly();
+                setIsRevokeModalOpen(false);
+            }
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Không thể thu hồi vé lúc này.");
+        } finally {
+            setIsProcessing(false);
+        }
+    };
 
-	return (
-		<div className="w-full relative">
-			<div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-				<div>
-					<h2 className="text-lg uppercase font-black tracking-wider text-gray-800">Danh sách vé của tôi</h2>
-					<p className="text-base text-gray-700 mt-1">Quản lý những tấm vé bạn đã đặt mua trên Koncert</p>
-				</div>
-				<div className="flex items-center gap-1 bg-gray-200 p-1 rounded-xl self-start sm:self-auto">
-					<button
-						onClick={() => setViewMode("card")}
-						className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${viewMode === "card" ? "bg-white text-[#1F7A54] shadow-sm" : "text-gray-500 hover:text-gray-900"}`}>
-						<LayoutGrid /> Thẻ vé
-					</button>
-					<button
-						onClick={() => setViewMode("table")}
-						className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${viewMode === "table" ? "bg-white text-[#1F7A54] shadow-sm" : "text-gray-500 hover:text-gray-900"}`}>
-						<TableIcon /> Dạng bảng
-					</button>
-				</div>
-			</div>
-			<div className="mb-6 flex flex-col lg:flex-row gap-4 items-start lg:items-center justify-between w-full">
-				<div className="relative max-w-md w-2/4">
-					<Search className="w-4 h-4 text-gray-400 absolute left-4 top-3.5" />
-					<input
-						type="text"
-						value={searchTerm}
-						onChange={(e) => setSearchTerm(e.target.value)}
-						placeholder="Tìm kiếm mã vé, tên sự kiện, khu vực..."
-						className="w-full pl-11 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm outline-none focus:border-[#1F7A54] focus:ring-1 focus:ring-[#1F7A54] transition-all shadow-sm"
-					/>
-				</div>
-				<div className="flex flex-wrap items-center gap-1.5 w-2/4 lg:w-auto pb-1 lg:pb-0">
-					{[
-						{ key: "all", label: "Tất cả" },
-						{ key: "active", label: "Hợp lệ" },
-						{ key: "checked_in", label: "Đã dùng" },
-						{ key: "cancelled", label: "Đã hủy" },
-						{ key: "pending_refund", label: "Chờ hoàn" },
-						{ key: "transferred", label: "Đang tặng" },
-					].map((tab) => (
-						<button
-							key={tab.key}
-							onClick={() => {
-								setStatusFilter(tab.key);
-								setCurrentPage(1);
-							}}
-							className={`text-xs font-bold px-3 py-2 rounded-xl transition-all border ${statusFilter === tab.key ? "bg-[#1F7A54] border-[#1F7A54] text-white" : "bg-white border-gray-200 text-gray-600 hover:bg-gray-50"}`}>
-							{tab.label}
-						</button>
-					))}
-				</div>
-			</div>
-			{/* <button
+    const showQR = async (ticketId) => {
+        setIsProcessing(true);
+        try {
+            const res = await ticketService.getTicketDetail(ticketId);
+            if (res.data.success) {
+                setQrCodeUrl(res.data.data.qrCodeUrl);
+                setIsQrModalOpen(true);
+            }
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Không thể lấy mã QR.");
+        } finally {
+            setIsProcessing(false);
+        }
+    };
+
+    const renderBarcode = () => (
+        <div className="flex h-12 w-full justify-center items-center gap-0.5 opacity-80 overflow-hidden">
+            {Array.from({ length: 45 }).map((_, i) => (
+                <div key={i} className={`bg-gray-800 h-full ${Math.random() > 0.6 ? "w-0.75" : "w-px"}`}></div>
+            ))}
+        </div>
+    );
+
+    // const handleTestBuyTicket = async () => {
+    // 	try {
+    // 		const payload = {
+    // 			eventId: "6a1f0af29667d653f0b95eb7",
+    // 			ticketTypeId: "6a1f0c609667d653f0b95eb8",
+    // 			seat: "Ghế VIP - Hàng A",
+    // 		};
+    // 		const res = await ticketService.mockBuyTicket(payload);
+    // 		if (res.data.success) {
+    // 			toast.success("Đã tạo thành công 1 vé giả lập!");
+    // 			fetchTicketsDataOnly();
+    // 		}
+    // 	} catch (error) {
+    // 		toast.error("Lỗi tạo vé: " + error.response?.data?.message);
+    // 	}
+    // };
+
+    const groupedTickets = getGroupedTickets();
+    const hasNoTickets = Object.keys(groupedTickets).length === 0;
+
+    return (
+        <div className="w-full relative">
+            <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div>
+                    <h2 className="text-lg uppercase font-black tracking-wider text-gray-800">Danh sách vé của tôi</h2>
+                    <p className="text-base text-gray-700 mt-1">Quản lý những tấm vé bạn đã đặt mua trên Koncert</p>
+                </div>
+                <div className="flex items-center gap-1 bg-gray-200 p-1 rounded-xl self-start sm:self-auto">
+                    <button
+                        onClick={() => setViewMode("card")}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${viewMode === "card" ? "bg-white text-[#1F7A54] shadow-sm" : "text-gray-500 hover:text-gray-900"}`}
+                    >
+                        <LayoutGrid /> Thẻ vé
+                    </button>
+                    <button
+                        onClick={() => setViewMode("table")}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${viewMode === "table" ? "bg-white text-[#1F7A54] shadow-sm" : "text-gray-500 hover:text-gray-900"}`}
+                    >
+                        <TableIcon /> Dạng bảng
+                    </button>
+                </div>
+            </div>
+            <div className="mb-6 flex flex-col lg:flex-row gap-4 items-start lg:items-center justify-between w-full">
+                <div className="relative max-w-md w-2/4">
+                    <Search className="w-4 h-4 text-gray-400 absolute left-4 top-3.5" />
+                    <input
+                        type="text"
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        placeholder="Tìm kiếm mã vé, tên sự kiện, khu vực..."
+                        className="w-full pl-11 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm outline-none focus:border-[#1F7A54] focus:ring-1 focus:ring-[#1F7A54] transition-all shadow-sm"
+                    />
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 w-2/4 lg:w-auto pb-1 lg:pb-0">
+                    {[
+                        { key: "all", label: "Tất cả" },
+                        { key: "active", label: "Hợp lệ" },
+                        { key: "listed", label: "Đang đăng bán" },
+                        { key: "checked_in", label: "Đã dùng" },
+                        { key: "transferred", label: "Đang tặng" },
+                    ].map((tab) => (
+                        <button
+                            key={tab.key}
+                            onClick={() => {
+                                setStatusFilter(tab.key);
+                                setCurrentPage(1);
+                            }}
+                            className={`text-xs font-bold px-3 py-2 rounded-xl transition-all border ${statusFilter === tab.key ? "bg-[#1F7A54] border-[#1F7A54] text-white" : "bg-white border-gray-200 text-gray-600 hover:bg-gray-50"}`}
+                        >
+                            {tab.label}
+                        </button>
+                    ))}
+                </div>
+            </div>
+            {/* <button
 				onClick={handleTestBuyTicket}
 				className="bg-blue-600 text-white px-4 py-2 my-10 rounded-lg font-bold shadow-md hover:bg-blue-700">
 				Tạo vé test
 			</button> */}
-			{loading ? (
-				<div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-					{[1, 2].map((i) => (
-						<div
-							key={i}
-							className="bg-gray-500 rounded-3xl h-30 animate-pulse border border-gray-100 shadow-sm flex justify-center items-center">
-							<Loader2Icon className="text-white w-10 h-10 animate-spin" />
-						</div>
-					))}
-				</div>
-			) : hasNoTickets ? (
-				<div className="bg-white border border-gray-200 rounded-2xl p-10 flex flex-col items-center justify-center text-center shadow-sm min-h-75">
-					<div className="w-14 h-14 bg-gray-50 rounded-full flex items-center justify-center mb-3">
-						<Ticket className="w-7 h-7 text-gray-300" />
-					</div>
-					<h3 className="text-sm font-bold text-gray-900 mb-1">Không tìm thấy vé dữ liệu</h3>
-					<p className="text-xs text-gray-500 max-w-xs">Hệ thống không tìm thấy tấm vé nào phù hợp với điều kiện lọc hiện tại của bạn.</p>
-				</div>
-			) : (
-				<div className="space-y-10">
-					{Object.entries(groupedTickets).map(([eventName, group]) => {
-						const dateTimeStr = formatDateTime(group.eventInfo?.startDate);
-						const day = dateTimeStr !== "N/A" ? dateTimeStr.split(" ")[0] : "N/A";
-						const time = dateTimeStr !== "N/A" ? dateTimeStr.split(" ")[1] : "";
-						return (
-							<div
-								key={eventName}
-								className="space-y-4 border-l-4 border-[#1F7A54] pl-4">
-								<div className="mb-2">
-									<h3 className="text-base font-bold text-gray-900 uppercase tracking-tight">{eventName}</h3>
-									<div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500 mt-0.5">
-										<span className="flex items-center gap-1">
-											<MapPin className="w-3.5 h-3.5" />
-											{group.eventInfo?.venue}
-										</span>
-										<span className="flex items-center gap-1">
-											<CalendarDays className="w-3.5 h-3.5" />
-											{day} lúc {time}
-										</span>
-									</div>
-								</div>
-								{viewMode === "card" && (
-									<div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-3 gap-5">
-										{group.ticketsList.map((ticket) => {
-											const isActive = ticket.status === "active";
-											return (
-												<div
-													key={ticket._id}
-													className={`w-full z-10 bg-[#1F7A54] rounded-[1.25rem] p-2 shadow-sm transition-transform hover:-translate-y-1 ${!isActive && "opacity-80 grayscale-40"}`}>
-													<div className="bg-white rounded-xl px-4 py-4 h-full flex flex-col justify-between">
-														<div className="flex items-center justify-center text-center">
-															<div className="">
-																<h4
-																	className="font-bold text-gray-900 text-sm leading-tight line-clamp-2"
-																	title={ticket.event?.name}>
-																	{ticket.event?.name}
-																</h4>
-																<span className="text-[10px] text-gray-500 block mt-1">
-																	Khách: <span className="font-medium text-gray-700">{user?.full_name}</span>
-																</span>
-															</div>
-														</div>
+            {loading ? (
+                <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                    {[1, 2].map((i) => (
+                        <div
+                            key={i}
+                            className="bg-gray-500 rounded-3xl h-30 animate-pulse border border-gray-100 shadow-sm flex justify-center items-center"
+                        >
+                            <Loader2Icon className="text-white w-10 h-10 animate-spin" />
+                        </div>
+                    ))}
+                </div>
+            ) : hasNoTickets ? (
+                <div className="bg-white border border-gray-200 rounded-2xl p-10 flex flex-col items-center justify-center text-center shadow-sm min-h-75">
+                    <div className="w-14 h-14 bg-gray-50 rounded-full flex items-center justify-center mb-3">
+                        <Ticket className="w-7 h-7 text-gray-300" />
+                    </div>
+                    <h3 className="text-sm font-bold text-gray-900 mb-1">Không tìm thấy vé dữ liệu</h3>
+                    <p className="text-xs text-gray-500 max-w-xs">
+                        Hệ thống không tìm thấy tấm vé nào phù hợp với điều kiện lọc hiện tại của bạn.
+                    </p>
+                </div>
+            ) : (
+                <div className="space-y-10">
+                    {Object.entries(groupedTickets).map(([eventName, group]) => {
+                        const dateTimeStr = formatDateTime(group.eventInfo?.startDate);
+                        const day = dateTimeStr !== "N/A" ? dateTimeStr.split(" ")[0] : "N/A";
+                        const time = dateTimeStr !== "N/A" ? dateTimeStr.split(" ")[1] : "";
+                        return (
+                            <div key={eventName} className="space-y-4 border-l-4 border-[#1F7A54] pl-4">
+                                <div className="mb-2">
+                                    <h3 className="text-base font-bold text-gray-900 uppercase tracking-tight">
+                                        {eventName}
+                                    </h3>
+                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500 mt-0.5">
+                                        <span className="flex items-center gap-1">
+                                            <MapPin className="w-3.5 h-3.5" />
+                                            {group.eventInfo?.venue}
+                                        </span>
+                                        <span className="flex items-center gap-1">
+                                            <CalendarDays className="w-3.5 h-3.5" />
+                                            {day} lúc {time}
+                                        </span>
+                                    </div>
+                                </div>
+                                {viewMode === "card" && (
+                                    <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-3 gap-5">
+                                        {group.ticketsList.map((ticket) => {
+                                            const isActive = ticket.status === "active";
+                                            return (
+                                                <div
+                                                    key={ticket._id}
+                                                    className={`w-full z-10 bg-[#1F7A54] rounded-[1.25rem] p-2 shadow-sm transition-transform hover:-translate-y-1 ${!isActive && "opacity-80 grayscale-40"}`}
+                                                >
+                                                    <div className="bg-white rounded-xl px-4 py-4 h-full flex flex-col justify-between">
+                                                        <div className="flex items-center justify-center text-center">
+                                                            <div className="">
+                                                                <h4
+                                                                    className="font-bold text-gray-900 text-sm leading-tight line-clamp-2"
+                                                                    title={ticket.event?.name}
+                                                                >
+                                                                    {ticket.event?.name}
+                                                                </h4>
+                                                                <span className="text-[10px] text-gray-500 block mt-1">
+                                                                    Khách:{" "}
+                                                                    <span className="font-medium text-gray-700">
+                                                                        {user?.full_name}
+                                                                    </span>
+                                                                </span>
+                                                            </div>
+                                                        </div>
 
-														<div className="relative border-b-2 border-dashed border-gray-400 my-4 -mx-4">
-															<div className="absolute rounded-full w-5 h-5 bg-[#1F7A54] -mt-2.5 -left-1.5"></div>
-															<div className="absolute rounded-full w-5 h-5 bg-[#1F7A54] -mt-2.5 -right-1.5"></div>
-														</div>
+                                                        <div className="relative border-b-2 border-dashed border-gray-400 my-4 -mx-4">
+                                                            <div className="absolute rounded-full w-5 h-5 bg-[#1F7A54] -mt-2.5 -left-1.5"></div>
+                                                            <div className="absolute rounded-full w-5 h-5 bg-[#1F7A54] -mt-2.5 -right-1.5"></div>
+                                                        </div>
 
-														<div className="flex flex-wrap items-center justify-between gap-y-2 text-[11px] px-1">
-															<div className="flex flex-col">
-																<span className="text-gray-400 mb-0.5">Hạng vé</span>
-																<div className="font-bold text-gray-800">{ticket.ticketType?.name || "Standard"}</div>
-															</div>
-															<div className="flex flex-col items-end">
-																<span className="text-gray-400 mb-0.5">Ghế/Khu</span>
-																<div className="font-bold text-gray-800">{ticket.seat || "Tự do"}</div>
-															</div>
-															<div className="flex flex-col items-start">
-																<span className="text-gray-400 mb-0.5">Mã vé</span>
-																<div className="font-bold text-[#1F7A54] tracking-wider">{ticket.ticketCode}</div>
-															</div>
-															<span
-																className={`text-[10px] font-bold px-2 py-0.5 rounded-md uppercase ${isActive ? "bg-emerald-300 text-[#063823]" : "bg-gray-400 text-gray-100"}`}>
-																{ticket.status === "active"
-																	? "Hợp lệ"
-																	: ticket.status === "transferred"
-																		? "Đang tặng"
-																		: ticket.status === "pending_refund"
-																			? "Chờ hoàn"
-																			: ticket.status === "cancelled"
-																				? "Đã hủy"
-																			: "Đã dùng"}
-															</span>
-														</div>
+                                                        <div className="flex flex-wrap items-center justify-between gap-y-2 text-[11px] px-1">
+                                                            <div className="flex flex-col">
+                                                                <span className="text-gray-400 mb-0.5">Hạng vé</span>
+                                                                <div className="font-bold text-gray-800">
+                                                                    {ticket.ticketType?.name || "Standard"}
+                                                                </div>
+                                                            </div>
+                                                            <div className="flex flex-col items-end">
+                                                                <span className="text-gray-400 mb-0.5">Ghế/Khu</span>
+                                                                <div className="font-bold text-gray-800">
+                                                                    {ticket.seat || "Tự do"}
+                                                                </div>
+                                                            </div>
+                                                            <div className="flex flex-col items-start">
+                                                                <span className="text-gray-400 mb-0.5">Mã vé</span>
+                                                                <div className="font-bold text-[#1F7A54] tracking-wider">
+                                                                    {ticket.ticketCode}
+                                                                </div>
+                                                            </div>
+                                                            <span
+                                                                className={`text-[10px] font-bold px-2 py-0.5 rounded-md uppercase ${isActive ? "bg-emerald-300 text-[#063823]" : "bg-gray-400 text-gray-100"}`}
+                                                            >
+                                                                {ticket.status === "active"
+                                                                    ? "Hợp lệ"
+                                                                    : ticket.status === "transferred"
+                                                                      ? "Đang tặng"
+                                                                      : ticket.status === "listed"
+                                                                        ? "Đang đăng bán"
+                                                                        : "Đã dùng"}
+                                                            </span>
+                                                        </div>
 
-														<div className="flex flex-col py-3 justify-center">{renderBarcode()}</div>
+                                                        <div className="flex flex-col py-3 justify-center">
+                                                            {renderBarcode()}
+                                                        </div>
 
-														{isActive && (
-															<div className="flex gap-2 mt-1">
-																<button
-																	onClick={() => showQR(ticket._id)}
-																	className="flex-1 bg-gray-900 hover:bg-black text-white font-bold py-1.5 rounded-lg text-[11px] transition-colors flex items-center justify-center gap-1 shadow-sm">
-																	<QrCode className="w-3.5 h-3.5" /> Mã QR
-																</button>
-																<button
-																	onClick={() => openGiftModal(ticket._id)}
-																	className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold py-1.5 px-3 rounded-lg transition-colors flex items-center justify-center shadow-sm"
-																	title="Tặng vé">
-																	<Send className="w-3.5 h-3.5" />
-																</button>
-																<button
-																	onClick={() => openCancelModal(ticket._id)}
-																	className="bg-red-50 hover:bg-red-100 text-red-600 font-bold py-1.5 px-3 rounded-lg transition-colors flex items-center justify-center shadow-sm"
-																	title="Hủy vé">
-																	<XCircle className="w-3.5 h-3.5" />
-																</button>
-															</div>
-														)}
-													</div>
-												</div>
-											);
-										})}
-									</div>
-								)}
+                                                        {isActive && (
+                                                            <div className="flex gap-2 mt-1">
+                                                                <button
+                                                                    onClick={() => showQR(ticket._id)}
+                                                                    className="flex-1 bg-gray-900 hover:bg-black text-white font-bold py-1.5 rounded-lg text-[11px] transition-colors flex items-center justify-center gap-1 shadow-sm"
+                                                                >
+                                                                    <QrCode className="w-3.5 h-3.5" /> Mã QR
+                                                                </button>
+                                                                <button
+                                                                    onClick={() => openGiftModal(ticket._id)}
+                                                                    className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold py-1.5 px-3 rounded-lg transition-colors flex items-center justify-center shadow-sm"
+                                                                    title="Tặng vé"
+                                                                >
+                                                                    <Send className="w-3.5 h-3.5" />
+                                                                </button>
+                                                                <button
+                                                                    onClick={() => openResaleModal(ticket._id)}
+                                                                    className="bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold py-1.5 px-3 rounded-lg transition-colors flex items-center justify-center shadow-sm"
+                                                                    title="Đăng bán lại"
+                                                                >
+                                                                    <Store className="w-3.5 h-3.5" />
+                                                                </button>
+                                                            </div>
+                                                        )}
+                                                        {["pending", "transferred", "listed"].includes(
+                                                            ticket.status,
+                                                        ) ? (
+                                                            <button
+                                                                onClick={() => openRevokeModal(ticket._id)}
+                                                                className="w-full mt-2 py-1.5 bg-red-100 text-red-600 rounded-lg text-xs font-bold hover:bg-red-200"
+                                                            >
+                                                                Thu hồi vé
+                                                            </button>
+                                                        ) : null}
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                )}
 
-								{viewMode === "table" && (
-									<div className="overflow-x-auto bg-white rounded-xl border border-gray-400 shadow-sm max-w-5xl">
-										<table className="w-full text-sm text-left text-gray-800">
-											<thead className="text-xs text-gray-700 uppercase bg-gray-200 border-b border-gray-400 font-bold">
-												<tr>
-													<th className="px-6 py-3.5">Mã vé</th>
-													<th className="px-6 py-3.5">Hạng vé</th>
-													<th className="px-6 py-3.5">Ghế / Khu vực</th>
-													<th className="px-6 py-3.5">Trạng thái</th>
-													<th className="px-6 py-3.5 text-right">Thao tác</th>
-												</tr>
-											</thead>
-											<tbody className="divide-y divide-gray-100">
-												{group.ticketsList.map((ticket) => {
-													const isActive = ticket.status === "active";
-													return (
-														<tr
-															key={ticket._id}
-															className="hover:bg-gray-50 transition-colors">
-															<td className="px-6 py-4 font-mono text-[#1F7A54]">{ticket.ticketCode}</td>
-															<td className="px-6 py-4 font-medium text-gray-900">{ticket.ticketType?.name || "Standard"}</td>
-															<td className="px-6 py-4">{ticket.seat || "Tự do"}</td>
-															<td className="px-6 py-4">
-																<span
-																	className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${isActive ? "bg-emerald-100 text-[#1F7A54]" : "bg-gray-200 text-gray-500"}`}>
-																	{ticket.status === "active"
-																		? "Hợp lệ"
-																		: ticket.status === "transferred"
-																			? "Đang tặng"
-																			: ticket.status === "pending_refund"
-																				? "Chờ hoàn"
-																				: ticket.status === "cancelled"
-																					? "Đã hủy"
-																				: "Đã dùng"}
-																</span>
-															</td>
-															<td className="px-6 py-4 text-right">
-																{isActive ? (
-																	<div className="flex justify-end gap-2">
-																		<button
-																			onClick={() => showQR(ticket._id)}
-																			className="p-1.5 text-gray-700 hover:text-black bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
-																			title="Xem mã QR">
-																			<QrCode className="w-4 h-4" />
-																		</button>
-																		<button
-																			onClick={() => openGiftModal(ticket._id)}
-																			className="p-1.5 text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors"
-																			title="Tặng bạn bè">
-																			<Send className="w-4 h-4" />
-																		</button>
-																		<button
-																			onClick={() => openCancelModal(ticket._id)}
-																			className="p-1.5 text-red-600 hover:text-red-800 bg-red-50 hover:bg-red-100 rounded-lg transition-colors"
-																			title="Yêu cầu hủy vé">
-																			<XCircle className="w-4 h-4" />
-																		</button>
-																	</div>
-																) : (
-																	<span className="text-xs text-gray-400 italic">Không khả dụng</span>
-																)}
-															</td>
-														</tr>
-													);
-												})}
-											</tbody>
-										</table>
-									</div>
-								)}
-							</div>
-						);
-					})}
+                                {viewMode === "table" && (
+                                    <div className="overflow-x-auto bg-white rounded-xl border border-gray-400 shadow-sm max-w-5xl">
+                                        <table className="w-full text-sm text-left text-gray-800">
+                                            <thead className="text-xs text-gray-700 uppercase bg-gray-200 border-b border-gray-400 font-bold">
+                                                <tr>
+                                                    <th className="px-6 py-3.5">Mã vé</th>
+                                                    <th className="px-6 py-3.5">Hạng vé</th>
+                                                    <th className="px-6 py-3.5">Ghế / Khu vực</th>
+                                                    <th className="px-6 py-3.5">Trạng thái</th>
+                                                    <th className="px-6 py-3.5 text-right">Thao tác</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-gray-100">
+                                                {group.ticketsList.map((ticket) => {
+                                                    const isActive = ticket.status === "active";
+                                                    return (
+                                                        <tr
+                                                            key={ticket._id}
+                                                            className="hover:bg-gray-50 transition-colors text-xs"
+                                                        >
+                                                            <td className="px-6 py-4 font-mono text-[#1F7A54]">
+                                                                {ticket.ticketCode}
+                                                            </td>
+                                                            <td className="px-6 py-4 font-medium text-xs text-gray-900">
+                                                                {ticket.ticketType?.name || "Standard"}
+                                                            </td>
+                                                            <td className="px-6 py-4 text-xs">
+                                                                {ticket.seat || "Tự do"}
+                                                            </td>
+                                                            <td className="px-6 py-4">
+                                                                <span
+                                                                    className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${isActive ? "bg-emerald-100 text-[#1F7A54]" : "bg-gray-200 text-gray-500"}`}
+                                                                >
+                                                                    {ticket.status === "active"
+                                                                        ? "Hợp lệ"
+                                                                        : ticket.status === "transferred"
+                                                                          ? "Đang tặng"
+                                                                          : ticket.status === "listed"
+                                                                            ? "Đang đăng bán"
+                                                                            : "Đã dùng"}
+                                                                </span>
+                                                            </td>
+                                                            <td className="px-6 py-4 text-right">
+                                                                {isActive && (
+                                                                    <div className="flex justify-end gap-2">
+                                                                        <button
+                                                                            onClick={() => showQR(ticket._id)}
+                                                                            className="p-1.5 text-gray-700 hover:text-black bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
+                                                                            title="Xem mã QR"
+                                                                        >
+                                                                            <QrCode className="w-4 h-4" />
+                                                                        </button>
+                                                                        <button
+                                                                            onClick={() => openGiftModal(ticket._id)}
+                                                                            className="p-1.5 text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors"
+                                                                            title="Tặng bạn bè"
+                                                                        >
+                                                                            <Send className="w-4 h-4" />
+                                                                        </button>
+                                                                        <button
+                                                                            onClick={() => openResaleModal(ticket._id)}
+                                                                            className="bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold py-1.5 px-3 rounded-lg transition-colors flex items-center justify-center shadow-sm"
+                                                                            title="Đăng bán lại"
+                                                                        >
+                                                                            <Store className="w-3.5 h-3.5" />
+                                                                        </button>
+                                                                    </div>
+                                                                )}
+                                                                {["pending", "transferred", "listed"].includes(
+                                                                    ticket.status,
+                                                                ) && (
+                                                                    <button
+                                                                        onClick={() => openRevokeModal(ticket._id)}
+                                                                        className="w-full mt-1 py-1.5 bg-red-100 text-red-600 rounded-lg text-xs font-bold hover:bg-red-200 transition-colors flex items-center justify-center gap-1 max-w-30"
+                                                                    >
+                                                                        Thu hồi vé
+                                                                    </button>
+                                                                )}
 
-					{totalPages > 1 && (
-						<div className="flex items-center justify-center gap-2 pt-4 max-w-5xl">
-							<button
-								onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
-								disabled={currentPage === 1}
-								className="p-2 border border-gray-200 bg-white rounded-xl text-gray-600 hover:bg-gray-400 disabled:opacity-50 disabled:hover:bg-white transition-all shadow-sm">
-								<ChevronLeft className="w-4 h-4" />
-							</button>
-							{Array.from({ length: totalPages }).map((_, i) => (
-								<button
-									key={i}
-									onClick={() => setCurrentPage(i + 1)}
-									className={`w-9 h-9 text-xs font-bold rounded-xl border transition-all ${currentPage === i + 1 ? "bg-[#1F7A54] border-[#1F7A54] text-white shadow-sm" : "bg-white border-gray-200 text-gray-600 hover:bg-gray-50"}`}>
-									{i + 1}
-								</button>
-							))}
-							<button
-								onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
-								disabled={currentPage === totalPages}
-								className="p-2 border border-gray-200 bg-white rounded-xl text-gray-600 hover:bg-gray-400 disabled:opacity-50 disabled:hover:bg-white transition-all shadow-sm">
-								<ChevronRight className="w-4 h-4" />
-							</button>
-						</div>
-					)}
-				</div>
-			)}
+                                                                {!isActive &&
+                                                                    !["pending", "transferred", "listed"].includes(
+                                                                        ticket.status,
+                                                                    ) && (
+                                                                        <span className="text-xs text-gray-400 italic">
+                                                                            Không khả dụng
+                                                                        </span>
+                                                                    )}
+                                                            </td>
+                                                        </tr>
+                                                    );
+                                                })}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    })}
 
-			<Modal
-				isOpen={isCancelModalOpen}
-				onClose={closeModals}
-				title="Yêu cầu huỷ vé"
-				icon={AlertTriangle}
-				iconColor="text-red-500"
-				footer={
-					<>
-						<button
-							onClick={closeModals}
-							disabled={isProcessing}
-							className="px-4 py-2.5 text-sm font-bold text-gray-600 hover:bg-gray-200 bg-gray-100 rounded-xl transition-colors">
-							Huỷ bỏ
-						</button>
-						<button
-							onClick={confirmCancelTicket}
-							disabled={isProcessing}
-							className="px-4 py-2.5 text-sm font-bold text-white bg-red-600 hover:bg-red-700 rounded-xl transition-colors flex items-center gap-2">
-							{isProcessing ? "Đang xử lý..." : "Xác nhận huỷ vé"}
-						</button>
-					</>
-				}>
-				<p className="text-sm text-gray-600 mb-4 leading-relaxed">
-					Bạn đang gửi yêu cầu hủy và hoàn tiền cho vé này. Sau khi xác nhận, vé của bạn sẽ bị <strong>khóa tạm thời</strong> và chuyển đến Ban tổ chức để chờ phê duyệt. Quá trình này không
-					thể hoàn tác.
-				</p>
-				<div className="space-y-1 mt-2">
-					<label className="text-xs font-bold text-gray-700 uppercase tracking-wider">Lý do huỷ vé (Tuỳ chọn)</label>
-					<textarea
-						value={cancelReason}
-						onChange={(e) => setCancelReason(e.target.value)}
-						placeholder="Vui lòng cho biết lý do bạn muốn hủy vé để BTC hỗ trợ tốt nhất..."
-						rows={3}
-						className="w-full px-4 py-3 bg-gray-200 border border-gray-400 rounded-xl text-sm outline-none focus:border-red-500 focus:ring-1 transition-all resize-none"></textarea>
-				</div>
-			</Modal>
-			<Modal
-				isOpen={isGiftModalOpen}
-				onClose={closeModals}
-				title="Yêu cầu huỷ vé"
-				icon={Gift}
-				iconColor="text-[#1F7A54]"
-				footer={
-					<>
-						<button
-							onClick={closeModals}
-							disabled={isProcessing}
-							className="px-4 py-2.5 text-sm font-bold text-gray-600 hover:bg-gray-400 bg-gray-300 rounded-xl transition-colors">
-							Huỷ bỏ
-						</button>
-						<button
-							onClick={confirmGiftTicket}
-							disabled={isProcessing}
-							className="px-4 py-2.5 text-sm font-bold text-white bg-[#1F7A54] hover:bg-[#165a3d] rounded-xl transition-colors flex items-center gap-2">
-							{isProcessing ? "Đang gửi..." : "Gửi vé tặng"}
-						</button>
-					</>
-				}>
-				<p className="text-sm text-gray-600 mb-4 leading-relaxed">
-					Nhập email của người bạn muốn tặng vé. Hệ thống sẽ gửi một email xác nhận đến họ. Họ có <strong>48 giờ</strong> để chấp nhận món quà này trước khi vé được hoàn lại cho bạn.
-				</p>
-				<div className="space-y-1">
-					<label className="text-xs font-bold text-gray-700 uppercase tracking-wider">Email người nhận</label>
-					<input
-						type="email"
-						value={giftEmail}
-						onChange={(e) => setGiftEmail(e.target.value)}
-						placeholder="nguyenvana@gmail.com"
-						className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm outline-none focus:border-[#1F7A54] focus:ring-1 focus:ring-[#1F7A54] transition-all"
-					/>
-				</div>
-			</Modal>
-			<Modal
-				isOpen={isQrModalOpen}
-				onClose={executeClose}
-				title="Mã QR Check-in"
-				icon={QrCode}
-				iconColor="text-gray-900"
-				footer={
-					<>
-						<button
-							onClick={executeClose}
-							className="px-4 py-2.5 text-sm font-bold text-gray-600 hover:bg-gray-400 bg-gray-300 rounded-xl transition-colors">
-							Đóng lại
-						</button>
-					</>
-				}>
-				<div className="flex flex-col items-center justify-center p-4">
-					<p className="text-sm text-gray-500 mb-6 text-center leading-relaxed">Vui lòng đưa mã QR này cho nhân viên soát vé tại cổng sự kiện để làm thủ tục Check-in.</p>
-					<div className="bg-white p-4 rounded-2xl border-2 border-gray-100 shadow-sm flex items-center justify-center">
-						{qrCodeUrl ? (
-							<img
-								src={qrCodeUrl}
-								alt="Ticket QR Code"
-								className="w-48 h-48 object-contain"
-							/>
-						) : (
-							<div className="w-48 h-48 flex items-center justify-center text-gray-400">Đang tải mã...</div>
-						)}
-					</div>
-				</div>
-			</Modal>
-			<Modal
-				isOpen={isConfirmCloseModalOpen}
-				onClose={() => setIsConfirmCloseModalOpen(false)}
-				title="Xác nhận thoảt"
-				icon={Info}
-				zIndex="z-[60]"
-				iconColor="text-yellow-500"
-				footer={
-					<>
-						<button
-							onClick={() => setIsConfirmCloseModalOpen(false)}
-							className="px-4 py-2.5 text-sm font-bold text-gray-600 hover:bg-gray-200 bg-gray-100 rounded-xl transition-colors">
-							Trở lại viết tiếp
-						</button>
-						<button
-							onClick={executeClose}
-							className="px-4 py-2.5 text-sm font-bold text-white bg-yellow-500 hover:bg-yellow-600 rounded-xl transition-colors flex items-center gap-2">
-							Tiếp tục đóng
-						</button>
-					</>
-				}>
-				<p className="text-sm text-gray-600 leading-relaxed">
-					Bạn đang viết dở lý do hủy vé. Đóng cửa sổ này nội dung sẽ được <strong>lưu nháp</strong>. Bạn có chắc chắn muốn đóng không?
-				</p>
-			</Modal>
-		</div>
-	);
+                    {totalPages > 1 && (
+                        <div className="flex items-center justify-center gap-2 pt-4 max-w-5xl">
+                            <button
+                                onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+                                disabled={currentPage === 1}
+                                className="p-2 border border-gray-200 bg-white rounded-xl text-gray-600 hover:bg-gray-400 disabled:opacity-50 disabled:hover:bg-white transition-all shadow-sm"
+                            >
+                                <ChevronLeft className="w-4 h-4" />
+                            </button>
+                            {Array.from({ length: totalPages }).map((_, i) => (
+                                <button
+                                    key={i}
+                                    onClick={() => setCurrentPage(i + 1)}
+                                    className={`w-9 h-9 text-xs font-bold rounded-xl border transition-all ${currentPage === i + 1 ? "bg-[#1F7A54] border-[#1F7A54] text-white shadow-sm" : "bg-white border-gray-200 text-gray-600 hover:bg-gray-50"}`}
+                                >
+                                    {i + 1}
+                                </button>
+                            ))}
+                            <button
+                                onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
+                                disabled={currentPage === totalPages}
+                                className="p-2 border border-gray-200 bg-white rounded-xl text-gray-600 hover:bg-gray-400 disabled:opacity-50 disabled:hover:bg-white transition-all shadow-sm"
+                            >
+                                <ChevronRight className="w-4 h-4" />
+                            </button>
+                        </div>
+                    )}
+                </div>
+            )}
+
+            <Modal
+                isOpen={isGiftModalOpen}
+                onClose={closeModals}
+                title="Tặng vé"
+                icon={Gift}
+                iconColor="text-[#1F7A54]"
+                footer={
+                    <>
+                        <button
+                            onClick={closeModals}
+                            disabled={isProcessing}
+                            className="px-4 py-2.5 text-sm font-bold text-gray-600 hover:bg-gray-400 bg-gray-300 rounded-xl transition-colors"
+                        >
+                            Huỷ bỏ
+                        </button>
+                        <button
+                            onClick={confirmGiftTicket}
+                            disabled={isProcessing}
+                            className="px-4 py-2.5 text-sm font-bold text-white bg-[#1F7A54] hover:bg-[#165a3d] rounded-xl transition-colors flex items-center gap-2"
+                        >
+                            {isProcessing ? "Đang gửi..." : "Gửi vé tặng"}
+                        </button>
+                    </>
+                }
+            >
+                <p className="text-sm text-gray-600 mb-4 leading-relaxed">
+                    Nhập email của người bạn muốn tặng vé. Hệ thống sẽ gửi một email xác nhận đến họ. Họ có{" "}
+                    <strong>48 giờ</strong> để chấp nhận món quà này trước khi vé được hoàn lại cho bạn.
+                </p>
+                <div className="space-y-1">
+                    <label className="text-xs font-bold text-gray-700 uppercase tracking-wider">Email người nhận</label>
+                    <input
+                        type="email"
+                        value={giftEmail}
+                        onChange={(e) => setGiftEmail(e.target.value)}
+                        placeholder="nguyenvana@gmail.com"
+                        className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm outline-none focus:border-[#1F7A54] focus:ring-1 focus:ring-[#1F7A54] transition-all"
+                    />
+                </div>
+            </Modal>
+            <Modal
+                isOpen={isQrModalOpen}
+                onClose={executeClose}
+                title="Mã QR Check-in"
+                icon={QrCode}
+                iconColor="text-gray-900"
+                footer={
+                    <>
+                        <button
+                            onClick={executeClose}
+                            className="px-4 py-2.5 text-sm font-bold text-gray-600 hover:bg-gray-400 bg-gray-300 rounded-xl transition-colors"
+                        >
+                            Đóng lại
+                        </button>
+                    </>
+                }
+            >
+                <div className="flex flex-col items-center justify-center p-4">
+                    <p className="text-sm text-gray-500 mb-6 text-center leading-relaxed">
+                        Vui lòng đưa mã QR này cho nhân viên soát vé tại cổng sự kiện để làm thủ tục Check-in.
+                    </p>
+                    <div className="bg-white p-4 rounded-2xl border-2 border-gray-100 shadow-sm flex items-center justify-center">
+                        {qrCodeUrl ? (
+                            <img src={qrCodeUrl} alt="Ticket QR Code" className="w-48 h-48 object-contain" />
+                        ) : (
+                            <div className="w-48 h-48 flex items-center justify-center text-gray-400">
+                                Đang tải mã...
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </Modal>
+            <Modal
+                isOpen={isResaleModalOpen}
+                onClose={() => setIsResaleModalOpen(false)}
+                title="Đăng bán vé trên Sàn Giao Dịch"
+                icon={Store}
+                iconColor="text-blue-600"
+                footer={
+                    <>
+                        <button
+                            onClick={() => setIsResaleModalOpen(false)}
+                            disabled={isProcessing}
+                            className="px-4 py-2.5 text-sm font-bold text-gray-600 bg-gray-100 rounded-xl"
+                        >
+                            Huỷ bỏ
+                        </button>
+                        <button
+                            onClick={confirmResaleTicket}
+                            disabled={isProcessing || !resalePrice || resalePrice <= 0}
+                            className="px-4 py-2.5 text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl flex items-center gap-2"
+                        >
+                            {isProcessing ? "Đang xử lý..." : "Xác nhận đăng bán"}
+                        </button>
+                    </>
+                }
+            >
+                <p className="text-sm text-gray-600 mb-4 leading-relaxed">
+                    Nhập số tiền bạn muốn bán lại chiếc vé này. Xin lưu ý giá bán <strong>không được vượt quá</strong>{" "}
+                    giá gốc của vé.
+                </p>
+                <div className="space-y-4">
+                    <div>
+                        <label className="text-xs font-bold text-gray-700 uppercase">Giá muốn bán (VNĐ)</label>
+                        <input
+                            type="number"
+                            value={resalePrice}
+                            onChange={(e) => setResalePrice(e.target.value)}
+                            placeholder="Ví dụ: 500000"
+                            className="w-full mt-1 px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm outline-none focus:border-blue-500 focus:ring-1"
+                        />
+                    </div>
+                    {resalePrice > 0 && (
+                        <div className="p-3 bg-blue-50 rounded-lg text-sm text-blue-800">
+                            {isCalculatingFee ? (
+                                <p>Đang tính toán phí...</p>
+                            ) : (
+                                <>
+                                    <div className="flex justify-between items-center">
+                                        <span>Phí sàn giao dịch:</span>
+                                        <span className="font-semibold text-red-600">
+                                            -{formatCurrency(feeInfo.fee)}
+                                        </span>
+                                    </div>
+                                    <div className="flex justify-between items-center mt-1 border-t border-blue-200 pt-1">
+                                        <span>Số tiền thực nhận vào ví:</span>
+                                        <span className="font-bold text-green-700">
+                                            {formatCurrency(feeInfo.sellerAmount)}
+                                        </span>
+                                    </div>
+                                </>
+                            )}
+                        </div>
+                    )}
+                </div>
+            </Modal>
+
+            <Modal
+                isOpen={isRevokeModalOpen}
+                onClose={() => setIsRevokeModalOpen(false)}
+                title="Xác nhận Thu hồi vé"
+                icon={RotateCcw}
+                iconColor="text-red-500"
+                footer={
+                    <>
+                        <button
+                            onClick={() => setIsRevokeModalOpen(false)}
+                            disabled={isProcessing}
+                            className="px-4 py-2.5 text-sm font-bold text-gray-600 hover:bg-gray-200 bg-gray-100 rounded-xl transition-colors"
+                        >
+                            Trở lại
+                        </button>
+                        <button
+                            onClick={confirmRevokeTransfer}
+                            disabled={isProcessing}
+                            className="px-4 py-2.5 text-sm font-bold text-white bg-red-600 hover:bg-red-700 rounded-xl transition-colors flex items-center gap-2"
+                        >
+                            {isProcessing ? "Đang xử lý..." : "Xác nhận thu hồi"}
+                        </button>
+                    </>
+                }
+            >
+                <p className="text-sm text-gray-600 leading-relaxed">
+                    Bạn có chắc chắn muốn thu hồi lệnh đăng bán/tặng vé này không? Sau khi thu hồi, vé sẽ trở về trạng
+                    thái <strong>Hợp lệ</strong> và bạn có thể sử dụng bình thường.
+                </p>
+            </Modal>
+
+            <Modal
+                isOpen={isConfirmCloseModalOpen}
+                onClose={() => setIsConfirmCloseModalOpen(false)}
+                title="Xác nhận thoảt"
+                icon={Info}
+                zIndex="z-[60]"
+                iconColor="text-yellow-500"
+                footer={
+                    <>
+                        <button
+                            onClick={() => setIsConfirmCloseModalOpen(false)}
+                            className="px-4 py-2.5 text-sm font-bold text-gray-600 hover:bg-gray-200 bg-gray-100 rounded-xl transition-colors"
+                        >
+                            Trở lại viết tiếp
+                        </button>
+                        <button
+                            onClick={executeClose}
+                            className="px-4 py-2.5 text-sm font-bold text-white bg-yellow-500 hover:bg-yellow-600 rounded-xl transition-colors flex items-center gap-2"
+                        >
+                            Tiếp tục đóng
+                        </button>
+                    </>
+                }
+            >
+                <p className="text-sm text-gray-600 leading-relaxed">
+                    Bạn đang viết dở. Đóng cửa sổ này nội dung sẽ được <strong>lưu nháp</strong>. Bạn có chắc chắn muốn
+                    đóng không?
+                </p>
+            </Modal>
+        </div>
+    );
 };
 
 export default TicketsContent;

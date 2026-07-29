@@ -1,10 +1,4 @@
-import {
-    Link,
-    useNavigate,
-    createSearchParams,
-    useSearchParams,
-    useLocation,
-} from "react-router-dom";
+import { Link, useNavigate, createSearchParams, useSearchParams, useLocation } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
 import { useState, useRef, useEffect } from "react";
 import { logout } from "../../store/slices/authSlice";
@@ -16,6 +10,10 @@ import {
     LayoutDashboard,
     Bell,
     ChevronDown,
+    Ticket,
+    BookUser,
+    ScrollText,
+    Wallet,
 } from "lucide-react";
 import toaster from "react-hot-toast";
 import authService from "../../services/authService";
@@ -31,9 +29,7 @@ const Navbar = () => {
     const dropdownRef = useRef(null);
     const [unreadCount, setUnreadCount] = useState(0);
     const [searchParams] = useSearchParams();
-    const [searchTerm, setSearchTerm] = useState(
-        searchParams.get("keyword") || "",
-    );
+    const [searchTerm, setSearchTerm] = useState(searchParams.get("keyword") || "");
     const currentKeyword = searchParams.get("keyword") || "";
     const [prevKeyword, setPrevKeyword] = useState(currentKeyword);
 
@@ -47,10 +43,7 @@ const Navbar = () => {
         const fetchUnreadCount = async () => {
             if (!isAuthenticated) return;
             try {
-                const response = await notificationService.getNotifications({
-                    limit: 1,
-                    unreadOnly: true,
-                });
+                const response = await notificationService.getNotifications({ limit: 1, unreadOnly: true });
                 if (isMounted && response.data.success) {
                     setUnreadCount(response.data.data.unreadCount);
                 }
@@ -69,35 +62,25 @@ const Navbar = () => {
         return () => {
             isMounted = false;
             clearInterval(interval);
-            window.removeEventListener(
-                "notification-read",
-                handleNotificationRead,
-            );
+            window.removeEventListener("notification-read", handleNotificationRead);
         };
     }, [isAuthenticated]);
 
     useEffect(() => {
         const handleClickOutside = (event) => {
-            if (
-                dropdownRef.current &&
-                !dropdownRef.current.contains(event.target)
-            ) {
+            if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
                 setDropdownOpen(false);
             }
         };
         document.addEventListener("mousedown", handleClickOutside);
-        return () =>
-            document.removeEventListener("mousedown", handleClickOutside);
+        return () => document.removeEventListener("mousedown", handleClickOutside);
     }, []);
 
     const handleSearch = (e) => {
         e.preventDefault();
         const keyword = searchTerm.trim();
         if (keyword) {
-            navigate({
-                pathname: "/search",
-                search: createSearchParams({ keyword }).toString(),
-            });
+            navigate({ pathname: "/search", search: createSearchParams({ keyword }).toString() });
         } else {
             navigate("/search");
         }
@@ -125,15 +108,10 @@ const Navbar = () => {
                     to="/"
                     className="text-2xl font-black tracking-widest text-white shrink-0 flex items-center gap-3 group"
                 >
-                    <span className="hidden sm:block group-hover:text-emerald-100 transition-colors">
-                        KONCERT
-                    </span>
+                    <span className="hidden sm:block group-hover:text-emerald-100 transition-colors">KONCERT</span>
                 </Link>
 
-                <form
-                    onSubmit={handleSearch}
-                    className="flex-1 max-w-xl hidden md:flex items-center group relative"
-                >
+                <form onSubmit={handleSearch} className="flex-1 max-w-xl hidden md:flex items-center group relative">
                     <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                         <Search className="w-4 h-4 text-gray-400 group-focus-within:text-emerald-400 transition-colors" />
                     </div>
@@ -169,9 +147,7 @@ const Navbar = () => {
 
                             <div className="relative" ref={dropdownRef}>
                                 <button
-                                    onClick={() =>
-                                        setDropdownOpen(!dropdownOpen)
-                                    }
+                                    onClick={() => setDropdownOpen(!dropdownOpen)}
                                     className="flex items-center gap-2.5 pl-2 pr-3 py-1.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/5 hover:border-white/10 transition-all focus:outline-none group"
                                 >
                                     <img
@@ -180,9 +156,7 @@ const Navbar = () => {
                                         className="w-8 h-8 rounded-full object-cover ring-2 ring-emerald-500/30 group-hover:ring-emerald-400/50 transition-all"
                                     />
                                     <span className="hidden sm:block text-sm font-semibold text-gray-200 group-hover:text-white transition-colors">
-                                        {user?.full_name?.split(" ")[0] ||
-                                            user?.email?.split("@")[0] ||
-                                            "User"}
+                                        {user?.full_name?.split(" ")[0] || user?.email?.split("@")[0] || "User"}
                                     </span>
                                     <ChevronDown
                                         className={`w-4 h-4 text-gray-400 transition-transform ${dropdownOpen ? "rotate-180" : ""}`}
@@ -195,69 +169,59 @@ const Navbar = () => {
                                             <p className="text-xs text-gray-500 font-medium mb-0.5">
                                                 Đăng nhập với tên
                                             </p>
-                                            <p className="text-sm font-bold text-gray-900 truncate">
-                                                {user?.email}
-                                            </p>
+                                            <p className="text-sm font-bold text-gray-900 truncate">{user?.email}</p>
                                         </div>
 
                                         {user?.role === USER_ROLES.ADMIN && (
                                             <Link
                                                 to="/admin"
                                                 className="flex items-center gap-3 px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-emerald-50 hover:text-emerald-600 transition-colors"
-                                                onClick={() =>
-                                                    setDropdownOpen(false)
-                                                }
+                                                onClick={() => setDropdownOpen(false)}
                                             >
-                                                <LayoutDashboard
-                                                    size={18}
-                                                    className="text-gray-400"
-                                                />{" "}
-                                                Dashboard Admin
+                                                <LayoutDashboard size={18} className="text-gray-400" /> Dashboard Admin
                                             </Link>
                                         )}
-                                        {user?.role ===
-                                            USER_ROLES.ORGANIZER && (
+                                        {user?.role === USER_ROLES.ORGANIZER && (
                                             <Link
                                                 to="/organizer"
                                                 className="flex items-center gap-3 px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-emerald-50 hover:text-emerald-600 transition-colors"
-                                                onClick={() =>
-                                                    setDropdownOpen(false)
-                                                }
+                                                onClick={() => setDropdownOpen(false)}
                                             >
-                                                <LayoutDashboard
-                                                    size={18}
-                                                    className="text-gray-400"
-                                                />{" "}
-                                                Dashboard Organizer
+                                                <LayoutDashboard size={18} className="text-gray-400" /> Dashboard
+                                                Organizer
                                             </Link>
                                         )}
 
                                         <Link
-                                            to="/account"
+                                            to="/account?tab=profile"
                                             className="flex items-center gap-3 px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-emerald-50 hover:text-emerald-600 transition-colors"
-                                            onClick={() =>
-                                                setDropdownOpen(false)
-                                            }
+                                            onClick={() => setDropdownOpen(false)}
                                         >
-                                            <User
-                                                size={18}
-                                                className="text-gray-400"
-                                            />{" "}
-                                            Hồ sơ cá nhân
+                                            <User size={18} className="text-gray-400" /> Thông tin tài khoản
                                         </Link>
 
                                         <Link
-                                            to="/settings"
+                                            to="/account?tab=wallet"
                                             className="flex items-center gap-3 px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-emerald-50 hover:text-emerald-600 transition-colors"
-                                            onClick={() =>
-                                                setDropdownOpen(false)
-                                            }
+                                            onClick={() => setDropdownOpen(false)}
                                         >
-                                            <Settings
-                                                size={18}
-                                                className="text-gray-400"
-                                            />{" "}
-                                            Cài đặt hệ thống
+                                            <Wallet size={18} className="text-gray-400" /> Ví của tôi
+                                        </Link>
+
+                                        <Link
+                                            to="/account?tab=tickets"
+                                            className="flex items-center gap-3 px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-emerald-50 hover:text-emerald-600 transition-colors"
+                                            onClick={() => setDropdownOpen(false)}
+                                        >
+                                            <Ticket size={18} className="text-gray-400" /> Danh sách vé
+                                        </Link>
+
+                                        <Link
+                                            to="/account?tab=transactions"
+                                            className="flex items-center gap-3 px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-emerald-50 hover:text-emerald-600 transition-colors"
+                                            onClick={() => setDropdownOpen(false)}
+                                        >
+                                            <ScrollText size={18} className="text-gray-400" /> Lịch sử giao dịch
                                         </Link>
 
                                         <div className="border-t border-gray-100/80 mt-2 pt-2">
@@ -280,9 +244,7 @@ const Navbar = () => {
                         <>
                             <Link
                                 to="/signin"
-                                state={{
-                                    redirect: location.pathname + location.search,
-                                }}
+                                state={{ redirect: location.pathname + location.search }}
                                 className="text-sm font-bold text-gray-300 hover:text-white transition-colors px-2"
                             >
                                 Đăng nhập
