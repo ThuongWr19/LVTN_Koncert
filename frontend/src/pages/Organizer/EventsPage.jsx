@@ -269,72 +269,38 @@ const EventsPage = () => {
 
                                         <div className="flex flex-wrap items-center gap-2 mt-4">
                                             {event.status === "draft" && (
-                                                <button
-                                                    onClick={() => setConfirmPublish({ isOpen: true, eventId: event._id })}
-                                                    className="flex-[1_0_auto] px-2 py-1.5 whitespace-nowrap border border-gray-200 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-900 transition-colors"
-                                                    title="Xuất bản sự kiện"
-                                                >
-                                                    Xuất bản
-                                                </button>
+                                                <>
+                                                    <button
+                                                        onClick={() => setConfirmPublish({ isOpen: true, eventId: event._id })}
+                                                        className="px-3 py-2 border border-gray-200 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-900 transition-colors"
+                                                        title="Xuất bản sự kiện"
+                                                    >
+                                                        Xuất bản
+                                                    </button>
+                                                    <button
+                                                        onClick={() => setConfirmDelete({ isOpen: true, eventId: event._id })}
+                                                        className="p-2 border border-red-200 rounded-lg text-red-500 hover:text-red-700 hover:bg-red-50 transition-colors"
+                                                        title="Xoá bản nháp"
+                                                    >
+                                                        <Trash2 size={16} />
+                                                    </button>
+                                                </>
                                             )}
                                             {event.status === "pending" && (
                                                 <button
                                                     onClick={() => setConfirmRevoke({ isOpen: true, eventId: event._id })}
-                                                    className="flex-[1_0_auto] px-2 py-1.5 whitespace-nowrap border border-amber-200 rounded-md text-sm font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 transition-colors"
+                                                    className="px-3 py-2 border border-amber-200 rounded-lg text-sm font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 transition-colors"
                                                     title="Rút lại yêu cầu duyệt"
                                                 >
                                                     Rút yêu cầu
                                                 </button>
                                             )}
                                             <button
-                                                onClick={() => navigate(`/organizer/events/${event._id}/tickets`)}
-                                                className="flex-[1_0_auto] px-2 py-1.5 whitespace-nowrap border border-gray-200 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-900 transition-colors"
-                                            >
-                                                Quản lý vé
-                                            </button>
-                                            <button
-                                                onClick={() => navigate(`/organizer/events/${event._id}/promo-codes`)}
-                                                className="p-1.5 border border-gray-200 rounded-md text-gray-500 hover:text-blue-600 hover:bg-blue-50 hover:border-blue-200 transition-colors"
-                                            >
-                                                <Tag size={16} />
-                                            </button>
-                                            <button
-                                                onClick={() => navigate(`/organizer/events/${event._id}/guest-list`)}
-                                                className="p-1.5 border border-gray-200 rounded-md text-gray-500 hover:text-amber-600 hover:bg-amber-50 hover:border-amber-200 transition-colors"
-                                                title="Khách mời VIP"
-                                            >
-                                                <Gift size={16} />
-                                            </button>
-                                            <button
-                                                onClick={() => navigate(`/organizer/events/${event._id}/attendees`)}
-                                                className="p-1.5 border border-gray-200 rounded-md text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 hover:border-indigo-200 transition-colors"
-                                                title="Danh sách vé"
-                                            >
-                                                <Users size={16} />
-                                            </button>
-                                            <button
                                                 onClick={() => navigate(`/organizer/events/${event._id}/dashboard`)}
-                                                className="p-1.5 border border-gray-200 rounded-md text-gray-500 hover:text-[#2EB87E] hover:bg-emerald-50 hover:border-emerald-200 transition-colors"
-                                                title="Thống kê"
+                                                className="flex-1 px-4 py-2 bg-[#2EB87E] text-white rounded-lg text-sm font-bold hover:bg-[#259767] transition-colors shadow-sm shadow-[#2EB87E]/20 text-center"
                                             >
-                                                <BarChart2 size={16} />
+                                                Quản lý sự kiện
                                             </button>
-                                            <button
-                                                onClick={() => navigate(`/organizer/events/edit/${event._id}`)}
-                                                className="p-1.5 border border-gray-200 rounded-md text-gray-500 hover:text-[#2EB87E] hover:bg-emerald-50 hover:border-emerald-200 transition-colors"
-                                                title="Chỉnh sửa"
-                                            >
-                                                <Edit2 size={16} />
-                                            </button>
-                                            {event.status === "draft" && (
-                                                <button
-                                                    onClick={() => setConfirmDelete({ isOpen: true, eventId: event._id })}
-                                                    className="p-1.5 border border-red-200 rounded-md text-red-500 hover:text-red-700 hover:bg-red-50 hover:border-red-300 transition-colors"
-                                                    title="Xoá bản nháp"
-                                                >
-                                                    <Trash2 size={16} />
-                                                </button>
-                                            )}
                                         </div>
                                     </div>
                                 </div>

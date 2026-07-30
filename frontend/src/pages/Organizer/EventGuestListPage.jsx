@@ -99,19 +99,7 @@ const EventGuestListPage = () => {
     if (isLoading) return <div className="p-8 text-center">Đang tải dữ liệu...</div>;
 
     return (
-        <div className="p-4 md:p-8 max-w-7xl mx-auto min-h-screen">
-            <div className="flex items-center gap-4 mb-6">
-                <button
-                    onClick={() => navigate("/organizer/events")}
-                    className="p-2 hover:bg-gray-100 rounded-full transition-colors"
-                >
-                    <ArrowLeft className="w-5 h-5 text-gray-600" />
-                </button>
-                <div>
-                    <h1 className="text-2xl font-bold text-gray-900">Quản lý Khách Mời VIP</h1>
-                    <p className="text-gray-500 mt-1">Sự kiện: {eventDetail?.name}</p>
-                </div>
-            </div>
+        <div className="p-4 md:p-8 max-w-7xl mx-auto min-h-[calc(100vh-200px)]">
 
             <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-200 mb-6 flex flex-col md:flex-row gap-4 items-center justify-between">
                 <div className="relative w-full md:w-96">

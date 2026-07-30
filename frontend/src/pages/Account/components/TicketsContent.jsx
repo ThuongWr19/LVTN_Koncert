@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
     Ticket,
     CalendarDays,
@@ -213,9 +213,13 @@ const TicketsContent = () => {
         }
     };
 
+    const isResellingRef = useRef(false);
+
     const confirmResaleTicket = async () => {
+        if (isResellingRef.current) return;
         if (!resalePrice || resalePrice <= 0) return toast.error("Vui lòng nhập giá bán hợp lệ.");
 
+        isResellingRef.current = true;
         setIsProcessing(true);
         try {
             const response = await ticketService.listTicketForResale(selectedTicketId, resalePrice);
@@ -228,6 +232,7 @@ const TicketsContent = () => {
             toast.error(error.response?.data?.message || "Lỗi đăng bán vé.");
         } finally {
             setIsProcessing(false);
+            isResellingRef.current = false;
         }
     };
 

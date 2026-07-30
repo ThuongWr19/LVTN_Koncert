@@ -86,26 +86,15 @@ const EventAttendeesPage = () => {
     if (isLoading && tickets.length === 0) return <div className="p-8 text-center"><Loader2 className="w-8 h-8 animate-spin mx-auto text-amber-500" /></div>;
 
     return (
-        <div className="p-4 md:p-8 max-w-7xl mx-auto min-h-screen">
-            <div className="flex items-center justify-between mb-6">
-                <div className="flex items-center gap-4">
-                    <button
-                        onClick={() => navigate(`/organizer/events/${eventId}/dashboard`)}
-                        className="p-2 hover:bg-gray-100 rounded-full transition-colors"
-                    >
-                        <ArrowLeft className="w-5 h-5 text-gray-600" />
-                    </button>
-                    <div>
-                        <h1 className="text-2xl font-bold text-gray-900">Quản lý Danh sách Vé</h1>
-                        <p className="text-gray-500 mt-1">Sự kiện: {eventDetail?.name}</p>
-                    </div>
-                </div>
+        <div className="p-4 md:p-8 max-w-7xl mx-auto min-h-[calc(100vh-200px)]">
+            <div className="flex items-center justify-end mb-6">
                 <button
                     onClick={fetchData}
-                    className="p-2 hover:bg-gray-100 rounded-full transition-colors"
+                    className="flex items-center gap-2 px-4 py-2 hover:bg-gray-100 rounded-xl transition-colors border border-gray-200 bg-white shadow-sm font-medium text-gray-700 text-sm"
                     title="Làm mới"
                 >
-                    <RefreshCcw className="w-5 h-5 text-gray-600" />
+                    <RefreshCcw className="w-4 h-4 text-gray-600" />
+                    Làm mới
                 </button>
             </div>
 

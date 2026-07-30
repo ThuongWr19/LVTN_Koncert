@@ -18,6 +18,13 @@ const SeatingChartPage = () => {
     const navigate = useNavigate();
     const location = useLocation();
     const { isAuthenticated, user } = useSelector((state) => state.auth);
+    
+    // Fix: Redux user object has `userId`, not `_id`
+    const currentUserId = user?.userId || user?._id;
+    const currentUserIdRef = useRef(currentUserId);
+    useEffect(() => {
+        currentUserIdRef.current = currentUserId;
+    }, [currentUserId]);
 
     const [event, setEvent] = useState(null);
     const [ticketTypes, setTicketTypes] = useState([]);
@@ -27,8 +34,13 @@ const SeatingChartPage = () => {
     const [loading, setLoading] = useState(true);
 
     const [selectedSeats, setSelectedSeats] = useState([]);
+    const [standingTickets, setStandingTickets] = useState({});
     const [hoveredSeat, setHoveredSeat] = useState(null);
     const [dbSeats, setDbSeats] = useState({});
+
+    const standingTicketTypes = useMemo(() => {
+        return ticketTypes.filter(t => t.type === "standing" && t.status !== "hidden");
+    }, [ticketTypes]);
 
     const containerRef = useRef(null);
     const [scale, setScale] = useState(1);
@@ -100,7 +112,7 @@ const SeatingChartPage = () => {
         if (user && dbSeats && Object.keys(dbSeats).length > 0 && sections.length > 0 && ticketTypes.length > 0) {
             const recoveredSeats = [];
             Object.values(dbSeats).forEach((s) => {
-                if (s.status === "held" && s.heldBy?.toString() === user._id?.toString()) {
+                if (s.status === "held" && s.heldBy && currentUserId && s.heldBy.toString() === currentUserId.toString()) {
                     const alreadySelected = selectedSeats.find((ss) => ss.seatId === s.id);
                     if (!alreadySelected) {
                         const [blockId, rStr, cStr] = s.id.split("_");
@@ -167,6 +179,13 @@ const SeatingChartPage = () => {
                         ...(data.heldBy !== undefined ? { heldBy: data.heldBy } : {}),
                     },
                 }));
+
+                // Fix Real-time tranh chấp:
+                // Nếu ghế trở về available, hoặc bị held bởi người khác, 
+                // tự động xoá khỏi selectedSeats nội bộ nếu nó đang có trong giỏ hàng.
+                if (data.status !== "held" || (data.heldBy && currentUserIdRef.current && data.heldBy.toString() !== currentUserIdRef.current.toString())) {
+                    setSelectedSeats((prev) => prev.filter((s) => s.seatId !== data.seatId));
+                }
             }
         });
 
@@ -188,7 +207,7 @@ const SeatingChartPage = () => {
                                 const refreshed = seatsMap[seat.seatId];
                                 // Ghế bị mất hold (không còn held, hoặc held bởi người khác)
                                 if (!refreshed || (refreshed.status !== "held") || 
-                                    (refreshed.heldBy?.toString() !== seat.heldBy?.toString() && refreshed.heldBy !== null)) {
+                                    (refreshed.heldBy && currentUserIdRef.current && refreshed.heldBy.toString() !== currentUserIdRef.current.toString())) {
                                     hasRemoved = true;
                                     return false;
                                 }
@@ -279,7 +298,7 @@ const SeatingChartPage = () => {
         if (!dbSeat) return; // Seat doesn't exist in DB (e.g. sections not mapped yet)
 
         const seatStatus = dbSeat.status || "available";
-        const isReservedByMe = seatStatus === "held" && dbSeat.heldBy?.toString() === user._id?.toString();
+        const isReservedByMe = seatStatus === "held" && dbSeat.heldBy && currentUserId && dbSeat.heldBy.toString() === currentUserId.toString();
 
         // Chặn click nếu ghế không available và không phải của mình
         if (seatStatus !== "available" && !isReservedByMe) {
@@ -294,10 +313,12 @@ const SeatingChartPage = () => {
         }
 
         const isCurrentlySelected = selectedSeats.some((s) => s.seatId === seatId);
-        if (isCurrentlySelected) {
+        
+        // Nếu ghế đã có trong giỏ HOẶC ghế đang bị hold bởi mình (trường hợp load lại trang) -> Click để Bỏ chọn / Nhả ghế
+        if (isCurrentlySelected || isReservedByMe) {
             setSelectedSeats((prev) => prev.filter((s) => s.seatId !== seatId));
             if (isReservedByMe) {
-                socket.emit("release_seat", { eventId: id, seatId, dbSeatId: dbSeat._id, userId: user._id });
+                socket.emit("release_seat", { eventId: id, seatId, dbSeatId: dbSeat._id, userId: currentUserId });
             }
         } else {
             const ticketType = getTicketTypeForZone(seatData.zoneId);
@@ -338,26 +359,48 @@ const SeatingChartPage = () => {
                 },
             ]);
 
-            socket.emit("hold_seat", { eventId: id, seatId, dbSeatId: dbSeat._id, userId: user._id });
+            socket.emit("hold_seat", { eventId: id, seatId, dbSeatId: dbSeat._id, userId: currentUserId });
         }
     };
 
     const handleCheckout = () => {
-        if (selectedSeats.length === 0) {
-            toast.error("Vui lòng chọn ít nhất 1 ghế!");
+        const selectedStandingTickets = Object.entries(standingTickets)
+            .filter(([_, qty]) => qty > 0)
+            .map(([ttId, qty]) => {
+                const tt = ticketTypes.find(t => t._id === ttId);
+                return {
+                    ticketTypeId: ttId,
+                    name: tt.name,
+                    price: tt.price,
+                    quantity: qty,
+                };
+            });
+
+        if (selectedSeats.length === 0 && selectedStandingTickets.length === 0) {
+            toast.error("Vui lòng chọn ít nhất 1 vé!");
             return;
         }
         
-        const totalAmount = selectedSeats.reduce((sum, s) => sum + s.price, 0);
+        const seatedTotal = selectedSeats.reduce((sum, s) => sum + s.price, 0);
+        const standingTotal = selectedStandingTickets.reduce((sum, s) => sum + (s.price * s.quantity), 0);
+
         navigate(`/checkout`, {
             state: {
                 eventId: id,
                 selectedSeats,
-                event,
-                totalAmount
+                selectedStandingTickets,
+                totalAmount: seatedTotal + standingTotal,
             },
         });
     };
+
+    const standingTotal = Object.entries(standingTickets).reduce((sum, [ttId, qty]) => {
+        const tt = ticketTypes.find(t => t._id === ttId);
+        return sum + (tt ? tt.price * qty : 0);
+    }, 0);
+    const seatedTotal = selectedSeats.reduce((sum, s) => sum + s.price, 0);
+    const grandTotal = seatedTotal + standingTotal;
+    const totalSelectedTickets = selectedSeats.length + Object.values(standingTickets).reduce((a,b)=>a+b, 0);
 
     if (loading) {
         return (
@@ -388,7 +431,7 @@ const SeatingChartPage = () => {
                     const seatStatus = dbSeat.status || "available";
                     const isSelected = selectedSeats.some(s => s.seatId === seatId);
                     // Ghế đang held bởi chính user hiện tại (dù chưa có trong selectedSeats vì vừa recover)
-                    const isHeldByMe = seatStatus === "held" && dbSeat.heldBy?.toString() === user?._id?.toString();
+                    const isHeldByMe = seatStatus === "held" && dbSeat.heldBy && currentUserId && dbSeat.heldBy.toString() === currentUserId.toString();
 
                     const zoneColor = zone ? zone.color : "#6B7280";
                     let fill = "#1E293B";
@@ -598,17 +641,56 @@ const SeatingChartPage = () => {
                     <div className="flex items-center justify-between mb-4 border-b border-white/10 pb-2">
                         <h3 className="font-bold text-gray-200 flex items-center gap-2">
                             <ShoppingCart className="w-5 h-5 text-[#2EB87E]" />
-                            Giỏ hàng ({selectedSeats.length})
+                            Giỏ hàng ({totalSelectedTickets})
                         </h3>
                     </div>
 
-                    {selectedSeats.length === 0 ? (
+                    {standingTicketTypes.length > 0 && (
+                        <div className="mb-6 space-y-3 border-b border-white/10 pb-6">
+                            <h4 className="font-semibold text-gray-300 text-sm">Vé Tự Do / Đứng</h4>
+                            {standingTicketTypes.map(tt => {
+                                const currentQty = standingTickets[tt._id] || 0;
+                                return (
+                                    <div key={tt._id} className="bg-[#1E293B] border border-white/5 p-4 rounded-xl flex justify-between items-center group">
+                                        <div className="flex-1">
+                                            <p className="font-bold text-white">{tt.name}</p>
+                                            <p className="text-[#2EB87E] font-semibold text-sm">{(tt.price || 0).toLocaleString()}đ</p>
+                                            {tt.maxPerOrder && <p className="text-gray-500 text-xs mt-0.5">Tối đa {tt.maxPerOrder} vé</p>}
+                                        </div>
+                                        <div className="flex items-center gap-3 bg-[#0F172A] rounded-lg p-1 border border-white/5">
+                                            <button 
+                                                className="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-white hover:bg-white/10 rounded-md transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
+                                                onClick={() => setStandingTickets(prev => ({ ...prev, [tt._id]: Math.max(0, currentQty - 1) }))}
+                                                disabled={currentQty === 0}
+                                            >
+                                                -
+                                            </button>
+                                            <span className="w-4 text-center font-semibold text-white text-sm">{currentQty}</span>
+                                            <button 
+                                                className="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-white hover:bg-white/10 rounded-md transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
+                                                onClick={() => setStandingTickets(prev => ({ ...prev, [tt._id]: tt.maxPerOrder ? Math.min(tt.maxPerOrder, currentQty + 1) : currentQty + 1 }))}
+                                                disabled={tt.maxPerOrder && currentQty >= tt.maxPerOrder}
+                                            >
+                                                +
+                                            </button>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
+
+                    {selectedSeats.length > 0 && (
+                        <h4 className="font-semibold text-gray-300 text-sm mb-3">Ghế đã chọn</h4>
+                    )}
+
+                    {totalSelectedTickets === 0 ? (
                         <div className="text-center py-10">
                             <div className="w-16 h-16 bg-[#1E293B] rounded-full flex items-center justify-center mx-auto mb-4 border border-white/5">
                                 <ShoppingCart className="w-8 h-8 text-gray-600" />
                             </div>
-                            <p className="text-gray-500 font-medium">Chưa có ghế nào được chọn</p>
-                            <p className="text-gray-600 text-sm mt-1">Vui lòng click vào sơ đồ để chọn ghế</p>
+                            <p className="text-gray-500 font-medium">Chưa có vé nào được chọn</p>
+                            <p className="text-gray-600 text-sm mt-1">Vui lòng thêm vé để tiếp tục</p>
                         </div>
                     ) : (
                         <div className="space-y-3">
@@ -656,12 +738,12 @@ const SeatingChartPage = () => {
                     <div className="flex justify-between items-end mb-4">
                         <span className="text-gray-400 font-medium">Tổng tiền</span>
                         <span className="text-2xl font-bold text-white">
-                            {selectedSeats.reduce((sum, s) => sum + s.price, 0).toLocaleString()}đ
+                            {grandTotal.toLocaleString()}đ
                         </span>
                     </div>
                     <Button
                         onClick={handleCheckout}
-                        disabled={selectedSeats.length === 0}
+                        disabled={totalSelectedTickets === 0}
                         className="w-full h-12 text-lg font-bold bg-[#2EB87E] hover:bg-[#259a69] text-white shadow-[0_0_20px_rgba(46,184,126,0.3)] hover:shadow-[0_0_25px_rgba(46,184,126,0.5)] transition-all disabled:opacity-50 disabled:shadow-none border-0"
                     >
                         Thanh toán ngay

@@ -103,18 +103,6 @@ export default function EventPromoCodesPage() {
 
     return (
         <div className="max-w-6xl mx-auto space-y-6">
-            <div className="flex items-center gap-4">
-                <button
-                    onClick={() => navigate("/organizer/events")}
-                    className="p-2 hover:bg-gray-100 rounded-xl transition-colors"
-                >
-                    <ArrowLeft size={20} className="text-gray-600" />
-                </button>
-                <div>
-                    <h1 className="text-2xl font-bold text-gray-900">Quản lý Mã Giảm Giá</h1>
-                    <p className="text-gray-500 text-sm mt-1">{event?.name}</p>
-                </div>
-            </div>
 
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
                 <div className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-100">

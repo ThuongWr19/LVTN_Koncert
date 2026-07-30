@@ -91,6 +91,8 @@ const ticketHistorySchema = new mongoose.Schema({
             "cancelled",
             "rejected",
             "expired",
+            "listed",
+            "checked_in"
         ],
         required: true,
     },

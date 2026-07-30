@@ -187,7 +187,7 @@ const OrganizerLayout = () => {
 					</div>
 				</header>
 
-				<div className="flex-1 overflow-auto p-6 bg-gray-50">
+				<div id="organizer-main-content" className="flex-1 overflow-auto p-6 bg-gray-50">
 					<Outlet />
 				</div>
 			</main>

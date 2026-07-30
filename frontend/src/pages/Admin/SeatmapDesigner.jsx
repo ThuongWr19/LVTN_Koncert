@@ -119,7 +119,7 @@ const SeatmapDesigner = () => {
 
     // Update Transformer when selectedObjectId changes
     useEffect(() => {
-        if (selectedObjectId && activeTool === "pointer") {
+        if (selectedObjectId && activeTool === "pointer" && !selectedObjectId.startsWith("block")) {
             const node = stageRef.current.findOne(`#${selectedObjectId}`);
             if (node && trRef.current) {
                 trRef.current.nodes([node]);
@@ -162,6 +162,10 @@ const SeatmapDesigner = () => {
 
     const handleMouseDown = (e) => {
         if (isSpaceDown || activeTool === 'pan') return;
+
+        if (e.target.getParent()?.className === 'Transformer') {
+            return;
+        }
 
         const clickedOnEmpty = e.target === e.target.getStage();
         
@@ -359,18 +363,32 @@ const SeatmapDesigner = () => {
         return blocks.map(block => {
             const elements = [];
             
-            // Draw background for block if selected
+            // Persistent background for block
+            elements.push(
+                <Rect
+                    key="block_bg"
+                    x={-12}
+                    y={-12}
+                    width={block.cols * totalCellSize + 24}
+                    height={block.rows * totalCellSize + 24}
+                    fill="rgba(255, 255, 255, 0.03)"
+                    cornerRadius={12}
+                />
+            );
+            
+            // Draw border for block if selected
             if (selectedObjectId === block.id) {
                 elements.push(
                     <Rect
                         key="bg"
-                        x={-10}
-                        y={-10}
-                        width={block.cols * totalCellSize + 20}
-                        height={block.rows * totalCellSize + 20}
+                        x={-12}
+                        y={-12}
+                        width={block.cols * totalCellSize + 24}
+                        height={block.rows * totalCellSize + 24}
                         stroke="#2EB87E"
                         strokeWidth={2}
                         dash={[5, 5]}
+                        cornerRadius={12}
                     />
                 );
             }
@@ -400,9 +418,10 @@ const SeatmapDesigner = () => {
 
                     const isSelected = selectedSeats.has(seatId);
                     const zone = zones.find(z => z.id === seatData.zoneId);
-                    const strokeColor = zone ? zone.color : "#000000";
-                    const fill = isSelected ? "#2EB87E" : "#ffffff";
+                    const strokeColor = zone ? zone.color : "#64748B";
+                    const fill = isSelected ? "#2EB87E" : "#1E293B";
                     const stroke = isSelected ? "#2EB87E" : strokeColor;
+                    const textColor = isSelected ? "#ffffff" : strokeColor;
 
                     elements.push(
                         <Group 
@@ -426,7 +445,7 @@ const SeatmapDesigner = () => {
                                 width={config.seatSize}
                                 height={config.seatSize}
                                 text={`${c + 1}`}
-                                fill={isSelected ? "#ffffff" : strokeColor}
+                                fill={textColor}
                                 fontSize={Math.max(8, config.seatSize / 3)}
                                 fontStyle="bold"
                                 align="center"
@@ -632,6 +651,38 @@ const SeatmapDesigner = () => {
                 {selectedObjectId && (
                     <div className="p-4 border-b border-gray-700 bg-red-900/20">
                         <p className="text-sm text-gray-300 mb-2">Đang chọn đối tượng: {selectedObjectId}</p>
+                        
+                        {selectedObjectId.startsWith("block") && (
+                            <div className="flex gap-2 mb-3">
+                                <div className="flex-1">
+                                    <label className="text-xs text-gray-400 block mb-1">Số hàng</label>
+                                    <input 
+                                        type="number" 
+                                        min="1" max="100"
+                                        className="w-full bg-[#0F172A] border border-gray-600 rounded p-1.5 text-white text-sm focus:border-[#2EB87E] outline-none"
+                                        value={blocks.find(b => b.id === selectedObjectId)?.rows || 0}
+                                        onChange={(e) => {
+                                            const newRows = Math.max(1, parseInt(e.target.value) || 1);
+                                            setBlocks(blocks.map(b => b.id === selectedObjectId ? { ...b, rows: newRows } : b));
+                                        }}
+                                    />
+                                </div>
+                                <div className="flex-1">
+                                    <label className="text-xs text-gray-400 block mb-1">Số cột</label>
+                                    <input 
+                                        type="number" 
+                                        min="1" max="100"
+                                        className="w-full bg-[#0F172A] border border-gray-600 rounded p-1.5 text-white text-sm focus:border-[#2EB87E] outline-none"
+                                        value={blocks.find(b => b.id === selectedObjectId)?.cols || 0}
+                                        onChange={(e) => {
+                                            const newCols = Math.max(1, parseInt(e.target.value) || 1);
+                                            setBlocks(blocks.map(b => b.id === selectedObjectId ? { ...b, cols: newCols } : b));
+                                        }}
+                                    />
+                                </div>
+                            </div>
+                        )}
+                        
                         <button onClick={deleteSelectedObject} className="w-full bg-red-500/10 text-red-400 py-2 rounded hover:bg-red-500/20 text-sm font-medium">
                             Xoá đối tượng này
                         </button>

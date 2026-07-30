@@ -160,8 +160,7 @@ export const sepayWebhook = async (req, res) => {
         await transfer.save();
 
         const ticket = await Ticket.findById(transfer.ticketId);
-        const newQrCode = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
-        const newTicketCode = newQrCode.substring(0, 8).toUpperCase();
+        const newTicketCode = `KNC-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`.toUpperCase();
 
         ticket.userId = order.buyerId;
         ticket.status = "active";

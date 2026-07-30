@@ -70,21 +70,6 @@ export default function EventDashboardPage() {
 
     return (
         <div className="space-y-6 animate-fade-in pb-10 bg-gray-50/30 min-h-screen">
-            <div className="flex items-center gap-4 mb-8">
-                <button 
-                    onClick={() => navigate('/organizer/events')}
-                    className="p-2 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
-                >
-                    <ArrowLeft className="w-5 h-5 text-gray-600" />
-                </button>
-                <div>
-                    <h1 className="text-xl font-semibold text-gray-900 tracking-tight">Thống kê Sự Kiện</h1>
-                    <p className="mt-1 text-sm text-gray-500 font-light">
-                        Theo dõi tốc độ bán vé và doanh thu chi tiết
-                    </p>
-                </div>
-            </div>
-
             {/* Metrics Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="bg-white p-5 rounded-xl border border-gray-100 flex flex-col justify-between">

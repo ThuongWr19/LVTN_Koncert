@@ -281,22 +281,26 @@ const CreateEventPage = () => {
 
     return (
         <div className="p-6 max-w-7xl mx-auto mb-20">
-            <button
-                onClick={() => navigate(-1)}
-                className="flex items-center gap-2 text-gray-500 hover:text-gray-900 mb-6 transition-colors"
-            >
-                <ArrowLeft className="w-4 h-4" />
-                Quay lại
-            </button>
+            {!isEditMode && (
+                <>
+                    <button
+                        onClick={() => navigate(-1)}
+                        className="flex items-center gap-2 text-gray-500 hover:text-gray-900 mb-6 transition-colors"
+                    >
+                        <ArrowLeft className="w-4 h-4" />
+                        Quay lại
+                    </button>
 
-            <div className="mb-8">
-                <h1 className="text-3xl font-black text-gray-900 tracking-tight">
-                    {isEditMode ? "Cập nhật sự kiện" : "Tạo sự kiện mới"}
-                </h1>
-                <p className="text-gray-700 mt-1">
-                    Thiết lập thông tin sự kiện theo từng bước để đảm bảo tính chính xác
-                </p>
-            </div>
+                    <div className="mb-8">
+                        <h1 className="text-3xl font-black text-gray-900 tracking-tight">
+                            Tạo sự kiện mới
+                        </h1>
+                        <p className="text-gray-700 mt-1">
+                            Thiết lập thông tin sự kiện theo từng bước để đảm bảo tính chính xác
+                        </p>
+                    </div>
+                </>
+            )}
 
             {/* Stepper Header */}
             <div className="mb-8">

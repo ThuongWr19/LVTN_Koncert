@@ -512,6 +512,17 @@ export const listTicketForResale = async (req, res) => {
             return res.status(400).json({ success: false, message: "Sự kiện đã diễn ra, không thể bán lại vé." });
         }
 
+        // Fix Race Condition: Atomically update ticket status to prevent duplicate listings
+        const updatedTicket = await Ticket.findOneAndUpdate(
+            { _id: ticket._id, status: "active" },
+            { $set: { status: "listed" } },
+            { new: true }
+        );
+
+        if (!updatedTicket) {
+            return res.status(400).json({ success: false, message: "Vé đang được xử lý bởi một giao dịch khác hoặc không còn hợp lệ." });
+        }
+
         const transfer = new TicketTransfer({
             ticketId: ticket._id,
             fromUserId: userId,
@@ -522,9 +533,6 @@ export const listTicketForResale = async (req, res) => {
             expiresAt: sevenDaysLater,
         });
         await transfer.save();
-
-        ticket.status = "listed";
-        await ticket.save();
 
         await TicketHistory.create({
             ticketId: ticket._id,

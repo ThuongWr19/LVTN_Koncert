@@ -22,6 +22,21 @@ const config = {
     seatSpacing: 8,
 };
 
+const hexToRgba = (hex, alpha) => {
+    if (!hex) return "rgba(0,0,0,0)";
+    let r = 0, g = 0, b = 0;
+    if (hex.length === 4) {
+        r = parseInt(hex[1] + hex[1], 16);
+        g = parseInt(hex[2] + hex[2], 16);
+        b = parseInt(hex[3] + hex[3], 16);
+    } else if (hex.length === 7) {
+        r = parseInt(hex.slice(1, 3), 16);
+        g = parseInt(hex.slice(3, 5), 16);
+        b = parseInt(hex.slice(5, 7), 16);
+    }
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+};
+
 const EventSeatmapDesigner = () => {
     const { id: eventId } = useParams();
     const navigate = useNavigate();
@@ -120,7 +135,7 @@ const EventSeatmapDesigner = () => {
 
     // Update Transformer when selectedObjectId changes
     useEffect(() => {
-        if (selectedObjectId && activeTool === "pointer") {
+        if (selectedObjectId && activeTool === "pointer" && !selectedObjectId.startsWith("block")) {
             const node = stageRef.current.findOne(`#${selectedObjectId}`);
             if (node && trRef.current) {
                 trRef.current.nodes([node]);
@@ -163,6 +178,10 @@ const EventSeatmapDesigner = () => {
 
     const handleMouseDown = (e) => {
         if (isSpaceDown || activeTool === 'pan') return;
+
+        if (e.target.getParent()?.className === 'Transformer') {
+            return;
+        }
 
         const clickedOnEmpty = e.target === e.target.getStage();
         
@@ -360,18 +379,32 @@ const EventSeatmapDesigner = () => {
         return blocks.map(block => {
             const elements = [];
             
-            // Draw background for block if selected
+            // Persistent background for block
+            elements.push(
+                <Rect
+                    key="block_bg"
+                    x={-12}
+                    y={-12}
+                    width={block.cols * totalCellSize + 24}
+                    height={block.rows * totalCellSize + 24}
+                    fill="rgba(255, 255, 255, 0.03)"
+                    cornerRadius={12}
+                />
+            );
+
+            // Draw border for block if selected
             if (selectedObjectId === block.id) {
                 elements.push(
                     <Rect
                         key="bg"
-                        x={-10}
-                        y={-10}
-                        width={block.cols * totalCellSize + 20}
-                        height={block.rows * totalCellSize + 20}
+                        x={-12}
+                        y={-12}
+                        width={block.cols * totalCellSize + 24}
+                        height={block.rows * totalCellSize + 24}
                         stroke="#2EB87E"
                         strokeWidth={2}
                         dash={[5, 5]}
+                        cornerRadius={12}
                     />
                 );
             }
@@ -401,9 +434,10 @@ const EventSeatmapDesigner = () => {
 
                     const isSelected = selectedSeats.has(seatId);
                     const zone = zones.find(z => z.id === seatData.zoneId);
-                    const strokeColor = zone ? zone.color : "#000000";
-                    const fill = isSelected ? "#2EB87E" : "#ffffff";
+                    const strokeColor = zone ? zone.color : "#64748B";
+                    const fill = isSelected ? "#2EB87E" : "#1E293B";
                     const stroke = isSelected ? "#2EB87E" : strokeColor;
+                    const textColor = isSelected ? "#ffffff" : strokeColor;
 
                     elements.push(
                         <Group 
@@ -427,7 +461,7 @@ const EventSeatmapDesigner = () => {
                                 width={config.seatSize}
                                 height={config.seatSize}
                                 text={`${c + 1}`}
-                                fill={isSelected ? "#ffffff" : strokeColor}
+                                fill={textColor}
                                 fontSize={Math.max(8, config.seatSize / 3)}
                                 fontStyle="bold"
                                 align="center"
@@ -463,13 +497,9 @@ const EventSeatmapDesigner = () => {
     if (loading) return <div className="p-10 text-center text-white">Đang tải...</div>;
 
     return (
-        <div className="flex h-screen bg-[#0F172A] text-white overflow-hidden">
+        <div className="flex h-full bg-[#0F172A] text-white overflow-hidden">
             {/* Sidebar Tools */}
             <div className="w-16 shrink-0 bg-[#1E293B] border-r border-gray-700 flex flex-col items-center py-4 space-y-4 z-10">
-                <button onClick={() => navigate(`/organizer/events/${eventId}/tickets`)} className="p-2 bg-gray-700 rounded-lg mb-4 hover:bg-gray-600">
-                    <ArrowLeft className="w-5 h-5" />
-                </button>
-                <div className="w-8 h-px bg-gray-600 my-2"></div>
                 <ToolBtn icon={MousePointer2} tool="pointer" active={activeTool} set={setActiveTool} title="Chọn / Di chuyển Khối (Pointer)" />
                 <ToolBtn icon={Hand} tool="pan" active={activeTool} set={setActiveTool} title="Di chuyển Bản đồ (Pan)" />
                 <ToolBtn icon={BoxSelect} tool="lasso" active={activeTool} set={setActiveTool} title="Chọn ghế (Lasso/Click)" />
@@ -631,9 +661,41 @@ const EventSeatmapDesigner = () => {
                 </div>
 
                 {selectedObjectId && (
-                    <div className="p-4 border-b border-gray-700 bg-red-900/20">
-                        <p className="text-sm text-gray-300 mb-2">Đang chọn đối tượng: {selectedObjectId}</p>
-                        <button onClick={deleteSelectedObject} className="w-full bg-red-500/10 text-red-400 py-2 rounded hover:bg-red-500/20 text-sm font-medium">
+                    <div className="p-4 border-b border-gray-700 bg-slate-800/40 space-y-4">
+                        <p className="text-sm text-gray-300">Đang chọn đối tượng: <strong>{selectedObjectId}</strong></p>
+                        
+                        {selectedObjectId.startsWith("block") && (
+                            <div className="flex gap-4">
+                                <div className="flex-1">
+                                    <label className="text-xs text-gray-400 block mb-1">Số hàng</label>
+                                    <input 
+                                        type="number" 
+                                        min="1" max="100"
+                                        className="w-full bg-[#0F172A] border border-gray-600 rounded p-1.5 text-white text-sm focus:border-[#2EB87E] outline-none"
+                                        value={blocks.find(b => b.id === selectedObjectId)?.rows || 0}
+                                        onChange={(e) => {
+                                            const newRows = Math.max(1, parseInt(e.target.value) || 1);
+                                            setBlocks(blocks.map(b => b.id === selectedObjectId ? { ...b, rows: newRows } : b));
+                                        }}
+                                    />
+                                </div>
+                                <div className="flex-1">
+                                    <label className="text-xs text-gray-400 block mb-1">Số cột</label>
+                                    <input 
+                                        type="number" 
+                                        min="1" max="100"
+                                        className="w-full bg-[#0F172A] border border-gray-600 rounded p-1.5 text-white text-sm focus:border-[#2EB87E] outline-none"
+                                        value={blocks.find(b => b.id === selectedObjectId)?.cols || 0}
+                                        onChange={(e) => {
+                                            const newCols = Math.max(1, parseInt(e.target.value) || 1);
+                                            setBlocks(blocks.map(b => b.id === selectedObjectId ? { ...b, cols: newCols } : b));
+                                        }}
+                                    />
+                                </div>
+                            </div>
+                        )}
+
+                        <button onClick={deleteSelectedObject} className="w-full bg-red-500/10 text-red-400 py-2 rounded hover:bg-red-500/20 text-sm font-medium transition-colors">
                             Xoá đối tượng này
                         </button>
                     </div>
