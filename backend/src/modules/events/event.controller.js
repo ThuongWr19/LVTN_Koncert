@@ -1014,6 +1014,7 @@ export const publishEvent = async (req, res) => {
             action: "publish_event",
             target_type: "Event",
             target_id: eventId,
+            reason: "Yêu cầu duyệt sự kiện",
             severity: "info",
         });
 
@@ -1453,6 +1454,7 @@ export const revokePublishRequest = async (req, res) => {
             action: "revoke_publish_request",
             target_type: "Event",
             target_id: event._id,
+            reason: "Thu hồi yêu cầu duyệt sự kiện",
         });
 
         return res.status(200).json({ success: true, message: "Đã rút lại yêu cầu xuất bản sự kiện thành công." });

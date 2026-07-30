@@ -128,6 +128,7 @@ export const useEventApproval = (defaultTab) => {
 	};
 
 	return {
+		events,
 		filteredEvents,
 		statusFilter,
 		setStatusFilter,

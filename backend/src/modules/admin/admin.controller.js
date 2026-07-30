@@ -15,7 +15,8 @@ import { Event, EventArtist, TicketType, SeatingChart } from "../events/event.mo
 import { FollowArtist } from "../artists/artist.model.js";
 import { createNotification } from "../notifications/notification.controller.js";
 import { Order, ResaleOrder } from "../orders/order.model.js";
-
+import { WithdrawalRequest } from "../payments/payment.model.js";
+import { WalletTransaction } from "../users/user.model.js";
 // [GET] /api/admin/users/:userId/details
 export const getUserDetails = async (req, res) => {
     try {
@@ -317,7 +318,7 @@ export const toggleLockUser = async (req, res) => {
             action: lock ? "lock_user" : "unlock_user",
             target_type: "User",
             target_id: user._id,
-            reason: reason || "",
+            reason: reason || (lock ? "Khóa tài khoản User" : "Mở khóa User"),
             severity: "warning",
             details: { lock_status: lock },
         });
@@ -620,7 +621,7 @@ export const toggleLockOrganization = async (req, res) => {
                     action: lock ? "lock_organization" : "unlock_organization",
                     target_type: "Organization",
                     target_id: organization._id,
-                    reason: reason || "",
+                    reason: reason || (lock ? "Khóa tổ chức" : "Mở khóa tổ chức"),
                     severity: lock ? "critical" : "warning",
                     details: { lock_status: lock, old_status: oldStatus, affected_events_count: affectedEventsCount },
                 },
@@ -768,7 +769,7 @@ export const approveEvent = async (req, res) => {
                     action: approved ? "approve_event" : "reject_event",
                     target_type: "Event",
                     target_id: event._id,
-                    reason: reason || "",
+                    reason: reason || (approved ? "Duyệt sự kiện" : "Từ chối sự kiện"),
                     severity: approved ? "info" : "warning",
                     details: { approved, old_status: oldStatus, target_status: targetStatus },
                 },
@@ -881,7 +882,7 @@ export const toggleLockEvent = async (req, res) => {
                     action: lock ? "lock_event" : "unlock_event",
                     target_type: "Event",
                     target_id: event._id,
-                    reason: reason || "",
+                    reason: reason || (lock ? "Khóa sự kiện" : "Mở khóa sự kiện"),
                     severity: "warning",
                     details: { lock_status: lock, old_status: oldStatus, target_status: targetStatus },
                 },
@@ -1005,6 +1006,7 @@ export const approveEventCancellation = async (req, res) => {
                     action: "approve_event_cancellation",
                     target_type: "Event",
                     target_id: event._id,
+                    reason: "Đồng ý hủy sự kiện",
                     severity: "critical",
                     details: { old_status: oldStatus, target_status: "cancelled" },
                 },
@@ -1052,6 +1054,7 @@ export const toggleEventFeatured = async (req, res) => {
             action: isFeatured ? "mark_event_featured" : "unmark_event_featured",
             target_type: "Event",
             target_id: eventId,
+            reason: isFeatured ? "Đánh dấu sự kiện nổi bật" : "Bỏ nổi bật sự kiện",
             severity: "info",
             details: { isFeatured },
         });
@@ -1059,7 +1062,172 @@ export const toggleEventFeatured = async (req, res) => {
             .status(200)
             .json({ success: true, message: `Đã ${isFeatured ? "đánh dấu" : "bỏ đánh dấu"} sự kiện nổi bật` });
     } catch (error) {
-        return res.status(500).json({ success: false, message: error.message });
+         res.status(500).json({ success: false, message: "Lỗi Server" });
+    }
+};
+
+// ================= FINANCES =================
+
+// [GET] /api/admin/finances/withdrawals
+export const getWithdrawals = async (req, res) => {
+    try {
+        const { status, page = 1, limit = 10, search } = req.query;
+        let query = {};
+
+        if (status && status !== "all") {
+            query.status = status;
+        }
+
+        const skip = (page - 1) * limit;
+
+        // Tạm thời chưa tìm kiếm theo tên user được vì user là bảng liên kết, 
+        // ở mức đơn giản ta lấy tất cả và lọc ở Frontend hoặc viết query nâng cao. 
+        // Ở đây lấy tất cả.
+        const withdrawals = await WithdrawalRequest.find(query)
+            .populate("userId", "full_name email role")
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(Number(limit));
+
+        const total = await WithdrawalRequest.countDocuments(query);
+
+        res.status(200).json({
+            success: true,
+            data: {
+                withdrawals,
+                totalPages: Math.ceil(total / limit),
+                currentPage: Number(page),
+                total
+            }
+        });
+    } catch (error) {
+        console.error("Lỗi lấy danh sách rút tiền:", error);
+        res.status(500).json({ success: false, message: "Lỗi Server" });
+    }
+};
+
+// [PUT] /api/admin/finances/withdrawals/:id/approve
+export const approveWithdrawal = async (req, res) => {
+    const session = await mongoose.startSession();
+    session.startTransaction();
+    try {
+        const { id } = req.params;
+        const withdrawal = await WithdrawalRequest.findById(id).session(session);
+
+        if (!withdrawal) {
+            await session.abortTransaction();
+            return res.status(404).json({ success: false, message: "Không tìm thấy yêu cầu rút tiền" });
+        }
+
+        if (withdrawal.status !== "pending") {
+            await session.abortTransaction();
+            return res.status(400).json({ success: false, message: "Yêu cầu này đã được xử lý" });
+        }
+
+        withdrawal.status = "approved";
+        await withdrawal.save({ session });
+
+        await WalletTransaction.updateMany(
+            { referenceId: id },
+            { $set: { status: "success" } }
+        ).session(session);
+
+        await AuditLog.create([{
+            actor_id: req.user.userId,
+            action: "approve_withdrawal",
+            target_id: id,
+            target_type: "WithdrawalRequest",
+            reason: "Duyệt yêu cầu rút tiền"
+        }], { session });
+
+        await session.commitTransaction();
+        res.status(200).json({ success: true, message: "Duyệt yêu cầu rút tiền thành công" });
+    } catch (error) {
+        await session.abortTransaction();
+        console.error("Lỗi duyệt yêu cầu rút tiền:", error);
+        res.status(500).json({ success: false, message: "Lỗi Server" });
+    } finally {
+        session.endSession();
+    }
+};
+
+// [PUT] /api/admin/finances/withdrawals/:id/reject
+export const rejectWithdrawal = async (req, res) => {
+    const session = await mongoose.startSession();
+    session.startTransaction();
+    try {
+        const { id } = req.params;
+        const { adminNote } = req.body;
+        const withdrawal = await WithdrawalRequest.findById(id).session(session);
+
+        if (!withdrawal) {
+            await session.abortTransaction();
+            return res.status(404).json({ success: false, message: "Không tìm thấy yêu cầu rút tiền" });
+        }
+
+        if (withdrawal.status !== "pending") {
+            await session.abortTransaction();
+            return res.status(400).json({ success: false, message: "Yêu cầu này đã được xử lý" });
+        }
+
+        withdrawal.status = "rejected";
+        withdrawal.adminNote = adminNote || "Bị từ chối bởi Admin";
+        await withdrawal.save({ session });
+
+        await WalletTransaction.updateMany(
+            { referenceId: id },
+            { $set: { status: "failed" } }
+        ).session(session);
+
+        // Hoàn tiền lại cho User
+        const user = await User.findById(withdrawal.userId).session(session);
+        if (user) {
+            user.walletBalance += withdrawal.amount;
+            await user.save({ session });
+        }
+
+        await AuditLog.create([{
+            actor_id: req.user.userId,
+            action: "reject_withdrawal",
+            target_id: id,
+            target_type: "WithdrawalRequest",
+            reason: `Từ chối rút tiền: ${withdrawal.adminNote}`
+        }], { session });
+
+        await session.commitTransaction();
+        res.status(200).json({ success: true, message: "Đã từ chối yêu cầu rút tiền và hoàn tiền cho người dùng" });
+    } catch (error) {
+        await session.abortTransaction();
+        console.error("Lỗi từ chối yêu cầu rút tiền:", error);
+        res.status(500).json({ success: false, message: "Lỗi Server" });
+    } finally {
+        session.endSession();
+    }
+};
+
+// [GET] /api/admin/finances/stats
+export const getFinanceStats = async (req, res) => {
+    try {
+        const pendingWithdrawals = await WithdrawalRequest.aggregate([
+            { $match: { status: "pending" } },
+            { $group: { _id: null, totalAmount: { $sum: "$amount" }, count: { $sum: 1 } } }
+        ]);
+
+        const approvedWithdrawals = await WithdrawalRequest.aggregate([
+            { $match: { status: "approved" } },
+            { $group: { _id: null, totalAmount: { $sum: "$amount" }, count: { $sum: 1 } } }
+        ]);
+
+        res.status(200).json({
+            success: true,
+            data: {
+                pending: pendingWithdrawals[0] || { totalAmount: 0, count: 0 },
+                approved: approvedWithdrawals[0] || { totalAmount: 0, count: 0 }
+            }
+        });
+    } catch (error) {
+        console.error("Lỗi lấy thống kê tài chính:", error);
+        res.status(500).json({ success: false, message: "Lỗi Server" });
     }
 };
 

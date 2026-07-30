@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import toast from "react-hot-toast";
-import { DollarSign, Percent, Plus, Trash2, Shield, UserCircle, Calendar } from "lucide-react";
+import { DollarSign, Percent, Plus, Trash2, Shield, UserCircle, Calendar, Settings, AlertCircle, ShoppingCart, X } from "lucide-react";
 import { adminService } from "../../../services/adminService";
 import { formatFeeValue } from "../../../utils/formatters";
 import ConfirmModal from "../../../components/common/ConfirmModal";
@@ -8,12 +8,12 @@ import ConfirmModal from "../../../components/common/ConfirmModal";
 const PlatformFeesPage = () => {
     const [rules, setRules] = useState([]);
 
-    // Form state
     const [feeType, setFeeType] = useState("PERCENTAGE"); // PERCENTAGE or FIXED
     const [feeValue, setFeeValue] = useState("");
     const [applyTo, setApplyTo] = useState("ALL"); // ALL, ORGANIZER, EVENT
     const [targetId, setTargetId] = useState("");
     const [confirmDelete, setConfirmDelete] = useState({ isOpen: false, id: null });
+    const [isModalOpen, setIsModalOpen] = useState(false);
 
     const [organizations, setOrganizations] = useState([]);
     const [events, setEvents] = useState([]);
@@ -109,6 +109,7 @@ const PlatformFeesPage = () => {
                 fetchFees();
                 setFeeValue("");
                 setTargetId("");
+                setIsModalOpen(false);
             }
         } catch (error) {
             console.error("Failed to create rule on backend", error);
@@ -129,20 +130,151 @@ const PlatformFeesPage = () => {
         }
     };
 
+    const defaultRule = rules.find(r => r.applyTo === "ALL");
+    const resaleRule = rules.find(r => r.applyTo === "RESALE");
+    const exceptionCount = rules.filter(r => r.applyTo === "ORGANIZER" || r.applyTo === "EVENT").length;
+
     return (
         <div className="space-y-6">
             <div>
-                <h2 className="text-2xl font-bold text-gray-800 uppercase"> Cấu hình Phí nền tảng</h2>
+                <h2 className="text-2xl font-bold text-gray-800">Cấu hình Phí nền tảng</h2>
                 <p className="text-sm text-gray-500 mt-1">
                     Quản lý linh hoạt tỷ lệ hoa hồng hoặc phí cố định trên từng giao dịch
                 </p>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="lg:col-span-1">
-                    <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm sticky top-6">
-                        <h3 className="text-lg font-semibold mb-4 text-gray-800">Tạo Quy Tắc Phí Mới</h3>
-                        <form onSubmit={handleCreateRule} className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
+                    <div>
+                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Phí mặc định (Sự kiện)</p>
+                        <h3 className="text-2xl font-black text-gray-800 mt-1">
+                            {defaultRule ? formatFeeValue(defaultRule.type, defaultRule.value) : "Chưa cài đặt"}
+                        </h3>
+                    </div>
+                    <div className="w-12 h-12 rounded-full bg-blue-50 flex items-center justify-center text-blue-600">
+                        <Settings className="w-6 h-6" />
+                    </div>
+                </div>
+                <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
+                    <div>
+                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Phí Sàn chuyển nhượng</p>
+                        <h3 className="text-2xl font-black text-gray-800 mt-1">
+                            {resaleRule ? formatFeeValue(resaleRule.type, resaleRule.value) : "Chưa cài đặt"}
+                        </h3>
+                    </div>
+                    <div className="w-12 h-12 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-600">
+                        <ShoppingCart className="w-6 h-6" />
+                    </div>
+                </div>
+                <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
+                    <div>
+                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Ngoại lệ (Custom)</p>
+                        <h3 className="text-2xl font-black text-gray-800 mt-1">{exceptionCount}</h3>
+                    </div>
+                    <div className="w-12 h-12 rounded-full bg-purple-50 flex items-center justify-center text-purple-600">
+                        <Shield className="w-6 h-6" />
+                    </div>
+                </div>
+            </div>
+
+            <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                <div className="px-6 py-4 border-b border-gray-200 bg-gray-50 flex justify-between items-center">
+                    <div>
+                        <h3 className="font-semibold text-gray-800">Danh Sách Quy Tắc Hiện Tại</h3>
+                        <span className="text-xs text-gray-500 mt-1 block">
+                            Độ ưu tiên: Sự kiện {">"} Tổ chức {">"} Toàn sàn
+                        </span>
+                    </div>
+                    <button
+                        onClick={() => setIsModalOpen(true)}
+                        className="inline-flex items-center px-4 py-2 bg-[#1F7A54] text-white rounded-lg text-sm font-medium hover:bg-[#155d3e] transition-colors shadow-sm"
+                    >
+                        <Plus className="w-4 h-4 mr-2" /> Thêm quy tắc phí
+                    </button>
+                </div>
+                <div className="overflow-x-auto">
+                    <table className="w-full text-sm text-left">
+                        <thead className="bg-white text-gray-500 font-medium border-b border-gray-200">
+                            <tr>
+                                <th className="px-6 py-3">Mức phí</th>
+                                <th className="px-6 py-3">Phạm vi áp dụng</th>
+                                <th className="px-6 py-3">Mã Đối tượng</th>
+                                <th className="px-6 py-3">Ngày tạo</th>
+                                <th className="px-6 py-3 text-right">Hành động</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {rules.map((rule) => (
+                                <tr
+                                    key={rule.id || rule._id}
+                                    className={`border-b border-gray-100 last:border-0 hover:bg-gray-50 transition-colors ${rule.applyTo === "ALL" ? "bg-blue-50/30" : ""}`}
+                                >
+                                    <td className="px-6 py-4 font-bold text-gray-800">
+                                        {formatFeeValue(rule.type, rule.value)}
+                                    </td>
+                                    <td className="px-6 py-4">
+                                        <div className="flex items-center font-medium">
+                                            {rule.applyTo === "ALL"
+                                                ? "Toàn hệ thống (Sự kiện)"
+                                                : rule.applyTo === "RESALE"
+                                                    ? "Sàn chuyển nhượng vé"
+                                                    : rule.applyTo === "ORGANIZER"
+                                                    ? "Ngoại lệ Tổ chức"
+                                                    : "Ngoại lệ Sự kiện"}
+                                        </div>
+                                    </td>
+                                    <td className="px-6 py-4 text-gray-600 font-mono text-xs">
+                                        {rule.applyTo === "ALL" || rule.applyTo === "RESALE" ? (
+                                            <span className="text-gray-400 italic">Áp dụng chung</span>
+                                        ) : (
+                                            rule.targetId || "N/A"
+                                        )}
+                                    </td>
+                                    <td className="px-6 py-4 text-gray-500">{rule.createdAt}</td>
+                                    <td className="px-6 py-4 text-right">
+                                        {rule.applyTo !== "ALL" && rule.applyTo !== "RESALE" ? (
+                                            <button
+                                                onClick={() => setConfirmDelete({ isOpen: true, id: rule.id })}
+                                                className="p-1.5 text-red-500 hover:text-red-700 bg-red-50 rounded-lg transition-colors"
+                                                title="Xóa quy tắc"
+                                            >
+                                                <Trash2 className="w-4 h-4" />
+                                            </button>
+                                        ) : (
+                                            <span className="text-xs text-gray-400 italic px-2">
+                                                Mặc định
+                                            </span>
+                                        )}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                    {rules.length === 0 && (
+                        <div className="p-16 flex flex-col items-center justify-center bg-white w-full">
+                            <div className="w-20 h-20 bg-gray-50 rounded-full flex items-center justify-center border border-gray-100 mb-4">
+                                <AlertCircle className="w-10 h-10 text-gray-300" />
+                            </div>
+                            <p className="text-base font-bold text-gray-500">Chưa có cấu hình phí nào</p>
+                            <p className="text-sm text-gray-400 mt-1">Hãy thiết lập phí mặc định ở cột bên trái.</p>
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            {isModalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+                    <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+                        <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+                            <h3 className="text-lg font-bold text-gray-800">Tạo Quy Tắc Phí Mới</h3>
+                            <button
+                                onClick={() => setIsModalOpen(false)}
+                                className="text-gray-400 hover:text-gray-600 transition-colors p-1 hover:bg-gray-100 rounded-full"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+                        <form onSubmit={handleCreateRule} className="p-6 space-y-4">
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Loại phí</label>
                                 <div className="grid grid-cols-2 gap-2">
@@ -232,88 +364,26 @@ const PlatformFeesPage = () => {
                                 </div>
                             )}
 
-                            <button
-                                type="submit"
-                                disabled={!feeValue || (applyTo !== "ALL" && !targetId)}
-                                className="w-full mt-4 inline-flex justify-center items-center px-4 py-2.5 bg-[#1F7A54] text-white rounded-lg text-sm font-medium hover:bg-[#155d3e] transition-colors disabled:opacity-50"
-                            >
-                                <Plus className="w-5 h-5 mr-2" /> Tạo Quy Tắc
-                            </button>
+                            <div className="pt-4 flex gap-3">
+                                <button
+                                    type="button"
+                                    onClick={() => setIsModalOpen(false)}
+                                    className="w-1/2 inline-flex justify-center items-center px-4 py-2.5 bg-gray-100 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-200 transition-colors"
+                                >
+                                    Hủy
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={!feeValue || (applyTo !== "ALL" && applyTo !== "RESALE" && !targetId)}
+                                    className="w-1/2 inline-flex justify-center items-center px-4 py-2.5 bg-[#1F7A54] text-white rounded-lg text-sm font-medium hover:bg-[#155d3e] transition-colors disabled:opacity-50"
+                                >
+                                    <Plus className="w-4 h-4 mr-2" /> Tạo Quy Tắc
+                                </button>
+                            </div>
                         </form>
                     </div>
                 </div>
-
-                <div className="lg:col-span-2">
-                    <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-                        <div className="px-6 py-4 border-b border-gray-200 bg-gray-50 flex justify-between items-center">
-                            <h3 className="font-semibold text-gray-800">Danh Sách Quy Tắc Hiện Tại</h3>
-                            <span className="text-xs text-gray-500">
-                                Độ ưu tiên: Sự kiện {">"} Tổ chức {">"} Toàn sàn
-                            </span>
-                        </div>
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-sm text-left">
-                                <thead className="bg-white text-gray-500 font-medium border-b border-gray-200">
-                                    <tr>
-                                        <th className="px-6 py-3">Mức phí</th>
-                                        <th className="px-6 py-3">Phạm vi áp dụng</th>
-                                        <th className="px-6 py-3">Mã Đối tượng</th>
-                                        <th className="px-6 py-3">Ngày tạo</th>
-                                        <th className="px-6 py-3 text-right">Hành động</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {rules.map((rule) => (
-                                        <tr
-                                            key={rule.id || rule._id}
-                                            className={`border-b border-gray-100 last:border-0 hover:bg-gray-50 transition-colors ${rule.applyTo === "ALL" ? "bg-blue-50/30" : ""}`}
-                                        >
-                                            <td className="px-6 py-4 font-bold text-gray-800">
-                                                {formatFeeValue(rule.type, rule.value)}
-                                            </td>
-                                            <td className="px-6 py-4">
-                                                <div className="flex items-center font-medium">
-                                                    {rule.applyTo === "ALL"
-                                                        ? "Toàn sàn"
-                                                        : rule.applyTo === "ORGANIZER"
-                                                          ? "Ngoại lệ Tổ chức"
-                                                          : "Ngoại lệ Sự kiện"}
-                                                </div>
-                                            </td>
-                                            <td className="px-6 py-4 text-gray-600 font-mono text-xs">
-                                                {rule.targetId || "N/A"}
-                                            </td>
-                                            <td className="px-6 py-4 text-gray-500">{rule.createdAt}</td>
-                                            <td className="px-6 py-4 text-right">
-                                                {rule.applyTo !== "ALL" ? (
-                                                    <button
-                                                        onClick={() => setConfirmDelete({ isOpen: true, id: rule.id })}
-                                                        className="p-1.5 text-red-500 hover:text-red-700 bg-red-50 rounded transition-colors"
-                                                        title="Xóa quy tắc"
-                                                    >
-                                                        <Trash2 className="w-4 h-4" />
-                                                    </button>
-                                                ) : (
-                                                    <span className="text-xs text-gray-400 italic px-2">
-                                                        Không thể xóa
-                                                    </span>
-                                                )}
-                                            </td>
-                                        </tr>
-                                    ))}
-                                    {rules.length === 0 && (
-                                        <tr>
-                                            <td colSpan="5" className="px-6 py-8 text-center text-gray-500">
-                                                Chưa có quy tắc nào.
-                                            </td>
-                                        </tr>
-                                    )}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            )}
 
             <ConfirmModal
                 isOpen={confirmDelete.isOpen}

@@ -30,6 +30,10 @@ import {
     updatePlatformFee,
     getPlatformFees,
     deletePlatformFee,
+    getWithdrawals,
+    approveWithdrawal,
+    rejectWithdrawal,
+    getFinanceStats,
 } from "./admin.controller.js";
 import { verifyToken, isAdmin } from "../../middleware/middleware.js";
 
@@ -73,4 +77,11 @@ router.get("/dashboard/stats", getDashboardStats);
 router.get("/platform/fees", getPlatformFees);
 router.put("/platform/fees", updatePlatformFee);
 router.delete("/platform/fees/:id", deletePlatformFee);
+
+// Finance Routes
+router.get("/finances/stats", getFinanceStats);
+router.get("/finances/withdrawals", getWithdrawals);
+router.put("/finances/withdrawals/:id/approve", approveWithdrawal);
+router.put("/finances/withdrawals/:id/reject", rejectWithdrawal);
+
 export default router;

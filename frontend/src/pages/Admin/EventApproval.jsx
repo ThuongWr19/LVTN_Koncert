@@ -1,4 +1,5 @@
-import { Search, CheckCircle, Ban, X, Eye, Star } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Search, CheckCircle, Ban, X, Eye, Star, Calendar, FileText, ChevronLeft, ChevronRight } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { useEventApproval } from "./hooks/useEventApproval";
 import { formatDate } from "../../utils/formatters";
@@ -8,7 +9,11 @@ const EventApprovalPage = () => {
 	const queryParams = new URLSearchParams(location.search);
 	const defaultTab = queryParams.get("tab") || "Pending";
 
+    const [currentPage, setCurrentPage] = useState(1);
+    const ITEMS_PER_PAGE = 10;
+
 	const {
+        events,
 		filteredEvents,
 		statusFilter,
 		setStatusFilter,
@@ -36,20 +41,69 @@ const EventApprovalPage = () => {
 		handleToggleFeatured,
 	} = useEventApproval(defaultTab);
 
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchTerm, statusFilter]);
+
+    const totalPages = Math.ceil(filteredEvents.length / ITEMS_PER_PAGE);
+    const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+    const paginatedEvents = filteredEvents.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+
 	return (
 		<div className="space-y-6">
 			<div>
-				<h2 className="text-2xl font-bold text-gray-800">🎤 Quản lý Sự kiện</h2>
+				<h2 className="text-2xl font-bold text-gray-800">Quản lý Sự kiện</h2>
 				<p className="text-sm text-gray-500 mt-1">Kiểm duyệt và quản lý các sự kiện trên nền tảng</p>
 			</div>
 
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
+                    <div>
+                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Tổng sự kiện</p>
+                        <h3 className="text-2xl font-black text-gray-800 mt-1">{events.length}</h3>
+                    </div>
+                    <div className="w-12 h-12 rounded-full bg-blue-50 flex items-center justify-center text-blue-600">
+                        <Calendar className="w-6 h-6" />
+                    </div>
+                </div>
+                <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
+                    <div>
+                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Đang diễn ra</p>
+                        <h3 className="text-2xl font-black text-gray-800 mt-1">{events.filter(e => e.status === 'published').length}</h3>
+                    </div>
+                    <div className="w-12 h-12 rounded-full bg-green-50 flex items-center justify-center text-green-600">
+                        <CheckCircle className="w-6 h-6" />
+                    </div>
+                </div>
+                <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
+                    <div>
+                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Chờ duyệt</p>
+                        <h3 className="text-2xl font-black text-gray-800 mt-1">{events.filter(e => e.status === 'pending').length}</h3>
+                    </div>
+                    <div className="w-12 h-12 rounded-full bg-amber-50 flex items-center justify-center text-amber-600">
+                        <FileText className="w-6 h-6" />
+                    </div>
+                </div>
+                <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
+                    <div>
+                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Bị khóa</p>
+                        <h3 className="text-2xl font-black text-gray-800 mt-1">{events.filter(e => e.status === 'locked').length}</h3>
+                    </div>
+                    <div className="w-12 h-12 rounded-full bg-red-50 flex items-center justify-center text-red-600">
+                        <Ban className="w-6 h-6" />
+                    </div>
+                </div>
+            </div>
+
 			<div className="flex flex-col md:flex-row gap-4 bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
 				<div className="flex-1 relative">
-					<Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+					<div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+						<Search className="text-gray-400 w-5 h-5" />
+					</div>
 					<input
 						type="text"
 						placeholder="Tìm kiếm theo tên sự kiện, ban tổ chức..."
-						className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1F7A54]"
+						className="w-full pl-11 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1F7A54]/20 focus:border-[#1F7A54] transition-all shadow-sm"
 						value={searchTerm}
 						onChange={(e) => setSearchTerm(e.target.value)}
 					/>
@@ -99,7 +153,7 @@ const EventApprovalPage = () => {
 							</tr>
 						</thead>
 						<tbody>
-							{filteredEvents.map((event) => (
+							{paginatedEvents.map((event) => (
 								<tr
 									key={event.id}
 									className="border-b border-gray-100 last:border-0 hover:bg-gray-50 transition-colors">
@@ -200,16 +254,57 @@ const EventApprovalPage = () => {
 							))}
 							{filteredEvents.length === 0 && (
 								<tr>
-									<td
-										colSpan="6"
-										className="px-6 py-8 text-center text-gray-500">
-										Không tìm thấy sự kiện nào.
+									<td colSpan="6" className="px-6 py-16 text-center">
+										<div className="flex flex-col items-center justify-center space-y-3">
+											<div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center border border-gray-100">
+												<Calendar className="w-8 h-8 text-gray-300" />
+											</div>
+											<p className="text-sm font-bold text-gray-500">Không tìm thấy sự kiện nào</p>
+										</div>
 									</td>
 								</tr>
 							)}
 						</tbody>
 					</table>
 				</div>
+                
+				{filteredEvents.length > 0 && (
+					<div className="flex items-center justify-between px-6 py-4 border-t border-gray-100 bg-white">
+						<span className="text-sm text-gray-500">
+							Hiển thị <span className="font-bold text-gray-900">{startIndex + 1}</span> - <span className="font-bold text-gray-900">{Math.min(startIndex + ITEMS_PER_PAGE, filteredEvents.length)}</span> trong <span className="font-bold text-gray-900">{filteredEvents.length}</span> sự kiện
+						</span>
+						
+						<div className="flex items-center gap-2">
+							<button
+								onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+								disabled={currentPage === 1}
+								className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+							>
+								<ChevronLeft className="w-4 h-4" />
+							</button>
+							
+							<div className="flex items-center gap-1">
+								{Array.from({ length: totalPages }).map((_, idx) => (
+									<button
+										key={idx}
+										onClick={() => setCurrentPage(idx + 1)}
+										className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${currentPage === idx + 1 ? "bg-[#1F7A54] text-white" : "text-gray-600 hover:bg-gray-100"}`}
+									>
+										{idx + 1}
+									</button>
+								))}
+							</div>
+
+							<button
+								onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+								disabled={currentPage === totalPages}
+								className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+							>
+								<ChevronRight className="w-4 h-4" />
+							</button>
+						</div>
+					</div>
+				)}
 			</div>
 
 			{rejectModalOpen && (

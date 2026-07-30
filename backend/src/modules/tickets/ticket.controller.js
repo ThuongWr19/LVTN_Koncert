@@ -222,6 +222,7 @@ export const giftTicket = async (req, res) => {
             target_id: ticket._id,
             target_type: "Ticket",
             details: `Tặng vé cho ${toUser.email}`,
+            reason: "Tặng vé",
         });
 
         const eventName = ticket.eventId?.name || "Koncert";
@@ -547,6 +548,7 @@ export const listTicketForResale = async (req, res) => {
             target_id: ticket._id,
             target_type: "Ticket",
             details: `Đăng bán lại vé với giá ${salePrice.toLocaleString()}đ`,
+            reason: "Đăng bán lại vé",
         });
 
         return res.status(200).json({ success: true, message: "Đăng bán vé thành công.", data: transfer });

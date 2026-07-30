@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
-import { MapPin, Tags, Plus, Edit2, Trash2, Search } from "lucide-react";
+import { MapPin, Tags, Plus, Edit2, Trash2, Search, Building2, ChevronLeft, ChevronRight, X,Theater } from "lucide-react";
 import { adminService } from "../../services/adminService";
 import { useNavigate } from "react-router-dom";
 import ConfirmModal from "../../components/common/ConfirmModal";
@@ -8,6 +8,10 @@ import ConfirmModal from "../../components/common/ConfirmModal";
 const VenueCategoryPage = () => {
     const navigate = useNavigate();
     const [activeTab, setActiveTab] = useState("venues"); 
+
+    const [venuePage, setVenuePage] = useState(1);
+    const [categoryPage, setCategoryPage] = useState(1);
+    const limit = 10;
 
     const [venues, setVenues] = useState([]);
     const [venueSearch, setVenueSearch] = useState("");
@@ -203,34 +207,63 @@ const VenueCategoryPage = () => {
     return (
         <div className="space-y-6">
             <div>
-                <h2 className="text-2xl font-bold text-gray-800">📍 Quản lý Địa điểm & Danh mục</h2>
-                <p className="text-sm text-gray-500 mt-1">Quản lý hạ tầng phần cứng của hệ thống</p>
+                <h2 className="text-2xl font-bold text-gray-800">Quản lý Địa điểm</h2>
+                <p className="text-sm text-gray-500 mt-1">Quản lý địa điểm tổ chức sự kiện</p>
             </div>
 
-            <div className="flex border-b border-gray-200">
-                <button
-                    onClick={() => setActiveTab("venues")}
-                    className={`px-6 py-3 text-sm font-medium transition-colors border-b-2 ${activeTab === "venues" ? "border-[#1F7A54] text-[#1F7A54]" : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"}`}
-                >
-                    <div className="flex items-center">
-                        <MapPin className="w-4 h-4 mr-2" />
-                        Địa điểm tổ chức
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
+                    <div>
+                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Tổng địa điểm</p>
+                        <h3 className="text-2xl font-black text-gray-800 mt-1">{venues.length}</h3>
                     </div>
+                    <div className="w-12 h-12 rounded-full bg-blue-50 flex items-center justify-center text-blue-600">
+                        <Building2 className="w-6 h-6" />
+                    </div>
+                </div>
+                <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
+                    <div>
+                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Loại địa điểm</p>
+                        <h3 className="text-2xl font-black text-gray-800 mt-1">{categories.length}</h3>
+                    </div>
+                    <div className="w-12 h-12 rounded-full bg-purple-50 flex items-center justify-center text-purple-600">
+                        <Tags className="w-6 h-6" />
+                    </div>
+                </div>
+            </div>
+
+            <div className="flex gap-2 bg-gray-100 p-1 rounded-lg w-fit mb-6">
+                <button
+                    onClick={() => {
+                        setActiveTab("venues");
+                        setVenuePage(1);
+                    }}
+                    className={`px-4 py-2 rounded-md text-sm font-medium transition-colors flex items-center gap-1.5 ${activeTab === "venues" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700 hover:bg-gray-200"}`}
+                >
+                    <Theater className="w-4 h-4" />
+                    Địa điểm tổ chức
                 </button>
                 <button
-                    onClick={() => setActiveTab("categories")}
-                    className={`px-6 py-3 text-sm font-medium transition-colors border-b-2 ${activeTab === "categories" ? "border-[#1F7A54] text-[#1F7A54]" : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"}`}
+                    onClick={() => {
+                        setActiveTab("categories");
+                        setCategoryPage(1);
+                    }}
+                    className={`px-4 py-2 rounded-md text-sm font-medium transition-colors flex items-center gap-1.5 ${activeTab === "categories" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700 hover:bg-gray-200"}`}
                 >
-                    <div className="flex items-center">
-                        <Tags className="w-4 h-4 mr-2" />
-                        Loại địa điểm
-                    </div>
+                    <Tags className="w-4 h-4" />
+                    Loại địa điểm
                 </button>
             </div>
 
-            {activeTab === "venues" && (
-                <div className="space-y-4">
-                    <div className="flex justify-between items-center">
+            {activeTab === "venues" && (() => {
+                const filteredVenues = venues.filter((v) => v.name.toLowerCase().includes(venueSearch.toLowerCase()));
+                const totalVenues = filteredVenues.length;
+                const totalVenuePages = Math.max(1, Math.ceil(totalVenues / limit));
+                const paginatedVenues = filteredVenues.slice((venuePage - 1) * limit, venuePage * limit);
+
+                return (
+                    <div className="space-y-4">
+                        <div className="flex justify-between items-center">
                         <div className="relative max-w-md w-full">
                             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
                             <input
@@ -394,9 +427,7 @@ const VenueCategoryPage = () => {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {venues
-                                        .filter((v) => v.name.toLowerCase().includes(venueSearch.toLowerCase()))
-                                        .map((venue) => (
+                                    {paginatedVenues.map((venue) => (
                                             <tr
                                                 key={venue.id || venue._id}
                                                 className="border-b border-gray-100 last:border-0 hover:bg-gray-50 transition-colors"
@@ -428,7 +459,7 @@ const VenueCategoryPage = () => {
                                                         className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors"
                                                         title="Thiết kế sơ đồ rạp"
                                                     >
-                                                        <MapPin className="w-4 h-4" />
+                                                        <Theater className="w-4 h-4" />
                                                     </button>
                                                     <button
                                                         onClick={() => setConfirmDeleteVenue({ isOpen: true, venueId: venue.id || venue._id })}
@@ -442,12 +473,64 @@ const VenueCategoryPage = () => {
                                         ))}
                                 </tbody>
                             </table>
+                            {filteredVenues.length === 0 && (
+                                <div className="p-16 flex flex-col items-center justify-center bg-white w-full">
+                                    <div className="w-20 h-20 bg-gray-50 rounded-full flex items-center justify-center border border-gray-100 mb-4">
+                                        <Theater className="w-10 h-10 text-gray-300" />
+                                    </div>
+                                    <p className="text-base font-bold text-gray-500">Không tìm thấy địa điểm nào</p>
+                                    <p className="text-sm text-gray-400 mt-1">Thử thay đổi từ khóa tìm kiếm hoặc thêm mới.</p>
+                                </div>
+                            )}
                         </div>
                     </div>
-                </div>
-            )}
+                    {totalVenues > 0 && (
+                        <div className="flex items-center justify-between px-6 py-4 border border-gray-100 bg-white mt-6 rounded-2xl shadow-sm">
+                            <span className="text-sm text-gray-500">
+                                Hiển thị <span className="font-bold text-gray-900">{(venuePage - 1) * limit + 1}</span> - <span className="font-bold text-gray-900">{Math.min(venuePage * limit, totalVenues)}</span> trong <span className="font-bold text-gray-900">{totalVenues}</span> địa điểm
+                            </span>
+                            
+                            <div className="flex items-center gap-2">
+                                <button
+                                    onClick={() => setVenuePage(p => Math.max(1, p - 1))}
+                                    disabled={venuePage === 1}
+                                    className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                >
+                                    <ChevronLeft className="w-4 h-4" />
+                                </button>
+                                
+                                <div className="flex items-center gap-1">
+                                    {Array.from({ length: totalVenuePages }).map((_, idx) => (
+                                        <button
+                                            key={idx}
+                                            onClick={() => setVenuePage(idx + 1)}
+                                            className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${venuePage === idx + 1 ? "bg-[#1F7A54] text-white" : "text-gray-600 hover:bg-gray-100"}`}
+                                        >
+                                            {idx + 1}
+                                        </button>
+                                    ))}
+                                </div>
 
-            {activeTab === "categories" && (
+                                <button
+                                    onClick={() => setVenuePage(p => Math.min(totalVenuePages, p + 1))}
+                                    disabled={venuePage === totalVenuePages}
+                                    className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                >
+                                    <ChevronRight className="w-4 h-4" />
+                                </button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+                );
+            })()}
+
+            {activeTab === "categories" && (() => {
+                const totalCategories = categories.length;
+                const totalCategoryPages = Math.max(1, Math.ceil(totalCategories / limit));
+                const paginatedCategories = categories.slice((categoryPage - 1) * limit, categoryPage * limit);
+
+                return (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                     <div className="md:col-span-1">
                         <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm sticky top-6">
@@ -522,7 +605,7 @@ const VenueCategoryPage = () => {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {categories.map((cat) => (
+                                    {paginatedCategories.map((cat) => (
                                         <tr
                                             key={cat.id || cat._id}
                                             className="border-b border-gray-100 last:border-0 hover:bg-gray-50 transition-colors"
@@ -550,10 +633,57 @@ const VenueCategoryPage = () => {
                                     ))}
                                 </tbody>
                             </table>
+                            {categories.length === 0 && (
+                                <div className="p-16 flex flex-col items-center justify-center bg-white w-full">
+                                    <div className="w-20 h-20 bg-gray-50 rounded-full flex items-center justify-center border border-gray-100 mb-4">
+                                        <Tags className="w-10 h-10 text-gray-300" />
+                                    </div>
+                                    <p className="text-base font-bold text-gray-500">Không có danh mục nào</p>
+                                    <p className="text-sm text-gray-400 mt-1">Hãy tạo danh mục địa điểm đầu tiên ở cột bên trái.</p>
+                                </div>
+                            )}
                         </div>
+                        {totalCategories > 0 && (
+                            <div className="flex items-center justify-between px-6 py-4 border border-gray-100 bg-white mt-6 rounded-2xl shadow-sm">
+                                <span className="text-sm text-gray-500">
+                                    Hiển thị <span className="font-bold text-gray-900">{(categoryPage - 1) * limit + 1}</span> - <span className="font-bold text-gray-900">{Math.min(categoryPage * limit, totalCategories)}</span> trong <span className="font-bold text-gray-900">{totalCategories}</span> danh mục
+                                </span>
+                                
+                                <div className="flex items-center gap-2">
+                                    <button
+                                        onClick={() => setCategoryPage(p => Math.max(1, p - 1))}
+                                        disabled={categoryPage === 1}
+                                        className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                    >
+                                        <ChevronLeft className="w-4 h-4" />
+                                    </button>
+                                    
+                                    <div className="flex items-center gap-1">
+                                        {Array.from({ length: totalCategoryPages }).map((_, idx) => (
+                                            <button
+                                                key={idx}
+                                                onClick={() => setCategoryPage(idx + 1)}
+                                                className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${categoryPage === idx + 1 ? "bg-[#1F7A54] text-white" : "text-gray-600 hover:bg-gray-100"}`}
+                                            >
+                                                {idx + 1}
+                                            </button>
+                                        ))}
+                                    </div>
+
+                                    <button
+                                        onClick={() => setCategoryPage(p => Math.min(totalCategoryPages, p + 1))}
+                                        disabled={categoryPage === totalCategoryPages}
+                                        className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                    >
+                                        <ChevronRight className="w-4 h-4" />
+                                    </button>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 </div>
-            )}
+                );
+            })()}
         </div>
     );
 };

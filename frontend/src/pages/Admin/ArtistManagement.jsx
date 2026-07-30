@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Plus, Edit2, Trash2, Search, Image as ImageIcon, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { Plus, Edit2, Trash2, Search, Image as ImageIcon, ChevronLeft, ChevronRight, X, Users, CheckCircle, FileText, Star } from "lucide-react";
 import artistService from "../../services/artistService";
 import toast from "react-hot-toast";
 import ConfirmModal from "../../components/common/ConfirmModal";
@@ -22,6 +22,7 @@ const ArtistManagement = () => {
     const [totalPages, setTotalPages] = useState(1);
     const [total, setTotal] = useState(0);
     const [pendingCount, setPendingCount] = useState(0);
+    const [approvedCount, setApprovedCount] = useState(0);
     const [confirmDelete, setConfirmDelete] = useState({ isOpen: false, artistId: null });
     const limit = 10;
 
@@ -56,9 +57,13 @@ const ArtistManagement = () => {
             }
 
             // Always fetch the latest pending count for the badge
-            const countRes = await artistService.getArtistRequests({ status: "pending", limit: 1 });
-            if (countRes.success && countRes.data) {
-                setPendingCount(countRes.data.total || 0);
+            const countResPending = await artistService.getArtistRequests({ status: "pending", limit: 1 });
+            if (countResPending.success && countResPending.data) {
+                setPendingCount(countResPending.data.total || 0);
+            }
+            const countResApproved = await artistService.getArtists({ limit: 1 });
+            if (countResApproved.success && countResApproved.data) {
+                setApprovedCount(countResApproved.data.total || 0);
             }
         } catch (error) {
             console.error("Failed to fetch artists", error);
@@ -169,61 +174,86 @@ const ArtistManagement = () => {
     return (
         <div className="space-y-6">
             <div>
-                <h2 className="text-2xl font-bold text-gray-800">🎤 Quản lý Nghệ sĩ</h2>
+                <h2 className="text-2xl font-bold text-gray-800">Quản lý Nghệ sĩ</h2>
                 <p className="text-sm text-gray-500 mt-1">Thêm, sửa, xóa thông tin nghệ sĩ hệ thống</p>
             </div>
 
-            <div className="flex space-x-4 border-b border-gray-200 mb-6">
-                <button
-                    onClick={() => {
-                        setActiveTab("approved");
-                        setPage(1);
-                    }}
-                    className={`pb-2 px-1 text-sm font-medium border-b-2 transition-colors ${activeTab === "approved" ? "border-[#1F7A54] text-[#1F7A54]" : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"}`}
-                >
-                    Danh sách Nghệ sĩ
-                </button>
-                <button
-                    onClick={() => {
-                        setActiveTab("pending");
-                        setPage(1);
-                    }}
-                    className={`pb-2 px-1 text-sm font-medium border-b-2 transition-colors flex items-center gap-1.5 ${activeTab === "pending" ? "border-[#1F7A54] text-[#1F7A54]" : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"}`}
-                >
-                    Yêu cầu chờ duyệt
-                    {pendingCount > 0 && (
-                        <span className="bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-5 text-center">
-                            {pendingCount > 99 ? "99+" : pendingCount}
-                        </span>
-                    )}
-                </button>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
+                    <div>
+                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Tổng nghệ sĩ</p>
+                        <h3 className="text-2xl font-black text-gray-800 mt-1">{approvedCount + pendingCount}</h3>
+                    </div>
+                    <div className="w-12 h-12 rounded-full bg-blue-50 flex items-center justify-center text-blue-600">
+                        <Users className="w-6 h-6" />
+                    </div>
+                </div>
+                <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
+                    <div>
+                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Chờ duyệt</p>
+                        <h3 className="text-2xl font-black text-gray-800 mt-1">{pendingCount}</h3>
+                    </div>
+                    <div className="w-12 h-12 rounded-full bg-amber-50 flex items-center justify-center text-amber-600">
+                        <FileText className="w-6 h-6" />
+                    </div>
+                </div>
             </div>
 
-            <div className="flex justify-between items-center mb-6">
-                <div className="relative max-w-md w-full">
-                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
-                    <input
-                        type="text"
-                        placeholder="Tìm kiếm nghệ sĩ..."
-                        className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1F7A54]"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                    />
-                </div>
-                {activeTab === "approved" && (
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+                <div className="flex gap-2 bg-gray-100 p-1 rounded-lg w-fit">
                     <button
                         onClick={() => {
-                            setEditingId(null);
-                            setFormData({ name: "", description: "", imageUrl: "" });
-                            setImageFile(null);
-                            setExistingImageUrl("");
-                            setShowForm(!showForm);
+                            setActiveTab("approved");
+                            setPage(1);
                         }}
-                        className="inline-flex items-center px-4 py-2 bg-[#1F7A54] text-white rounded-lg text-sm font-medium hover:bg-[#155d3e] transition-colors"
+                        className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${activeTab === "approved" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700 hover:bg-gray-200"}`}
                     >
-                        <Plus className="w-4 h-4 mr-2" /> {showForm && !editingId ? "Hủy thêm" : "Thêm nghệ sĩ mới"}
+                        Danh sách Nghệ sĩ
                     </button>
-                )}
+                    <button
+                        onClick={() => {
+                            setActiveTab("pending");
+                            setPage(1);
+                        }}
+                        className={`px-4 py-2 rounded-md text-sm font-medium transition-colors flex items-center gap-1.5 ${activeTab === "pending" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700 hover:border-gray-200"}`}
+                    >
+                        Yêu cầu chờ duyệt
+                        {pendingCount > 0 && (
+                            <span className="bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-5 text-center">
+                                {pendingCount > 99 ? "99+" : pendingCount}
+                            </span>
+                        )}
+                    </button>
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-3">
+                    <div className="relative">
+                        <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                            <Search className="text-gray-400 w-5 h-5" />
+                        </div>
+                        <input
+                            type="text"
+                            placeholder="Tìm kiếm nghệ sĩ..."
+                            className="w-full sm:w-72 pl-11 pr-4 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1F7A54]/20 focus:border-[#1F7A54] transition-all shadow-sm"
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                        />
+                    </div>
+                    {activeTab === "approved" && (
+                        <button
+                            onClick={() => {
+                                setEditingId(null);
+                                setFormData({ name: "", description: "", imageUrl: "" });
+                                setImageFile(null);
+                                setExistingImageUrl("");
+                                setShowForm(!showForm);
+                            }}
+                            className="inline-flex items-center justify-center px-4 py-2 bg-[#1F7A54] text-white rounded-xl text-sm font-medium hover:bg-[#155d3e] transition-colors shadow-sm"
+                        >
+                            <Plus className="w-4 h-4 mr-2" /> {showForm && !editingId ? "Hủy thêm" : "Thêm nghệ sĩ"}
+                        </button>
+                    )}
+                </div>
             </div>
 
             {showForm && (
@@ -374,48 +404,50 @@ const ArtistManagement = () => {
                     ))}
                 </div>
                 {artists.length === 0 && (
-                    <div className="p-8 text-center text-gray-500">Không tìm thấy nghệ sĩ nào.</div>
+                    <div className="p-16 flex flex-col items-center justify-center bg-white rounded-2xl border border-gray-100 shadow-sm mt-4 col-span-full w-full">
+                        <div className="w-20 h-20 bg-gray-50 rounded-full flex items-center justify-center border border-gray-100 mb-4">
+                            <Users className="w-10 h-10 text-gray-300" />
+                        </div>
+                        <p className="text-base font-bold text-gray-500">Không tìm thấy nghệ sĩ nào</p>
+                        <p className="text-sm text-gray-400 mt-1">Thử thay đổi từ khóa tìm kiếm của bạn.</p>
+                    </div>
                 )}
             </div>
 
-            {totalPages > 1 && (
-                <div className="flex items-center justify-between bg-white px-4 py-3 border border-gray-200 rounded-xl shadow-sm mt-6">
-                    <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
-                        <div>
-                            <p className="text-sm text-gray-700">
-                                Hiển thị <span className="font-medium">{(page - 1) * limit + 1}</span> đến{" "}
-                                <span className="font-medium">{Math.min(page * limit, total)}</span> trong số{" "}
-                                <span className="font-medium">{total}</span> nghệ sĩ
-                            </p>
-                        </div>
-                        <div>
-                            <nav
-                                className="relative z-0 inline-flex rounded-md shadow-sm -space-x-px"
-                                aria-label="Pagination"
-                            >
+            {total > 0 && (
+                <div className="flex items-center justify-between px-6 py-4 border border-gray-100 bg-white mt-6 rounded-2xl shadow-sm">
+                    <span className="text-sm text-gray-500">
+                        Hiển thị <span className="font-bold text-gray-900">{(page - 1) * limit + 1}</span> - <span className="font-bold text-gray-900">{Math.min(page * limit, total)}</span> trong <span className="font-bold text-gray-900">{total}</span> nghệ sĩ
+                    </span>
+                    
+                    <div className="flex items-center gap-2">
+                        <button
+                            onClick={() => setPage(p => Math.max(1, p - 1))}
+                            disabled={page === 1}
+                            className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        >
+                            <ChevronLeft className="w-4 h-4" />
+                        </button>
+                        
+                        <div className="flex items-center gap-1">
+                            {Array.from({ length: totalPages }).map((_, idx) => (
                                 <button
-                                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                                    disabled={page === 1}
-                                    className="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                                    key={idx}
+                                    onClick={() => setPage(idx + 1)}
+                                    className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${page === idx + 1 ? "bg-[#1F7A54] text-white" : "text-gray-600 hover:bg-gray-100"}`}
                                 >
-                                    <span className="sr-only">Previous</span>
-                                    <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+                                    {idx + 1}
                                 </button>
-
-                                <span className="relative inline-flex items-center px-4 py-2 border-y border-gray-300 bg-white text-sm font-medium text-gray-700">
-                                    Trang {page} / {totalPages}
-                                </span>
-
-                                <button
-                                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                                    disabled={page === totalPages}
-                                    className="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                                >
-                                    <span className="sr-only">Next</span>
-                                    <ChevronRight className="h-5 w-5" aria-hidden="true" />
-                                </button>
-                            </nav>
+                            ))}
                         </div>
+
+                        <button
+                            onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                            disabled={page === totalPages}
+                            className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        >
+                            <ChevronRight className="w-4 h-4" />
+                        </button>
                     </div>
                 </div>
             )}

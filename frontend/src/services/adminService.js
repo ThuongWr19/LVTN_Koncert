@@ -12,7 +12,7 @@ export const adminService = {
     },
 
     getUsers: async () => {
-        const response = await axiosInstance.get("/admin/users");
+        const response = await axiosInstance.get("/admin/users?limit=1000");
         return response.data;
     },
 
@@ -138,6 +138,26 @@ export const adminService = {
 
     getAuditLogs: async () => {
         const response = await axiosInstance.get("/admin/audit-logs");
+        return response.data;
+    },
+
+    getFinanceStats: async () => {
+        const response = await axiosInstance.get("/admin/finances/stats");
+        return response.data;
+    },
+
+    getWithdrawals: async (params) => {
+        const response = await axiosInstance.get("/admin/finances/withdrawals", { params });
+        return response.data;
+    },
+
+    approveWithdrawal: async (id) => {
+        const response = await axiosInstance.put(`/admin/finances/withdrawals/${id}/approve`);
+        return response.data;
+    },
+
+    rejectWithdrawal: async (id, adminNote) => {
+        const response = await axiosInstance.put(`/admin/finances/withdrawals/${id}/reject`, { adminNote });
         return response.data;
     },
 };

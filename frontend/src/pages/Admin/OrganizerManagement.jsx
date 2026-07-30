@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Building2, FileText, CheckCircle, XCircle, Search, Ban, X } from 'lucide-react';
+import { Building2, FileText, CheckCircle, XCircle, Search, Ban, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { adminService } from '../../services/adminService';
 
 const OrganizerManagementPage = () => {
@@ -7,6 +7,8 @@ const OrganizerManagementPage = () => {
     const [requests, setRequests] = useState([]);
     const [activeOrganizers, setActiveOrganizers] = useState([]);
     const [searchTerm, setSearchTerm] = useState('');
+    const [currentPage, setCurrentPage] = useState(1);
+    const ITEMS_PER_PAGE = 10;
 
     const [rejectModalOpen, setRejectModalOpen] = useState(false);
     const [suspendModalOpen, setSuspendModalOpen] = useState(false);
@@ -130,28 +132,76 @@ const OrganizerManagementPage = () => {
         }
     };
 
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchTerm]);
+
+    const filteredOrganizers = activeOrganizers.filter(org => org.name.toLowerCase().includes(searchTerm.toLowerCase()));
+    const totalPages = Math.ceil(filteredOrganizers.length / ITEMS_PER_PAGE);
+    const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+    const paginatedOrganizers = filteredOrganizers.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+
     return (
         <div className="space-y-6">
             <div>
-                <h2 className="text-2xl font-bold text-gray-800">🏢 Quản lý Ban tổ chức</h2>
+                <h2 className="text-2xl font-bold text-gray-800">Quản lý Ban tổ chức</h2>
                 <p className="text-sm text-gray-500 mt-1">Quản lý hồ sơ và hoạt động của các đối tác tổ chức sự kiện</p>
             </div>
 
-            <div className="flex border-b border-gray-200">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
+                    <div>
+                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Tổng tổ chức</p>
+                        <h3 className="text-2xl font-black text-gray-800 mt-1">{activeOrganizers.length}</h3>
+                    </div>
+                    <div className="w-12 h-12 rounded-full bg-blue-50 flex items-center justify-center text-blue-600">
+                        <Building2 className="w-6 h-6" />
+                    </div>
+                </div>
+                <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
+                    <div>
+                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Đang hoạt động</p>
+                        <h3 className="text-2xl font-black text-gray-800 mt-1">{activeOrganizers.filter(o => o.status === 'Active').length}</h3>
+                    </div>
+                    <div className="w-12 h-12 rounded-full bg-green-50 flex items-center justify-center text-green-600">
+                        <CheckCircle className="w-6 h-6" />
+                    </div>
+                </div>
+                <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
+                    <div>
+                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Chờ duyệt</p>
+                        <h3 className="text-2xl font-black text-gray-800 mt-1">{requests.length}</h3>
+                    </div>
+                    <div className="w-12 h-12 rounded-full bg-amber-50 flex items-center justify-center text-amber-600">
+                        <FileText className="w-6 h-6" />
+                    </div>
+                </div>
+                <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
+                    <div>
+                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Bị đình chỉ</p>
+                        <h3 className="text-2xl font-black text-gray-800 mt-1">{activeOrganizers.filter(o => o.status === 'Suspended').length}</h3>
+                    </div>
+                    <div className="w-12 h-12 rounded-full bg-red-50 flex items-center justify-center text-red-600">
+                        <Ban className="w-6 h-6" />
+                    </div>
+                </div>
+            </div>
+
+            <div className="flex gap-2 bg-gray-100 p-1 rounded-lg w-fit">
                 <button
                     onClick={() => setActiveTab('requests')}
-                    className={`px-6 py-3 text-sm font-medium transition-colors border-b-2 ${activeTab === 'requests' ? 'border-[#1F7A54] text-[#1F7A54]' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}
+                    className={`px-4 py-2 rounded-md text-sm font-medium transition-colors flex items-center gap-1.5 ${activeTab === 'requests' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-200'}`}
                 >
                     Yêu cầu xét duyệt
                     {requests.length > 0 && (
-                        <span className="ml-2 inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold leading-none text-red-100 bg-red-600 rounded-full">
-                            {requests.length}
+                        <span className="bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-5 text-center">
+                            {requests.length > 99 ? "99+" : requests.length}
                         </span>
                     )}
                 </button>
                 <button
                     onClick={() => setActiveTab('active')}
-                    className={`px-6 py-3 text-sm font-medium transition-colors border-b-2 ${activeTab === 'active' ? 'border-[#1F7A54] text-[#1F7A54]' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}
+                    className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${activeTab === 'active' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-200'}`}
                 >
                     Tổ chức hoạt động
                 </button>
@@ -206,8 +256,14 @@ const OrganizerManagementPage = () => {
                                 ))}
                                 {requests.length === 0 && (
                                     <tr>
-                                        <td colSpan="5" className="px-6 py-8 text-center text-gray-500">
-                                            Không có yêu cầu xét duyệt nào.
+                                        <td colSpan="5" className="px-6 py-16 text-center">
+                                            <div className="flex flex-col items-center justify-center space-y-3">
+                                                <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center border border-gray-100">
+                                                    <Building2 className="w-8 h-8 text-gray-300" />
+                                                </div>
+                                                <p className="text-sm font-bold text-gray-500">Không có yêu cầu xét duyệt nào</p>
+                                                <p className="text-xs text-gray-400">Các yêu cầu từ Ban tổ chức sẽ hiển thị tại đây.</p>
+                                            </div>
                                         </td>
                                     </tr>
                                 )}
@@ -220,11 +276,13 @@ const OrganizerManagementPage = () => {
             {activeTab === 'active' && (
                 <div className="space-y-4">
                     <div className="relative max-w-md">
-                        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                        <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                            <Search className="text-gray-400 w-5 h-5" />
+                        </div>
                         <input
                             type="text"
                             placeholder="Tìm kiếm tổ chức..."
-                            className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1F7A54]"
+                            className="w-full pl-11 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1F7A54]/20 focus:border-[#1F7A54] transition-all shadow-sm"
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                         />
@@ -243,9 +301,7 @@ const OrganizerManagementPage = () => {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {activeOrganizers
-                                        .filter(org => org.name.toLowerCase().includes(searchTerm.toLowerCase()))
-                                        .map((org) => (
+                                    {paginatedOrganizers.map((org) => (
                                             <tr key={org.id || org._id} className="border-b border-gray-100 last:border-0 hover:bg-gray-50 transition-colors">
                                                 <td className="px-6 py-4 font-medium text-gray-800">{org.name}</td>
                                                 <td className="px-6 py-4 text-gray-600">{org.taxId}</td>
@@ -275,9 +331,60 @@ const OrganizerManagementPage = () => {
                                                 </td>
                                             </tr>
                                         ))}
+                                    {filteredOrganizers.length === 0 && (
+                                        <tr>
+                                            <td colSpan="6" className="px-6 py-16 text-center">
+                                                <div className="flex flex-col items-center justify-center space-y-3">
+                                                    <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center border border-gray-100">
+                                                        <Search className="w-8 h-8 text-gray-300" />
+                                                    </div>
+                                                    <p className="text-sm font-bold text-gray-500">Không tìm thấy tổ chức nào</p>
+                                                    <p className="text-xs text-gray-400">Thử thay đổi từ khóa tìm kiếm của bạn.</p>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    )}
                                 </tbody>
                             </table>
                         </div>
+
+                        {filteredOrganizers.length > 0 && (
+                            <div className="flex items-center justify-between px-6 py-4 border-t border-gray-100 bg-white">
+                                <span className="text-sm text-gray-500">
+                                    Hiển thị <span className="font-bold text-gray-900">{startIndex + 1}</span> - <span className="font-bold text-gray-900">{Math.min(startIndex + ITEMS_PER_PAGE, filteredOrganizers.length)}</span> trong <span className="font-bold text-gray-900">{filteredOrganizers.length}</span> tổ chức
+                                </span>
+                                
+                                <div className="flex items-center gap-2">
+                                    <button
+                                        onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                                        disabled={currentPage === 1}
+                                        className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                    >
+                                        <ChevronLeft className="w-4 h-4" />
+                                    </button>
+                                    
+                                    <div className="flex items-center gap-1">
+                                        {Array.from({ length: totalPages }).map((_, idx) => (
+                                            <button
+                                                key={idx}
+                                                onClick={() => setCurrentPage(idx + 1)}
+                                                className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${currentPage === idx + 1 ? "bg-[#1F7A54] text-white" : "text-gray-600 hover:bg-gray-100"}`}
+                                            >
+                                                {idx + 1}
+                                            </button>
+                                        ))}
+                                    </div>
+
+                                    <button
+                                        onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                                        disabled={currentPage === totalPages}
+                                        className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                    >
+                                        <ChevronRight className="w-4 h-4" />
+                                    </button>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 </div>
             )}

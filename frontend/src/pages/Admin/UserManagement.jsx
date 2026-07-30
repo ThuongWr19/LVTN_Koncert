@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Search, Lock, Unlock, X, Eye, UsersRound } from "lucide-react";
+import { Search, Lock, Unlock, X, Eye, UsersRound, ChevronLeft, ChevronRight } from "lucide-react";
 import { adminService } from "../../services/adminService";
 import { formatDate } from "../../utils/formatters";
 import { DEFAULT_AVATAR } from "../../utils/constants";
@@ -15,6 +15,7 @@ const ACTION_LABELS = {
     register: "Đăng ký tài khoản",
     buy_ticket: "Mua vé",
     cancel_order: "Hủy đơn hàng",
+    cancel_event: "Hủy sự kiện",
     resale_ticket: "Bán lại vé",
     update_profile: "Cập nhật hồ sơ",
     lock_user: "Khóa tài khoản",
@@ -22,8 +23,52 @@ const ACTION_LABELS = {
     approve_org: "Duyệt tổ chức",
     reject_org: "Từ chối tổ chức",
     request_org: "Gửi yêu cầu mở tổ chức",
-    gift_ticket: "Tặng vé"
+    gift_ticket: "Tặng vé",
+    approve_event: "Duyệt sự kiện",
+    update_system_settings: "Cập nhật cấu hình hệ thống"
 };
+
+const renderActivityDetails = (act) => {
+    if (typeof act.details === 'object' && act.details !== null) {
+        return (
+            <div className="mt-2 space-y-2 bg-white p-3 rounded-lg border border-gray-100 shadow-sm">
+                {Object.entries(act.details).map(([key, value]) => {
+                    let displayValue;
+                    if (typeof value === 'object' && value !== null) {
+                        displayValue = (
+                            <span className="text-gray-600 bg-gray-50 px-2 py-1 rounded text-xs break-all border border-gray-200 block mt-1">
+                                {JSON.stringify(value)}
+                            </span>
+                        );
+                    } else if (typeof value === 'boolean') {
+                        displayValue = (
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider inline-block ${value ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                                {value ? "Bật" : "Tắt"}
+                            </span>
+                        );
+                    } else {
+                        displayValue = (
+                            <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 text-xs font-semibold border border-blue-100 inline-block">
+                                {String(value)}
+                            </span>
+                        );
+                    }
+                    return (
+                        <div key={key} className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 text-xs">
+                            <span className="font-bold text-gray-600 capitalize flex items-center gap-1.5 min-w-[100px]">
+                                <span className="w-1 h-1 rounded-full bg-emerald-400"></span>
+                                {key.replace(/_/g, ' ')}
+                            </span>
+                            {displayValue}
+                        </div>
+                    );
+                })}
+            </div>
+        );
+    }
+    return <p className="text-xs text-gray-500 mt-1">{act.details || act.reason || "Không có chi tiết"}</p>;
+};
+
 const UserManagementPage = () => {
     
     const [users, setUsers] = useState([]);
@@ -40,6 +85,9 @@ const UserManagementPage = () => {
     const [detailModalOpen, setDetailModalOpen] = useState(false);
     const [selectedUserDetails, setSelectedUserDetails] = useState(null);
     const [isLoadingDetails, setIsLoadingDetails] = useState(false); 
+    
+    const [currentPage, setCurrentPage] = useState(1);
+    const USERS_PER_PAGE = 10;
 
 	useEffect(() => {
         const fetchUsers = async () => {
@@ -121,13 +169,21 @@ const UserManagementPage = () => {
         }
     };
 
-     const filteredUsers = users.filter((user) => {
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchTerm, roleFilter, statusFilter]);
+
+    const filteredUsers = users.filter((user) => {
         const matchesSearch = user.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
                               user.email.toLowerCase().includes(searchTerm.toLowerCase());
         const matchesRole = roleFilter === "All" || user.role === roleFilter;
         const matchesStatus = statusFilter === "All" || user.status === statusFilter;
         return matchesSearch && matchesRole && matchesStatus;
     });
+
+    const totalPages = Math.ceil(filteredUsers.length / USERS_PER_PAGE);
+    const startIndex = (currentPage - 1) * USERS_PER_PAGE;
+    const paginatedUsers = filteredUsers.slice(startIndex, startIndex + USERS_PER_PAGE);
 
     return (
         <div className="space-y-6">
@@ -191,7 +247,7 @@ const UserManagementPage = () => {
                         </tr> 
                     </thead>
                     <tbody className="divide-y devide-gray-100">
-                        {filteredUsers.map((user) => (
+                        {paginatedUsers.map((user) => (
                             <tr key={user.id} className="border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors">
                                 <td className="px-6 py-4">
                                     <div className="flex items-center gap-3">
@@ -243,7 +299,7 @@ const UserManagementPage = () => {
                             </tr>
                         ))}
 
-                        {filteredUsers.length === 0 && (
+                        {paginatedUsers.length === 0 && (
                                 <tr>
                                     <td colSpan="6" className="px-6 py-12 text-center text-gray-500">
                                         Không tìm thấy người dùng nào phù hợp với bộ lọc hiện tại.
@@ -253,6 +309,43 @@ const UserManagementPage = () => {
                     </tbody>
                 </table>
                 </div>
+
+                {totalPages > 1 && (
+                    <div className="flex items-center justify-between px-6 py-4 border-t border-gray-100 bg-gray-50/50">
+                        <div className="text-sm text-gray-500 font-medium">
+                            Hiển thị <span className="text-gray-900">{startIndex + 1}</span> đến <span className="text-gray-900">{Math.min(startIndex + USERS_PER_PAGE, filteredUsers.length)}</span> trong tổng số <span className="text-gray-900">{filteredUsers.length}</span> kết quả
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <button
+                                onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                                disabled={currentPage === 1}
+                                className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                            >
+                                <ChevronLeft className="w-4 h-4" />
+                            </button>
+                            
+                            <div className="flex items-center gap-1">
+                                {Array.from({ length: totalPages }).map((_, idx) => (
+                                    <button
+                                        key={idx}
+                                        onClick={() => setCurrentPage(idx + 1)}
+                                        className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${currentPage === idx + 1 ? "bg-[#1F7A54] text-white" : "text-gray-600 hover:bg-gray-100"}`}
+                                    >
+                                        {idx + 1}
+                                    </button>
+                                ))}
+                            </div>
+
+                            <button
+                                onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                                disabled={currentPage === totalPages}
+                                className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                            >
+                                <ChevronRight className="w-4 h-4" />
+                            </button>
+                        </div>
+                    </div>
+                )}
             </div>
             {lockModalOpen && (
                 <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 animate-in fade-in">
@@ -421,7 +514,7 @@ const UserManagementPage = () => {
                                                         <div className="flex items-center justify-between mb-1">
                                                             <span className="font-bold text-sm text-gray-800">{ACTION_LABELS[act.action] || act.action}</span>
                                                         </div>
-                                                        <p className="text-xs text-gray-500">{act.details || act.reason || "Không có chi tiết"}</p>
+                                                        {renderActivityDetails(act)}
                                                         <span className="text-[10px] font-medium text-gray-400 mt-2 block">
                                                             {new Date(act.created_at).toLocaleString("vi-VN")}
                                                         </span>

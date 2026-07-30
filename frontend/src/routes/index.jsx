@@ -21,6 +21,7 @@ import PlatformFeesPage from "../pages/Admin/SystemSettings/PlatformFees";
 import SystemSettingsPage from "../pages/Admin/SystemSettings/SystemSettings";
 import AuditLogsPage from "../pages/Admin/AuditLogs";
 import ArtistManagement from "../pages/Admin/ArtistManagement";
+import FinanceManagement from "../pages/Admin/FinanceManagement";
 import OrganizerLayout from "../components/layout/OrganizerLayout";
 import OrgDashboardPage from "../pages/Organizer/DashboardPage";
 import EventsPage from "../pages/Organizer/EventsPage";
@@ -45,10 +46,12 @@ import CheckoutPage from "../pages/Checkout/CheckoutPage.jsx";
 import PaymentSuccess from "../pages/Checkout/PaymentSuccess.jsx";
 import ArtistsOrganizersPage from "../pages/Artist/ArtistsOrganizersPage.jsx";
 import ResaleMartketPage from "../pages/Resale/ResaleMartketPage.jsx";
+import MaintenancePage from "../pages/Maintenance/MaintenancePage.jsx";
 
 export default function AppRoutes() {
     return (
         <Routes>
+            <Route path="/maintenance" element={<MaintenancePage />} />
             {/* Public routes */}
             <Route element={<PublicRoute />}>
                 <Route element={<AuthLayout />}>
@@ -87,11 +90,12 @@ export default function AppRoutes() {
                     <Route path="organizers" element={<OrganizerManagementPage />} />
                     <Route path="events" element={<EventApprovalPage />} />
                     <Route path="artists" element={<ArtistManagement />} />
-                    <Route path="venues" element={<VenueCategoryPage />} />
-                    <Route path="fees" element={<PlatformFeesPage />} />
-                    <Route path="settings" element={<SystemSettingsPage />} />
+                    <Route path="venue-category" element={<VenueCategoryPage />} />
+                    <Route path="system-settings" element={<SystemSettingsPage />} />
                     <Route path="audit-logs" element={<AuditLogsPage />} />
-                    <Route path="venues/:venueId/seatmap" element={<SeatmapDesigner />} />
+                    <Route path="platform-fees" element={<PlatformFeesPage />} />
+                    <Route path="finance" element={<FinanceManagement />} />
+                    <Route path="seatmap/:venueId" element={<SeatmapDesigner />} />
                 </Route>
             </Route>
 

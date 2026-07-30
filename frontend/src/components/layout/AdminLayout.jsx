@@ -12,6 +12,10 @@ import {
     MapPin,
     Activity,
     User,
+    UserCircle,
+    UserCog,
+    UserX,
+    Banknote,
 } from "lucide-react";
 import { useDispatch } from "react-redux";
 import { logout } from "../../store/slices/authSlice";
@@ -141,6 +145,83 @@ const AdminLayout = () => {
                                     
                                     <CheckSquare className={`w-5 h-5 mr-3 transition-colors ${isActive ? "text-emerald-600" : "text-gray-400 group-hover:text-gray-600"}`} strokeWidth={isActive ? 2.5 : 2} />
                                     Sự kiện
+                                </>
+                            )}
+                        </NavLink>
+                         <NavLink
+                            to="/admin/artists"
+                            className={({ isActive }) => `flex items-center px-4 py-3 rounded-xl text-sm font-semibold transition-all duration-200 group relative ${isActive ? "bg-emerald-50/80 text-emerald-700" : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"}`}
+                        >
+                            {({ isActive }) => (
+                                <>
+                                    {isActive && <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-emerald-500 rounded-r-full shadow-[0_0_8px_rgba(16,185,129,0.5)]"></span>}
+                                    <Users className={`w-5 h-5 mr-3 transition-colors ${isActive ? "text-emerald-600" : "text-gray-400 group-hover:text-gray-600"}`} strokeWidth={isActive ? 2.5 : 2} />
+                                    Nghệ sĩ
+                                </>
+                            )}
+                        </NavLink>
+                        <NavLink
+                            to="/admin/venue-category"
+                            className={({ isActive }) => `flex items-center px-4 py-3 rounded-xl text-sm font-semibold transition-all duration-200 group relative ${isActive ? "bg-emerald-50/80 text-emerald-700" : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"}`}
+                        >
+                            {({ isActive }) => (
+                                <>
+                                    {isActive && <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-emerald-500 rounded-r-full shadow-[0_0_8px_rgba(16,185,129,0.5)]"></span>}
+                                    <MapPin className={`w-5 h-5 mr-3 transition-colors ${isActive ? "text-emerald-600" : "text-gray-400 group-hover:text-gray-600"}`} strokeWidth={isActive ? 2.5 : 2} />
+                                    Địa điểm
+                                </>
+                            )}
+                        </NavLink>
+                        
+                        <div className="pt-4 pb-1">
+                            <p className="px-4 text-[11px] font-bold text-gray-400 uppercase tracking-wider">Cấu hình & Báo cáo</p>
+                        </div>
+                        
+                        <NavLink
+                            to="/admin/platform-fees"
+                            className={({ isActive }) => `flex items-center px-4 py-3 rounded-xl text-sm font-semibold transition-all duration-200 group relative ${isActive ? "bg-emerald-50/80 text-emerald-700" : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"}`}
+                        >
+                            {({ isActive }) => (
+                                <>
+                                    {isActive && <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-emerald-500 rounded-r-full shadow-[0_0_8px_rgba(16,185,129,0.5)]"></span>}
+                                    <DollarSign className={`w-5 h-5 mr-3 transition-colors ${isActive ? "text-emerald-600" : "text-gray-400 group-hover:text-gray-600"}`} strokeWidth={isActive ? 2.5 : 2} />
+                                    Phí nền tảng
+                                </>
+                            )}
+                        </NavLink>
+                        <NavLink
+                            to="/admin/audit-logs"
+                            className={({ isActive }) => `flex items-center px-4 py-3 rounded-xl text-sm font-semibold transition-all duration-200 group relative ${isActive ? "bg-emerald-50/80 text-emerald-700" : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"}`}
+                        >
+                            {({ isActive }) => (
+                                <>
+                                    {isActive && <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-emerald-500 rounded-r-full shadow-[0_0_8px_rgba(16,185,129,0.5)]"></span>}
+                                    <Activity className={`w-5 h-5 mr-3 transition-colors ${isActive ? "text-emerald-600" : "text-gray-400 group-hover:text-gray-600"}`} strokeWidth={isActive ? 2.5 : 2} />
+                                    Nhật ký hệ thống
+                                </>
+                            )}
+                        </NavLink>
+                        <NavLink
+                            to="/admin/finance"
+                            className={({ isActive }) => `flex items-center px-4 py-3 rounded-xl text-sm font-semibold transition-all duration-200 group relative ${isActive ? "bg-emerald-50/80 text-emerald-700" : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"}`}
+                        >
+                            {({ isActive }) => (
+                                <>
+                                    {isActive && <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-emerald-500 rounded-r-full shadow-[0_0_8px_rgba(16,185,129,0.5)]"></span>}
+                                    <Banknote className={`w-5 h-5 mr-3 transition-colors ${isActive ? "text-emerald-600" : "text-gray-400 group-hover:text-gray-600"}`} strokeWidth={isActive ? 2.5 : 2} />
+                                    Quản lý tài chính
+                                </>
+                            )}
+                        </NavLink>
+                        <NavLink
+                            to="/admin/system-settings"
+                            className={({ isActive }) => `flex items-center px-4 py-3 rounded-xl text-sm font-semibold transition-all duration-200 group relative ${isActive ? "bg-emerald-50/80 text-emerald-700" : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"}`}
+                        >
+                            {({ isActive }) => (
+                                <>
+                                    {isActive && <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-emerald-500 rounded-r-full shadow-[0_0_8px_rgba(16,185,129,0.5)]"></span>}
+                                    <Settings className={`w-5 h-5 mr-3 transition-colors ${isActive ? "text-emerald-600" : "text-gray-400 group-hover:text-gray-600"}`} strokeWidth={isActive ? 2.5 : 2} />
+                                    Cài đặt
                                 </>
                             )}
                         </NavLink>

@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from "react";
-import { Search, ChevronDown, ChevronUp, AlertCircle, Info, AlertTriangle } from "lucide-react";
+import React, { useState, useEffect, useMemo } from "react";
+import { Search, ChevronDown, ChevronUp, AlertCircle, Info, AlertTriangle, Activity, ShieldAlert, FileText, ChevronLeft, ChevronRight } from "lucide-react";
 import { adminService } from "../../services/adminService";
 import { formatDateTime } from "../../utils/formatters";
 
@@ -8,6 +8,8 @@ const AuditLogsPage = () => {
     const [searchTerm, setSearchTerm] = useState("");
     const [severityFilter, setSeverityFilter] = useState("All");
     const [expandedLogId, setExpandedLogId] = useState(null);
+    const [currentPage, setCurrentPage] = useState(1);
+    const itemsPerPage = 10;
 
     useEffect(() => {
         const fetchLogs = async () => {
@@ -41,13 +43,36 @@ const AuditLogsPage = () => {
         fetchLogs();
     }, []);
 
-    const filteredLogs = logs.filter((log) => {
-        const matchesSearch =
-            log.actor.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            log.action.toLowerCase().includes(searchTerm.toLowerCase());
-        const matchesSeverity = severityFilter === "All" || log.severity === severityFilter;
-        return matchesSearch && matchesSeverity;
-    });
+    const filteredLogs = useMemo(() => {
+        return logs.filter((log) => {
+            const matchesSearch =
+                log.actor.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                log.action.toLowerCase().includes(searchTerm.toLowerCase());
+            const matchesSeverity = severityFilter === "All" || log.severity === severityFilter;
+            return matchesSearch && matchesSeverity;
+        });
+    }, [logs, searchTerm, severityFilter]);
+
+    // Pagination
+    const totalPages = Math.ceil(filteredLogs.length / itemsPerPage);
+    const currentLogs = filteredLogs.slice(
+        (currentPage - 1) * itemsPerPage,
+        currentPage * itemsPerPage
+    );
+
+    // Stats
+    const stats = useMemo(() => {
+        return {
+            total: logs.length,
+            warning: logs.filter(l => l.severity === "Warning").length,
+            critical: logs.filter(l => l.severity === "Critical").length
+        };
+    }, [logs]);
+
+    // Reset pagination when filters change
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchTerm, severityFilter]);
 
     const toggleExpand = (id) => {
         if (expandedLogId === id) {
@@ -57,27 +82,27 @@ const AuditLogsPage = () => {
         }
     };
 
-    const getSeverityStyles = (severity) => {
+    const getSeverityBadge = (severity) => {
         switch (severity) {
             case "Info":
-                return "text-blue-600 bg-blue-50/30";
+                return "text-blue-700 bg-blue-50 border border-blue-200";
             case "Warning":
-                return "text-orange-600 bg-orange-50/50";
+                return "text-orange-700 bg-orange-50 border border-orange-200";
             case "Critical":
-                return "text-white bg-red-600 hover:bg-red-700";
+                return "text-red-700 bg-red-50 border border-red-200";
             default:
-                return "text-gray-700";
+                return "text-gray-700 bg-gray-50 border border-gray-200";
         }
     };
 
     const getSeverityIcon = (severity) => {
         switch (severity) {
             case "Info":
-                return <Info className="w-4 h-4 mr-2" />;
+                return <Info className="w-3.5 h-3.5 mr-1.5" />;
             case "Warning":
-                return <AlertTriangle className="w-4 h-4 mr-2" />;
+                return <AlertTriangle className="w-3.5 h-3.5 mr-1.5" />;
             case "Critical":
-                return <AlertCircle className="w-4 h-4 mr-2" />;
+                return <AlertCircle className="w-3.5 h-3.5 mr-1.5" />;
             default:
                 return null;
         }
@@ -86,98 +111,180 @@ const AuditLogsPage = () => {
     return (
         <div className="space-y-6">
             <div>
-                <h2 className="text-2xl font-bold text-gray-800">📜 Nhật ký hoạt động</h2>
+                <h2 className="text-2xl font-bold text-gray-800">Nhật ký hệ thống (Audit Logs)</h2>
                 <p className="text-sm text-gray-500 mt-1">
-                    Truy vết lịch sử thao tác của các quản trị viên trên hệ thống
+                    Truy vết và giám sát lịch sử thao tác của các quản trị viên trên hệ thống
                 </p>
             </div>
 
-            <div className="flex flex-col md:flex-row gap-4 bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
-                <div className="flex-1 relative">
+            {/* Summary Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
+                    <div>
+                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Tổng số Log</p>
+                        <h3 className="text-2xl font-black text-gray-800 mt-1">{stats.total}</h3>
+                    </div>
+                    <div className="w-12 h-12 rounded-full bg-blue-50 flex items-center justify-center text-blue-600">
+                        <Activity className="w-6 h-6" />
+                    </div>
+                </div>
+                <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
+                    <div>
+                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Cảnh báo (Warning)</p>
+                        <h3 className="text-2xl font-black text-orange-600 mt-1">{stats.warning}</h3>
+                    </div>
+                    <div className="w-12 h-12 rounded-full bg-orange-50 flex items-center justify-center text-orange-600">
+                        <AlertTriangle className="w-6 h-6" />
+                    </div>
+                </div>
+                <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
+                    <div>
+                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Nghiêm trọng (Critical)</p>
+                        <h3 className="text-2xl font-black text-red-600 mt-1">{stats.critical}</h3>
+                    </div>
+                    <div className="w-12 h-12 rounded-full bg-red-50 flex items-center justify-center text-red-600">
+                        <ShieldAlert className="w-6 h-6" />
+                    </div>
+                </div>
+            </div>
+
+            {/* Filters & Search */}
+            <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm flex flex-col md:flex-row gap-4 justify-between items-center">
+                <div className="flex bg-gray-100/50 p-1 rounded-xl w-full md:w-auto overflow-x-auto">
+                    {["All", "Info", "Warning", "Critical"].map((filter) => (
+                        <button
+                            key={filter}
+                            onClick={() => setSeverityFilter(filter)}
+                            className={`px-6 py-2 rounded-lg text-sm font-semibold transition-all whitespace-nowrap ${
+                                severityFilter === filter
+                                    ? "bg-white text-[#1F7A54] shadow-sm"
+                                    : "text-gray-500 hover:text-gray-700 hover:bg-gray-200/50"
+                            }`}
+                        >
+                            {filter === "All" ? "Tất cả" : filter}
+                        </button>
+                    ))}
+                </div>
+
+                <div className="relative w-full md:w-80">
                     <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
                     <input
                         type="text"
-                        placeholder="Tìm kiếm theo người thực hiện, hành động..."
-                        className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1F7A54]"
+                        placeholder="Tìm kiếm hành động, admin..."
+                        className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1F7A54]/20 focus:border-[#1F7A54] transition-all text-sm"
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                     />
                 </div>
-                <div className="flex gap-4">
-                    <select
-                        className="border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-[#1F7A54]"
-                        value={severityFilter}
-                        onChange={(e) => setSeverityFilter(e.target.value)}
-                    >
-                        <option value="All">Tất cả mức độ</option>
-                        <option value="Info">Thông tin (Info)</option>
-                        <option value="Warning">Cảnh báo (Warning)</option>
-                        <option value="Critical">Nghiêm trọng (Critical)</option>
-                    </select>
-                </div>
             </div>
 
-            <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+            {/* Table */}
+            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
                 <div className="overflow-x-auto">
-                    <table className="w-full text-sm text-left border-collapse">
-                        <thead className="bg-gray-50 text-gray-600 font-medium border-b border-gray-200">
+                    <table className="w-full text-sm text-left">
+                        <thead className="bg-gray-50/50 text-gray-500 font-medium border-b border-gray-100">
                             <tr>
                                 <th className="px-6 py-4 w-48">Thời gian</th>
                                 <th className="px-6 py-4">Người thực hiện</th>
                                 <th className="px-6 py-4">Hành động</th>
-                                <th className="px-6 py-4 w-32 text-center">Mức độ</th>
-                                <th className="px-6 py-4 w-24 text-right">Chi tiết</th>
+                                <th className="px-6 py-4 text-center">Mức độ</th>
+                                <th className="px-6 py-4 text-right">Chi tiết</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {filteredLogs.map((log) => (
+                            {currentLogs.map((log) => (
                                 <React.Fragment key={log.id}>
-                                    <tr
-                                        className={`border-b border-gray-100 transition-colors ${getSeverityStyles(log.severity)}`}
-                                    >
-                                        <td className="px-6 py-4 font-mono text-xs">{log.timestamp}</td>
-                                        <td className="px-6 py-4 font-medium">{log.actor}</td>
-                                        <td className="px-6 py-4">{log.action}</td>
+                                    <tr className="border-b border-gray-50 hover:bg-gray-50/50 transition-colors">
+                                        <td className="px-6 py-4">
+                                            <span className="inline-flex items-center text-xs font-mono text-gray-500 bg-gray-100 px-2 py-1 rounded-md">
+                                                {log.timestamp}
+                                            </span>
+                                        </td>
+                                        <td className="px-6 py-4 font-semibold text-gray-800">
+                                            {log.actor}
+                                        </td>
+                                        <td className="px-6 py-4 text-gray-600">
+                                            {log.action}
+                                        </td>
                                         <td className="px-6 py-4 text-center">
-                                            <div className="flex items-center justify-center font-semibold">
+                                            <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold ${getSeverityBadge(log.severity)}`}>
                                                 {getSeverityIcon(log.severity)}
                                                 {log.severity}
-                                            </div>
+                                            </span>
                                         </td>
                                         <td className="px-6 py-4 text-right">
                                             <button
                                                 onClick={() => toggleExpand(log.id)}
-                                                className={`p-1.5 rounded-md transition-colors ${log.severity === "Critical" ? "hover:bg-red-800" : "hover:bg-gray-200"}`}
+                                                className="p-2 hover:bg-gray-200 rounded-lg transition-colors text-gray-500"
                                             >
                                                 {expandedLogId === log.id ? (
-                                                    <ChevronUp className="w-5 h-5" />
+                                                    <ChevronUp className="w-4 h-4" />
                                                 ) : (
-                                                    <ChevronDown className="w-5 h-5" />
+                                                    <ChevronDown className="w-4 h-4" />
                                                 )}
                                             </button>
                                         </td>
                                     </tr>
                                     {expandedLogId === log.id && (
-                                        <tr className="bg-gray-50 border-b border-gray-200">
-                                            <td colSpan="5" className="px-6 py-4">
-                                                <div className="bg-gray-900 rounded-lg p-4 font-mono text-xs text-green-400 overflow-x-auto">
-                                                    <pre>{JSON.stringify(log.details, null, 2)}</pre>
+                                        <tr className="bg-[#0D1117] border-b border-gray-100">
+                                            <td colSpan="5" className="p-0">
+                                                <div className="p-6">
+                                                    <div className="flex items-center gap-2 mb-3 text-gray-400">
+                                                        <FileText className="w-4 h-4" />
+                                                        <span className="text-xs font-bold uppercase tracking-wider">Payload Details</span>
+                                                    </div>
+                                                    <pre className="font-mono text-xs text-green-400 overflow-x-auto bg-black/50 p-4 rounded-xl border border-gray-800">
+                                                        {JSON.stringify(log.details, null, 2)}
+                                                    </pre>
                                                 </div>
                                             </td>
                                         </tr>
                                     )}
                                 </React.Fragment>
                             ))}
-                            {filteredLogs.length === 0 && (
+                            {currentLogs.length === 0 && (
                                 <tr>
-                                    <td colSpan="5" className="px-6 py-8 text-center text-gray-500">
-                                        Không tìm thấy nhật ký nào phù hợp.
+                                    <td colSpan="5" className="px-6 py-12 text-center">
+                                        <div className="flex flex-col items-center justify-center">
+                                            <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mb-4">
+                                                <Search className="w-8 h-8 text-gray-300" />
+                                            </div>
+                                            <p className="text-gray-500 font-medium">Không tìm thấy nhật ký nào.</p>
+                                        </div>
                                     </td>
                                 </tr>
                             )}
                         </tbody>
                     </table>
                 </div>
+                
+                {/* Pagination */}
+                {totalPages > 1 && (
+                    <div className="px-6 py-4 border-t border-gray-100 bg-white flex items-center justify-between">
+                        <span className="text-sm text-gray-500">
+                            Hiển thị <span className="font-semibold text-gray-800">{(currentPage - 1) * itemsPerPage + 1}</span> - <span className="font-semibold text-gray-800">{Math.min(currentPage * itemsPerPage, filteredLogs.length)}</span> trong số <span className="font-semibold text-gray-800">{filteredLogs.length}</span> kết quả
+                        </span>
+                        <div className="flex gap-2">
+                            <button
+                                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                                disabled={currentPage === 1}
+                                className="p-2 border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-gray-600"
+                            >
+                                <ChevronLeft className="w-5 h-5" />
+                            </button>
+                            <div className="flex items-center px-4 font-medium text-sm text-gray-700 bg-gray-50 rounded-lg border border-gray-100">
+                                Trang {currentPage} / {totalPages}
+                            </div>
+                            <button
+                                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                                disabled={currentPage === totalPages}
+                                className="p-2 border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-gray-600"
+                            >
+                                <ChevronRight className="w-5 h-5" />
+                            </button>
+                        </div>
+                    </div>
+                )}
             </div>
         </div>
     );
