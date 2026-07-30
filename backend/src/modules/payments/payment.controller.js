@@ -5,6 +5,7 @@ import { OrderItem } from "../orders/orderItem.model.js";
 import { Ticket, TicketTransfer, TicketHistory } from "../tickets/ticket.model.js";
 import { TicketType } from "../events/event.model.js";
 import { User, WalletTransaction } from "../users/user.model.js";
+import { AuditLog } from "../admin/admin.model.js";
 import QRCode from "qrcode";
 
 const SECRET_KEY = process.env.SEPAY_WEBHOOK_SECRET;
@@ -173,8 +174,25 @@ export const sepayWebhook = async (req, res) => {
             description: `Tiền thu được từ việc bán lại vé ${ticket.ticketCode}`,
             referenceId: order._id,
         });
+
+        await AuditLog.create({
+            actor_id: order.buyerId,
+            action: "buy_ticket",
+            target_type: "ResaleOrder",
+            target_id: order._id,
+            severity: "info",
+            reason: `Mua vé sang tay thành công qua hệ thống`
+        });
     } else {
         await generateTicketsForOrder(order);
+        await AuditLog.create({
+            actor_id: order.userId,
+            action: "buy_ticket",
+            target_type: "Order",
+            target_id: order._id,
+            severity: "info",
+            reason: `Thanh toán thành công đơn mua vé mới`
+        });
     }
 
     return res.status(200).json({ success: true });

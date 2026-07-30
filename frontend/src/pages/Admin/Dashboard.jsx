@@ -1,54 +1,109 @@
 import { useState, useEffect } from "react";
-import { Users, CheckSquare, Clock, XCircle, FileText } from "lucide-react";
+import { Users, CheckSquare, Clock, FileText, Calendar, ArrowUpRight, ArrowDownRight, Activity, DollarSign } from "lucide-react";
+import { PieChart, Pie, Cell, Tooltip as RechartsTooltip, ResponsiveContainer, Line, XAxis, YAxis, CartesianGrid, Area, ComposedChart } from "recharts";
 import { useNavigate } from "react-router-dom";
+
 import { adminService } from "../../services/adminService";
-import artistService from "../../services/artistService";
-import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { formatDate } from "../../utils/formatters";
+import { DEFAULT_AVATAR } from "../../utils/constants";
+
+const StatCard = ({ title, value, icon: Icon, trend, trendUp, onClick, colorClass, bgClass, isLoading }) => (
+    <div 
+        onClick={onClick}
+        className={`relative overflow-hidden bg-white p-6 rounded-2xl border border-gray-100 shadow-sm transition-all duration-300 hover:shadow-md hover:-translate-y-1 ${onClick ? 'cursor-pointer' : ''} group`}
+    >
+        <div className={`absolute -right-6 -top-6 w-24 h-24 rounded-full opacity-10 transition-transform duration-500 group-hover:scale-150 ${bgClass}`} />
+        <div className="relative z-10">
+            <div className="flex items-center justify-between mb-4">
+                <div className={`p-3 rounded-xl ${bgClass} ${colorClass}`}>
+                    <Icon strokeWidth={2.5} size={22} />
+                </div>
+                {trend && (
+                    <div className={`flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full ${trendUp ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-600'}`}>
+                        {trendUp ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
+                        <span>{trend}</span>
+                    </div>
+                )}
+            </div>
+            <div>
+                <h3 className="text-3xl font-black text-gray-800 tracking-tight mb-1">
+                    {isLoading ? <div className="h-9 w-20 bg-gray-200 animate-pulse rounded"></div> : value}
+                </h3>
+                <p className="text-sm font-medium text-gray-500">{title}</p>
+            </div>
+        </div>
+    </div>
+);
+
+// Custom Tooltip cho Biểu đồ
+const CustomTooltip = ({ active, payload, label }) => {
+    if (active && payload && payload.length) {
+        return (
+            <div className="bg-white p-4 rounded-xl shadow-[0_8px_30px_rgb(0,0,0,0.08)] border border-gray-100 min-w-[220px] animate-in fade-in zoom-in-95 duration-200">
+                <p className="text-sm text-gray-500 font-semibold mb-3 pb-2 border-b border-gray-50 flex items-center gap-2">
+                    <Calendar size={14} className="text-gray-400" /> {label}
+                </p>
+                <div className="space-y-3">
+                    {payload.map((entry, index) => (
+                        <div key={index} className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <div className="relative flex items-center justify-center w-5 h-5">
+                                    <span className="absolute w-full h-full rounded-full opacity-20" style={{ backgroundColor: entry.color }}></span>
+                                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: entry.color }}></span>
+                                </div>
+                                <span className="text-sm font-medium text-gray-600">{entry.name}</span>
+                            </div>
+                            <span className="text-sm font-black text-gray-900 ml-4">
+                                {entry.name === "Tổng Giao Dịch" 
+                                    ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(entry.value)
+                                    : `${new Intl.NumberFormat('vi-VN').format(entry.value)} vé`}
+                            </span>
+                        </div>
+                    ))}
+                </div>
+            </div>
+        );
+    }
+    return null;
+};
 
 const DashboardPage = () => {
-	const navigate = useNavigate();
-	const [stats, setStats] = useState({
-		users: { total: 0, clients: 0, organizers: 0 },
-		events: { pending: 0, active: 0, suspended: 0 },
-		organizerRequests: 0,
-		organizerRequests: 0,
-		recentPendingTasks: [],
-	});
+    const navigate = useNavigate();
 
-	useEffect(() => {
-		const fetchStats = async () => {
-			try {
-				const response = await adminService.getDashboardStats();
-				if (response?.success && response.data) {
-					const data = response.data;
+    const [isLoading, setIsLoading] = useState(true);
+    const [stats, setStats] = useState({
+        users: { total: 0, clients: 0, organizers: 0 },
+        events: { pending: 0, active: 0, suspended: 0 },
+        organizerRequests: 0,
+        recentPendingTasks: [],
+        revenueData: [],
+        revenueInfo: { gmv: 0, net: 0, payout: 0 }
+    });
 
-					let pendingTasks = [];
-					try {
-						const eventsRes = await adminService.getEvents({ status: "pending", limit: 3 });
-						if (eventsRes?.success && eventsRes.data?.events) {
-							pendingTasks.push(...eventsRes.data.events.map((event) => ({
+    useEffect(() => {
+        const fetchStats = async () => {
+            setIsLoading(true);
+            try {
+                const response = await adminService.getDashboardStats();
+                if (response?.success && response.data) {
+                    const data = response.data;
+                    
+                    let pendingTasks = [];
+                    try {
+                        const eventsRes = await adminService.getEvents({ status: "pending", limit: 3 });
+                        if (eventsRes?.success && eventsRes.data?.events) {
+                            pendingTasks.push(...eventsRes.data.events.map((event) => ({
                                 type: "event",
-								id: event._id,
-								name: event.name,
-								requester: event.orgId?.name || "N/A",
-								date: event.createdAt ? new Date(event.createdAt).toISOString().split("T")[0] : "N/A",
-                                link: "/admin/events"
-							})));
-						}
-                        
-                        const artistsRes = await artistService.getArtistRequests({ status: "pending", limit: 3 });
-                        if (artistsRes?.success && artistsRes.data?.requests) {
-                            pendingTasks.push(...artistsRes.data.requests.map((artist) => ({
-                                type: "artist",
-                                id: artist._id,
-                                name: artist.name,
-                                requester: artist.requestedBy?.name || "N/A",
-                                date: artist.createdAt ? new Date(artist.createdAt).toISOString().split("T")[0] : "N/A",
-                                link: "/admin/artists"
+                                id: event._id,
+                                name: event.name,
+                                requester: event.orgId?.name || "N/A",
+                                date: event.createdAt ? new Date(event.createdAt).toISOString().split("T")[0] : "N/A",
+                                link: "/admin/events?tab=pending"
                             })));
                         }
-                        
+                    } catch (e) { console.warn(e); }
+
+                    try {
                         const orgRes = await adminService.getOrganizerRequests();
                         if (orgRes?.success && orgRes.data) {
                             pendingTasks.push(...orgRes.data.filter(org => org.status === 'pending').slice(0,3).map(org => ({
@@ -60,199 +115,308 @@ const DashboardPage = () => {
                                 link: "/admin/organizers"
                             })));
                         }
-					} catch (e) {
-						console.warn("Failed to fetch pending tasks list", e);
-					}
+                    } catch (e) { console.warn(e); }
 
-                    pendingTasks.sort((a,b) => new Date(b.date) - new Date(a.date));
+                    pendingTasks.sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
-					setStats({
-						users: {
-							total: data.users?.total || 0,
-							clients: data.users?.customers || 0,
-							organizers: data.users?.organizers || 0,
-						},
-						events: {
-							pending: data.events?.pending || 0,
-							active: data.events?.published || 0,
-							suspended: data.events?.locked || 0,
-						},
-						organizerRequests: data.organizations?.pendingRequests || 0,
-						organizerRequests: data.organizations?.pendingRequests || 0,
-						recentPendingTasks: pendingTasks.slice(0, 5),
-					});
-				} else {
-					throw new Error("No data");
-				}
-			} catch (error) {
-				console.warn("Failed to fetch real stats, setting to zero", error);
-				setStats({
-					users: { total: 0, clients: 0, organizers: 0 },
-					events: { pending: 0, active: 0, suspended: 0 },
-					organizerRequests: 0,
-					organizerRequests: 0,
-					recentPendingTasks: [],
-				});
-			}
-		};
-		fetchStats();
-	}, []);
+                    setStats({
+                        users: {
+                            total: data.users?.total || 0,
+                            clients: data.users?.customers || 0,
+                            organizers: data.users?.organizers || 0,
+                        },
+                        events: {
+                            pending: data.events?.pending || 0,
+                            active: data.events?.published || 0,
+                            suspended: data.events?.locked || 0,
+                        },
+                        organizerRequests: data.organizations?.pendingRequests || 0,
+                        recentPendingTasks: pendingTasks.slice(0, 5),
+                        revenueData: data.revenueByMonth || [],
+                        revenueInfo: data.revenue || { gmv: 0, net: 0, payout: 0 },
+                    });
+                }
+            } catch (error) {
+                console.warn("Lỗi lấy dữ liệu:", error);
+            } finally {
+                setIsLoading(false); 
+            }
+        };
+        fetchStats();
+    }, []);
 
-	const pieData = [
-		{ name: "Khách hàng", value: stats.users.clients },
-		{ name: "Ban tổ chức", value: stats.users.organizers },
-	];
-	const COLORS = ["#3B82F6", "#A855F7"];
+    return (
+        <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+                <div>
+                    <h1 className="text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
+                        Bảng Điều Khiển Tổng Quan
+                    </h1>
+                    
+                </div>
+                <div className="flex items-center gap-2 bg-white px-4 py-2 rounded-xl shadow-sm border border-gray-100 text-sm font-medium text-gray-600">
+                    <Calendar size={16} className="text-[#1F7A54]" />
+                    {new Date().toLocaleDateString('vi-VN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+                </div>
+            </div>
 
-	return (
-		<div className="space-y-6">
-			<div>
-				<h2 className="text-2xl font-bold text-gray-800">📊 Tổng quan hệ thống</h2>
-				<p className="text-sm text-gray-500 mt-1">Số liệu thống kê hoạt động của toàn sàn</p>
-			</div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <StatCard
+                    title="Tổng Giao Dịch (GMV)"
+                    value={new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(stats.revenueInfo.gmv)}
+                    icon={Activity}
+                    colorClass="text-blue-600"
+                    bgClass="bg-blue-50"
+                    isLoading={isLoading}
+                />
+                <StatCard
+                    title="Doanh Thu Thuần Của Sàn"
+                    value={new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(stats.revenueInfo.net)}
+                    icon={DollarSign}
+                    colorClass="text-emerald-600"
+                    bgClass="bg-emerald-50"
+                    isLoading={isLoading}
+                />
+                <StatCard
+                    title="Tiền Chờ Đối Soát (Giải ngân)"
+                    value={new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(stats.revenueInfo.payout)}
+                    icon={Clock}
+                    colorClass="text-amber-600"
+                    bgClass="bg-amber-50"
+                    isLoading={isLoading}
+                />
+            </div>
 
-			<div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-				<div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
-					<div className="flex items-center justify-between mb-2">
-						<h3 className="text-sm font-medium text-gray-500">Tổng người dùng</h3>
-						<Users className="w-5 h-5 text-blue-500" />
-					</div>
-					<p className="text-2xl font-bold text-gray-800">{stats.users.total}</p>
-					<div className="flex text-xs text-gray-500 mt-2 space-x-2">
-						<span>
-							Khách: <span className="font-semibold text-gray-700">{stats.users.clients}</span>
-						</span>
-						<span>•</span>
-						<span>
-							BTC: <span className="font-semibold text-gray-700">{stats.users.organizers}</span>
-						</span>
-					</div>
-				</div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <StatCard
+                    title="Tổng Người Dùng"
+                    value={stats.users.total}
+                    icon={Users}
+                    colorClass="text-blue-600"
+                    bgClass="bg-blue-50"
+                    isLoading={isLoading}
+                />
+                <StatCard
+                    title="Sự Kiện Chờ Duyệt"
+                    value={stats.events.pending}
+                    icon={Clock}
+                    colorClass="text-amber-600"
+                    bgClass="bg-amber-50"
+                    isLoading={isLoading}
+                    onClick={() => navigate("/admin/events?tab=pending")}
+                />
+                <StatCard
+                    title="Sự Kiện Đang Diễn Ra"
+                    value={stats.events.active}
+                    icon={CheckSquare}
+                    colorClass="text-emerald-600"
+                    bgClass="bg-emerald-50"
+                    isLoading={isLoading}
+                    onClick={() => navigate("/admin/events?tab=published")}
+                />
+                <StatCard
+                    title="Yêu Cầu Làm BTC"
+                    value={stats.organizerRequests}
+                    icon={FileText}
+                    colorClass="text-purple-600"
+                    bgClass="bg-purple-50"
+                    isLoading={isLoading}
+                    onClick={() => navigate("/admin/organizers")}
+                />
+            </div>
 
-				<div
-					onClick={() => navigate("/admin/events?tab=pending")}
-					className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm cursor-pointer hover:border-yellow-400 hover:shadow-md transition-all group">
-					<div className="flex items-center justify-between mb-2">
-						<h3 className="text-sm font-medium text-gray-500 group-hover:text-yellow-600">Sự kiện chờ duyệt</h3>
-						<Clock className="w-5 h-5 text-yellow-500" />
-					</div>
-					<p className="text-2xl font-bold text-gray-800 group-hover:text-yellow-600">{stats.events.pending}</p>
-					<p className="text-xs text-gray-500 mt-2">Đang chờ xử lý</p>
-				</div>
-				<div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
-					<div className="flex items-center justify-between mb-2">
-						<h3 className="text-sm font-medium text-gray-500">Sự kiện hoạt động</h3>
-						<CheckSquare className="w-5 h-5 text-green-500" />
-					</div>
-					<p className="text-2xl font-bold text-gray-800">{stats.events.active}</p>
-					<p className="text-xs text-gray-500 mt-2">Đang public trên sàn</p>
-				</div>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div className="lg:col-span-2 bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
+                    <div className="flex justify-between items-center mb-6">
+                        <div>
+                            <h3 className="text-lg font-bold text-gray-800">Hoạt động kinh doanh</h3>
+                            <p className="text-xs text-gray-500 mt-1">Biểu đồ tổng quan giao dịch 6 tháng gần nhất</p>
+                        </div>
+                        <div className="flex items-center gap-4 bg-gray-50 px-3 py-1.5 rounded-lg border border-gray-100">
+                            <span className="flex items-center gap-1.5 text-xs font-semibold text-gray-600">
+                                <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]"></span> Tổng Giao Dịch
+                            </span>
+                            <div className="w-px h-3 bg-gray-300"></div>
+                            <span className="flex items-center gap-1.5 text-xs font-semibold text-gray-600">
+                                <span className="w-2 h-2 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]"></span> Vé Bán
+                            </span>
+                        </div>
+                    </div>
+                    <div className="w-full h-80">
+                        <ResponsiveContainer width="100%" height="100%">
+                            <ComposedChart data={stats.revenueData} margin={{ top: 20, right: 10, left: 10, bottom: 0 }}>
+                                <defs>
+                                    <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="5%" stopColor="#10B981" stopOpacity={0.4}/>
+                                        <stop offset="95%" stopColor="#10B981" stopOpacity={0.05}/>
+                                    </linearGradient>
+                                    <linearGradient id="colorTickets" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.4}/>
+                                        <stop offset="95%" stopColor="#3B82F6" stopOpacity={0.05}/>
+                                    </linearGradient>
+                                </defs>
+                                <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="#f1f5f9" />
+                                <XAxis 
+                                    dataKey="name" 
+                                    axisLine={false} 
+                                    tickLine={false} 
+                                    tick={{ fontSize: 12, fill: '#64748b', fontWeight: 500 }} 
+                                    dy={10} 
+                                />
+                                <YAxis 
+                                    yAxisId="left" 
+                                    axisLine={false} 
+                                    tickLine={false} 
+                                    tick={{ fontSize: 11, fill: '#94a3b8', fontWeight: 500 }} 
+                                    tickFormatter={(val) => new Intl.NumberFormat('vi-VN', { notation: "compact", compactDisplay: "short" }).format(val)}
+                                />
+                                <YAxis 
+                                    yAxisId="right" 
+                                    orientation="right" 
+                                    axisLine={false} 
+                                    tickLine={false} 
+                                    tick={{ fontSize: 11, fill: '#94a3b8', fontWeight: 500 }} 
+                                    allowDecimals={false}
+                                />
+                                <RechartsTooltip content={<CustomTooltip />} cursor={{ fill: '#f8fafc', opacity: 0.4 }} />
+                                
+                                <Area 
+                                    yAxisId="left" 
+                                    type="monotone" 
+                                    dataKey="gmv" 
+                                    name="Tổng Giao Dịch" 
+                                    stroke="#10B981" 
+                                    strokeWidth={3} 
+                                    fillOpacity={1} 
+                                    fill="url(#colorRevenue)" 
+                                    activeDot={{ r: 6, strokeWidth: 0, fill: '#10B981', style: { filter: 'drop-shadow(0px 4px 6px rgba(16,185,129,0.4))' } }}
+                                />
+                                <Line 
+                                    yAxisId="right" 
+                                    type="monotone" 
+                                    dataKey="tickets" 
+                                    name="Vé Bán" 
+                                    stroke="#3B82F6" 
+                                    strokeWidth={3} 
+                                    dot={{ r: 4, fill: '#fff', strokeWidth: 2 }} 
+                                    activeDot={{ r: 6, strokeWidth: 0, fill: '#3B82F6', style: { filter: 'drop-shadow(0px 4px 6px rgba(59,130,246,0.4))' } }} 
+                                />
+                            </ComposedChart>
+                        </ResponsiveContainer>
+                    </div>
+                </div>
 
-				<div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
-					<div className="flex items-center justify-between mb-2">
-						<h3 className="text-sm font-medium text-gray-500">Sự kiện đình chỉ</h3>
-						<XCircle className="w-5 h-5 text-red-500" />
-					</div>
-					<p className="text-2xl font-bold text-gray-800">{stats.events.suspended}</p>
-					<p className="text-xs text-gray-500 mt-2">Vi phạm / Bị khóa</p>
-				</div>
+                <div className="lg:col-span-1 bg-white p-6 rounded-2xl border border-gray-100 shadow-sm flex flex-col">
+                    <div>
+                        <h3 className="text-lg font-bold text-gray-800">Tỉ Lệ Người Dùng</h3>
+                        <p className="text-xs text-gray-500 mt-1">Phân bố vai trò trên nền tảng</p>
+                    </div>
+                    <div className="flex-1 w-full min-h-62.5 mt-4 relative">
+                        <ResponsiveContainer width="100%" height="100%">
+                            <PieChart>
+                                <Pie
+                                    data={[
+                                        { name: "Khách hàng", value: stats.users.clients },
+                                        { name: "Ban tổ chức", value: stats.users.organizers },
+                                    ]}
+                                    cx="50%" cy="50%" innerRadius={70} outerRadius={90} paddingAngle={5} dataKey="value" stroke="none"
+                                >
+                                    
+                                    <Cell fill="#14B8A6" /> 
+                                    <Cell fill="#3B82F6" /> 
+                                </Pie>
+                                <RechartsTooltip 
+                                    contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                                    itemStyle={{ color: '#1f2937', fontWeight: 500 }}
+                                />
+                            </PieChart>
+                        </ResponsiveContainer>
+                        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                            <span className="text-3xl font-black text-gray-800">{stats.users.total}</span>
+                            <span className="text-xs text-gray-500 font-medium">Tài khoản</span>
+                        </div>
+                    </div>
+                    <div className="flex justify-center gap-6 mt-4">
+                        {[
+                            { name: "Khách hàng", value: stats.users.clients },
+                            { name: "Ban tổ chức", value: stats.users.organizers },
+                        ].map((entry, index) => (
+                            <div key={entry.name} className="flex items-center gap-2">
+                                <span className="w-3 h-3 rounded-full" style={{ backgroundColor: ["#14B8A6", "#3B82F6"][index] }}></span>
+                                <div className="text-sm">
+                                    <p className="font-medium text-gray-700">{entry.name}</p>
+                                    <p className="text-xs text-gray-500">{entry.value} ({stats.users.total ? Math.round((entry.value/stats.users.total)*100) : 0}%)</p>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            </div>
 
-				<div
-					onClick={() => navigate("/admin/organizers")}
-					className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm cursor-pointer hover:border-purple-400 hover:shadow-md transition-all group">
-					<div className="flex items-center justify-between mb-2">
-						<h3 className="text-sm font-medium text-gray-500 group-hover:text-purple-600">Yêu cầu BTC</h3>
-						<FileText className="w-5 h-5 text-purple-500" />
-					</div>
-					<p className="text-2xl font-bold text-gray-800 group-hover:text-purple-600">{stats.organizerRequests}</p>
-					<p className="text-xs text-gray-500 mt-2">Đơn xin làm BTC</p>
-				</div>
-			</div>
-			<div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-				<div className="lg:col-span-1 bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col min-h-75">
-					<h3 className="text-lg font-semibold text-gray-800 mb-4">Tỷ lệ Người dùng</h3>
-					<div className="flex-1 w-full min-h-55">
-						<ResponsiveContainer
-							width="100%"
-							height="100%">
-							<PieChart>
-								<Pie
-									data={pieData}
-									cx="50%"
-									cy="50%"
-									innerRadius={60}
-									outerRadius={80}
-									paddingAngle={5}
-									dataKey="value">
-									{pieData.map((entry, index) => (
-										<Cell
-											key={`cell-${index}`}
-											fill={COLORS[index % COLORS.length]}
-										/>
-									))}
-								</Pie>
-								<Tooltip formatter={(value) => [`${value} người`, "Số lượng"]} />
-								<Legend
-									verticalAlign="bottom"
-									height={36}
-								/>
-							</PieChart>
-						</ResponsiveContainer>
-					</div>
-				</div>
-				<div className="lg:col-span-2 bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
-					<div className="flex justify-between items-center mb-4">
-						<h3 className="text-lg font-semibold text-gray-800">Cần xử lý gấp: Các yêu cầu mới</h3>
-					</div>
-					<div className="overflow-x-auto">
-						<table className="w-full text-sm text-left">
-							<thead className="bg-gray-50 text-gray-600 font-medium">
-								<tr>
-                                    <th className="px-4 py-3 rounded-tl-lg">Loại</th>
-									<th className="px-4 py-3">Nội dung</th>
-									<th className="px-4 py-3">Người gửi</th>
-									<th className="px-4 py-3">Ngày gửi</th>
-									<th className="px-4 py-3 rounded-tr-lg text-right">Hành động</th>
-								</tr>
-							</thead>
-							<tbody>
-								{stats.recentPendingTasks.map((task, index) => (
-									<tr
-										key={index}
-										className="border-b last:border-0 hover:bg-gray-50 transition-colors">
-                                        <td className="px-4 py-3 font-medium text-gray-800">
-                                            {task.type === "event" ? <span className="bg-blue-100 text-blue-700 px-2 py-1 rounded text-xs">Sự kiện</span> :
-                                             task.type === "artist" ? <span className="bg-emerald-100 text-emerald-700 px-2 py-1 rounded text-xs">Nghệ sĩ</span> :
-                                             <span className="bg-purple-100 text-purple-700 px-2 py-1 rounded text-xs">Ban tổ chức</span>}
+            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden mt-6">
+                <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+                    <div>
+                        <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+                            <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
+                            Công việc chờ xử lý
+                        </h3>
+                    </div>
+                </div>
+                <div className="overflow-x-auto">
+                    <table className="w-full text-sm text-left">
+                        <thead className="text-xs text-gray-400 uppercase font-semibold bg-white border-b border-gray-100">
+                            <tr>
+                                <th className="px-6 py-4">Phân loại</th>
+                                <th className="px-6 py-4">Tên yêu cầu / Nội dung</th>
+                                <th className="px-6 py-4">Người gửi</th>
+                                <th className="px-6 py-4">Ngày tạo</th>
+                                <th className="px-6 py-4 text-right">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                            {isLoading ? (
+                                <tr><td colSpan="5" className="px-6 py-8 text-center text-gray-400">Đang tải dữ liệu...</td></tr>
+                            ) : stats.recentPendingTasks.length > 0 ? (
+                                stats.recentPendingTasks.map((task, index) => (
+                                    <tr key={index} className="hover:bg-gray-50/80 transition-colors group">
+                                        <td className="px-6 py-5">
+                                            {task.type === "event" ? (
+                                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-blue-50 text-blue-700 border border-blue-100">
+                                                    Sự kiện
+                                                </span>
+                                            ) : (
+                                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-purple-50 text-purple-700 border border-purple-100">
+                                                    Ban tổ chức
+                                                </span>
+                                            )}
                                         </td>
-										<td className="px-4 py-3 font-medium text-gray-800">{task.name}</td>
-										<td className="px-4 py-3 text-gray-600">{task.requester}</td>
-										<td className="px-4 py-3 text-gray-600">{formatDate(task.date)}</td>
-										<td className="px-4 py-3 text-right">
-											<button
-												onClick={() => navigate(task.link)}
-												className="px-3 py-1 bg-[#1F7A54] text-white rounded-md hover:bg-[#155d3e] transition-colors">
-												Xem & Duyệt
-											</button>
-										</td>
-									</tr>
-								))}
-								{stats.recentPendingTasks.length === 0 && (
-									<tr>
-										<td
-											colSpan="5"
-											className="px-4 py-8 text-center text-gray-500">
-											Không có yêu cầu nào cần duyệt
-										</td>
-									</tr>
-								)}
-							</tbody>
-						</table>
-					</div>
-				</div>
-			</div>
-		</div>
-	);
+                                        <td className="px-6 py-5 font-semibold text-gray-800">{task.name}</td>
+                                        <td className="px-6 py-5 text-gray-500">{task.requester}</td>
+                                        <td className="px-6 py-5 text-gray-500">{formatDate(task.date)}</td>
+                                        <td className="px-6 py-5 text-right">
+                                            <button
+                                                onClick={() => navigate(task.link)}
+                                                className="px-4 py-1.5 bg-white border border-gray-200 text-gray-700 font-medium rounded-lg hover:bg-gray-50 transition-all opacity-0 group-hover:opacity-100 flex items-center gap-1 ml-auto"
+                                            >
+                                                Xử lý <ArrowUpRight size={14} />
+                                            </button>
+                                        </td>
+                                    </tr>
+                                ))
+                            ) : (
+                                <tr>
+                                    <td colSpan="5" className="px-6 py-12 text-center text-gray-500">
+                                        Không có yêu cầu nào cần xử lý lúc này.
+                                    </td>
+                                </tr>
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    );
 };
 
 export default DashboardPage;

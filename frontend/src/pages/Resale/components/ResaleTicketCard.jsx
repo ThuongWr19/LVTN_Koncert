@@ -1,9 +1,9 @@
 import { MapPin, CalendarDays, Ticket } from "lucide-react";
 import { formatCurrency, formatDateTime } from "../../../utils/formatters";
 import Button from "../../../components/common/Button";
+import { DEFAULT_AVATAR } from "../../../utils/constants";
 
 const PLACEHOLDER = "https://placehold.co/400x220/1a1a2e/ffffff?text=Koncert";
-const AVATAR_PLACEHOLDER = "https://ui-avatars.com/api/?name=User&background=random";
 
 const ResaleTicketCard = ({ resaleTicket, onBuy, isProcessing }) => {
     const event = resaleTicket.ticket?.event;
@@ -65,11 +65,11 @@ const ResaleTicketCard = ({ resaleTicket, onBuy, isProcessing }) => {
                                     {seller.full_name || "Ẩn danh"}
                                 </p>
                                 <img
-                                    src={seller?.avatarUrl || AVATAR_PLACEHOLDER}
+                                    src={seller?.avatarUrl || DEFAULT_AVATAR}
                                     alt="ảnh đại diện người bán"
                                     className="w-6 h-6 rounded-full object-cover border border-gray-200"
                                     onError={(e) => {
-                                        e.target.src = AVATAR_PLACEHOLDER;
+                                        e.target.src = DEFAULT_AVATAR;
                                     }}
                                 />
                             </div>

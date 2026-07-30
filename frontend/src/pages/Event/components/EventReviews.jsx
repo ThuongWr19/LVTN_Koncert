@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 import publicService from "../../../services/publicService";
 import userServices from "../../../services/userServices";
 import { useSelector } from "react-redux";
+import { DEFAULT_AVATAR } from "../../../utils/constants";
 
 const EventReviews = ({ eventId, endDate }) => {
     const { isAuthenticated } = useSelector((state) => state.auth);
@@ -182,7 +183,7 @@ const EventReviews = ({ eventId, endDate }) => {
                         <div className="flex items-start justify-between mb-2">
                             <div className="flex items-center gap-3">
                                 <img 
-                                    src={review.userId?.avatarUrl || `https://ui-avatars.com/api/?name=${review.userId?.full_name || 'User'}`} 
+                                    src={review.userId?.avatarUrl || DEFAULT_AVATAR} 
                                     alt={review.userId?.full_name} 
                                     className="w-10 h-10 rounded-full object-cover border border-gray-200"
                                 />

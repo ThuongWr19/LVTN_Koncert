@@ -24,6 +24,12 @@ export const createOrder = async (req, res) => {
         let computedTotalAmount = 0;
 
         for (const item of items) {
+            if (!item.quantity || !Number.isInteger(item.quantity) || item.quantity <= 0) {
+                await session.abortTransaction();
+                session.endSession();
+                return res.status(400).json({ success: false, message: "Số lượng vé không hợp lệ (phải là số nguyên dương)." });
+            }
+
             const ticketType = await TicketType.findById(item.ticketTypeId).session(session);
             if (!ticketType) return res.status(400).json({ success: false, message: `Hạng vé không tồn tại` });
 
