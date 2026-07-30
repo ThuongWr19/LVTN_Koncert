@@ -12,6 +12,8 @@ const eventSchema = new mongoose.Schema({
     endDate: { type: Date, required: true },
     imageUrl: String,
     seatmapImage: String,
+    useCustomSeating: { type: Boolean, default: false },
+    seatingLayout: { type: Object },
     visibility: { type: String, enum: ["public", "unlisted"], default: "public" },
     status: {
         type: String,

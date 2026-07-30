@@ -11,6 +11,7 @@ import {
     approveEvent,
     toggleEventFeatured,
     getVenues,
+    getVenueById,
     createVenue,
     updateVenue,
     deleteVenue,
@@ -52,6 +53,7 @@ router.put("/events/:eventId/lock", toggleLockEvent);
 router.put("/events/:eventId/featured", toggleEventFeatured);
 
 router.get("/venues", getVenues);
+router.get("/venues/:id", getVenueById);
 router.post("/venues", createVenue);
 router.put("/venues/:id", updateVenue);
 router.delete("/venues/:id", deleteVenue);

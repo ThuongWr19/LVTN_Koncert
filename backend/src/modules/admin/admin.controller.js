@@ -1047,6 +1047,20 @@ export const createVenue = async (req, res) => {
     }
 };
 
+// [GET] /api/admin/venues/:id
+export const getVenueById = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const venue = await Venue.findById(id).populate("category", "name");
+        if (!venue) {
+            return res.status(404).json({ success: false, message: "VENUE_NOT_FOUND" });
+        }
+        return res.status(200).json({ success: true, data: venue });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi server:", error: error.message });
+    }
+};
+
 // [PUT] /api/admin/venues/:id
 export const updateVenue = async (req, res) => {
     try {

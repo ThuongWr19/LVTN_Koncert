@@ -33,11 +33,23 @@ const generateTicketsForOrder = async (order) => {
                     const sectionName = seatDoc.rowId?.sectionId?.name || "";
                     const rowLabel = seatDoc.rowId?.label || "";
                     const seatLabel = seatDoc.label || "";
+                    
+                    let formattedSeatLabel = seatLabel;
+                    const partsLabel = seatLabel.split('_');
+                    let useRowLabel = true;
+                    if (partsLabel.length === 3) {
+                        const r = parseInt(partsLabel[1], 10);
+                        const c = parseInt(partsLabel[2], 10);
+                        if (!isNaN(r) && !isNaN(c)) {
+                            formattedSeatLabel = `${String.fromCharCode(65 + r)}${c + 1}`;
+                            useRowLabel = false; // The formatted label already implies the row
+                        }
+                    }
 
                     const parts = [];
                     if (sectionName) parts.push(sectionName);
-                    if (rowLabel) parts.push(`Hàng ${rowLabel}`);
-                    if (seatLabel) parts.push(`Ghế ${seatLabel}`);
+                    if (useRowLabel && rowLabel) parts.push(`Hàng ${rowLabel}`);
+                    if (formattedSeatLabel) parts.push(`Ghế ${formattedSeatLabel}`);
 
                     seatStr = parts.length > 0 ? parts.join(" - ") : "Tự do";
                 }

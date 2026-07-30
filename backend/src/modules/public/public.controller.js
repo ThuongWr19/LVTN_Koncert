@@ -132,6 +132,11 @@ export const getEventDetail = async (req, res) => {
     try {
         const { eventId } = req.params;
         const event = await Event.findById(eventId).populate("venueId").populate("orgId");
+        
+        const eventObj = event.toObject();
+        if (!eventObj.useCustomSeating && eventObj.venueId) {
+            eventObj.seatingLayout = eventObj.venueId.seatingLayout;
+        }
 
         const ticketTypes = await TicketType.find({ eventId, status: { $ne: "hidden" } });
         const seatingChart = await SeatingChart.findOne({ eventId });
@@ -153,6 +158,9 @@ export const getEventDetail = async (req, res) => {
 
             seats = rawSeats
                 .map((s) => {
+                    if (eventObj.seatingLayout && eventObj.seatingLayout.blocks) {
+                        return { id: s.label, status: s.status, _id: s._id, price: s.price, heldBy: s.heldBy };
+                    }
                     const rowLabel = rowMap[s.rowId.toString()];
                     if (!rowLabel) return null;
                     const rowIdx = rowLabel.charCodeAt(0) - 65;
@@ -167,7 +175,7 @@ export const getEventDetail = async (req, res) => {
 
         return res
             .status(200)
-            .json({ success: true, data: { event, ticketTypes, seatingChart, sections, seats, promos, artists } });
+            .json({ success: true, data: { event: eventObj, ticketTypes, seatingChart, sections, seats, promos, artists } });
     } catch (error) {
         return res.status(500).json({ success: false, message: "Lỗi lấy chi tiết sự kiện.", error: error.message });
     }
@@ -188,6 +196,20 @@ export const getPublicVenues = async (req, res) => {
     try {
         const venues = await Venue.find().select("_id name city imageUrl capacity address").lean();
         return res.status(200).json({ success: true, data: venues });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+// [GET] /api/public/venues/:id
+export const getPublicVenueDetail = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const venue = await Venue.findById(id).populate("category", "name").lean();
+        if (!venue) {
+            return res.status(404).json({ success: false, message: "Venue not found" });
+        }
+        return res.status(200).json({ success: true, data: venue });
     } catch (error) {
         return res.status(500).json({ success: false, message: error.message });
     }

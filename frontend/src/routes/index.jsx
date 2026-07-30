@@ -29,6 +29,7 @@ import FinancePage from "../pages/Organizer/FinancePage";
 import NotFound from "../pages/NotFound/NotFound";
 import EventFormPage from "../pages/Organizer/EventFormPage.jsx";
 import EventTicketsPage from "../pages/Organizer/EventTicketsPage.jsx";
+import EventSeatmapDesigner from "../pages/Organizer/EventSeatmapDesigner.jsx";
 import SeatmapDesigner from "../pages/Admin/SeatmapDesigner";
 import EventDetailPage from "../pages/Event/EventDetailPage.jsx";
 import SeatingChartPage from "../pages/Event/SeatingChartPage.jsx";
@@ -103,6 +104,7 @@ export default function AppRoutes() {
                     <Route path="/organizer/events/edit/:id" element={<EventFormPage />} />
                     <Route path="/organizer/events/:id/dashboard" element={<EventDashboardPage />} />
                     <Route path="/organizer/events/:id/tickets" element={<EventTicketsPage />} />
+                    <Route path="/organizer/events/:id/seatmap" element={<EventSeatmapDesigner />} />
                     <Route path="/organizer/events/:id/promo-codes" element={<EventPromoCodesPage />} />
                     <Route path="/organizer/events/:id/guest-list" element={<EventGuestListPage />} />
                     <Route path="/organizer/events/:id/attendees" element={<EventAttendeesPage />} />

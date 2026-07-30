@@ -1078,16 +1078,14 @@ export const mapTicketsToSections = async (req, res) => {
     try {
         const { eventId } = req.params;
         const { mappings } = req.body;
+        
+        const event = await Event.findById(eventId).populate("venueId");
+        if (!event) return res.status(404).json({ success: false, message: "Sự kiện không tồn tại" });
+
         const ticketsSold = await Ticket.countDocuments({ eventId, status: { $in: ["active", "checked_in"] } });
 
         if (ticketsSold > 0) {
-            return res
-                .status(403)
-                .json({
-                    success: false,
-                    message:
-                        "Không thể thay đổi cấu hình sơ đồ ghế vì sự kiện đã có vé được bán ra. Việc này sẽ làm hỏng dữ liệu vé của khách.",
-                });
+            return res.status(403).json({ success: false, message: "Không thể thay đổi cấu hình sơ đồ ghế vì sự kiện đã có vé được bán ra." });
         }
 
         let chart = await SeatingChart.findOne({ eventId });
@@ -1102,51 +1100,35 @@ export const mapTicketsToSections = async (req, res) => {
             ticketTypes.forEach((tt) => {
                 ticketTypeMap[tt._id.toString()] = tt;
             });
+            
+            const layout = event.useCustomSeating ? event.seatingLayout : event.venueId?.seatingLayout;
+            const blocks = layout?.blocks || [];
 
-            const checkQtyMap = {};
-            const seenTicketTypes = new Set();
+            const zoneSeatCounts = {};
+            blocks.forEach(block => {
+                Object.values(block.seats || {}).forEach(seat => {
+                    if (seat.status === 'active' && seat.zoneId) {
+                        zoneSeatCounts[seat.zoneId] = (zoneSeatCounts[seat.zoneId] || 0) + 1;
+                    }
+                });
+            });
 
             for (const m of mappings) {
-                if (!m.ticketTypeId) continue;
                 const ttId = m.ticketTypeId.toString();
                 const tt = ticketTypeMap[ttId];
-                if (seenTicketTypes.has(ttId)) {
-                    return res
-                        .status(400)
-                        .json({
-                            success: false,
-                            message: `Lưu thất bại! Hạng vé ${tt?.name} đã được gán cho một khu vực khác. Mỗi hạng vé chỉ được gán cho duy nhất 1 khu vực.`,
-                        });
+                if (!tt) continue;
+                
+                const mappedQty = zoneSeatCounts[m.zoneId] || 0;
+                const isSeatedZone = mappedQty > 0;
+                
+                if (tt.type === 'standing' && isSeatedZone) {
+                    return res.status(400).json({ success: false, message: `Lưu thất bại! Hạng vé ${tt.name} là VÉ ĐỨNG nên không thể gán vào khu vực có ghế ngồi.` });
                 }
-                seenTicketTypes.add(ttId);
-
-                const isSeatedZone = m.rows && m.rows.length > 0 && m.cols && m.cols.length > 0;
-                if (tt && tt.type === "standing" && isSeatedZone) {
-                    return res
-                        .status(400)
-                        .json({
-                            success: false,
-                            message: `Lưu thất bại! Hạng vé ${tt.name} là VÉ ĐỨNG nên không thể gán vào khu vực có ghế ngồi.`,
-                        });
-                }
-
-                if (!checkQtyMap[ttId]) checkQtyMap[ttId] = 0;
-                if (tt && tt.type === "seated" && isSeatedZone) {
-                    checkQtyMap[ttId] += m.rows.length * m.cols.length;
-                } else {
-                    checkQtyMap[ttId] += m.capacity || 0;
-                }
-            }
-
-            for (const [ttId, mappedQty] of Object.entries(checkQtyMap)) {
-                const tt = ticketTypeMap[ttId];
-                if (tt && tt.quantity !== mappedQty) {
-                    return res
-                        .status(400)
-                        .json({
-                            success: false,
-                            message: `Lưu thất bại! Số lượng ghế của khu vực (${mappedQty}) không khớp với số lượng vé tạo ra của hạng vé ${tt.name} (${tt.quantity}).`,
-                        });
+                
+                if (tt.type === 'seated') {
+                    if (tt.quantity !== mappedQty) {
+                        return res.status(400).json({ success: false, message: `Lưu thất bại! Số lượng ghế của khu vực (${mappedQty}) không khớp với số lượng vé tạo ra của hạng vé ${tt.name} (${tt.quantity}).` });
+                    }
                 }
             }
         }
@@ -1161,42 +1143,46 @@ export const mapTicketsToSections = async (req, res) => {
         await Section.deleteMany({ chartId: chart._id });
 
         if (mappings && mappings.length > 0) {
-            const sectionsToInsert = mappings.map((m) => {
-                const tt = ticketTypeMap[m.ticketTypeId?.toString()];
-                const seatingType = tt && tt.type === "seated" ? "reserved" : "general_admission";
+            const layout = event.useCustomSeating ? event.seatingLayout : event.venueId?.seatingLayout;
+            const blocks = layout?.blocks || [];
 
-                return {
+            for (const m of mappings) {
+                const tt = ticketTypeMap[m.ticketTypeId?.toString()];
+                if (!tt) continue;
+                const seatingType = tt.type === "seated" ? "reserved" : "general_admission";
+
+                const section = await Section.create({
                     chartId: chart._id,
                     zoneId: m.zoneId || null,
-                    name: m.sectionName,
+                    name: m.sectionName || tt.name,
                     ticketTypeId: m.ticketTypeId,
                     seatingType: seatingType,
-                    capacity: m.capacity || 0,
-                    color: m.color || "#cccccc",
-                    rows: m.rows || [],
-                    cols: m.cols || [],
-                    rowStart: m.rowStart,
-                    rowEnd: m.rowEnd,
-                    colStart: m.colStart,
-                    colEnd: m.colEnd,
-                };
-            });
-            const insertedSections = await Section.insertMany(sectionsToInsert);
+                    capacity: tt.quantity || 0,
+                    color: m.color || "#cccccc"
+                });
 
-            for (const section of insertedSections) {
-                if (section.seatingType === "reserved" && section.rows && section.cols) {
-                    for (let i = 0; i < section.rows.length; i++) {
-                        const r = section.rows[i];
-                        const rowLabel = String.fromCharCode(65 + r);
-                        const rowObj = await Row.create({ sectionId: section._id, label: rowLabel });
-
-                        const seatsToInsert = [];
-                        for (let j = 0; j < section.cols.length; j++) {
-                            const c = section.cols[j];
-                            const seatLabel = `${rowLabel}${c + 1}`;
-                            seatsToInsert.push({ rowId: rowObj._id, label: seatLabel, status: "available" });
+                if (seatingType === "reserved") {
+                    for (const block of blocks) {
+                        const seatsInBlockForZone = [];
+                        
+                        for (let r = 0; r < block.rows; r++) {
+                            for (let c = 0; c < block.cols; c++) {
+                                const seatData = block.seats[`${r}_${c}`];
+                                if (seatData && seatData.status === 'active' && seatData.zoneId === m.zoneId) {
+                                    seatsInBlockForZone.push(`${block.id}_${r}_${c}`);
+                                }
+                            }
                         }
-                        if (seatsToInsert.length > 0) {
+
+                        if (seatsInBlockForZone.length > 0) {
+                            const rowObj = await Row.create({ sectionId: section._id, label: block.id });
+                            
+                            const seatsToInsert = seatsInBlockForZone.map(label => ({
+                                rowId: rowObj._id,
+                                label: label,
+                                status: "available"
+                            }));
+                            
                             await Seat.insertMany(seatsToInsert);
                         }
                     }

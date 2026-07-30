@@ -7,7 +7,8 @@ function App() {
     const location = useLocation();
     const isAdminRoute = location.pathname.startsWith("/admin");
     const isOrganizerRoute = location.pathname === "/organizer" || location.pathname.startsWith("/organizer/");
-    const showNavBar = !isAdminRoute && !isOrganizerRoute;
+    const isSeatingChartRoute = location.pathname.includes("/seating");
+    const showNavBar = !isAdminRoute && !isOrganizerRoute && !isSeatingChartRoute;
 
     return (
         <div className="min-h-screen w-full bg-white relative">

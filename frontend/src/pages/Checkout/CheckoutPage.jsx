@@ -2,17 +2,22 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { Tag, Check, X, ArrowRight, Ticket, Info, Calendar, MapPin, Clock } from "lucide-react";
+import { io } from "socket.io-client";
 import orderService from "../../services/orderService";
 import eventService from "../../services/eventService";
 import publicService from "../../services/publicService";
 import SePayQR from "./components/SePayQR";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
+import { API_BASE_URL } from "../../utils/constants";
+
+const SOCKET_URL = API_BASE_URL.replace("/api", "");
+const checkoutSocket = io(SOCKET_URL, { withCredentials: true, autoConnect: false });
 
 const CheckoutPage = () => {
     const location = useLocation();
     const navigate = useNavigate();
     const { id: orderId } = useParams();
-    const { eventId, selectedSeats, totalAmount } = location.state || {};
+    const { eventId, selectedSeats = [], selectedStandingTickets = [], totalAmount } = location.state || {};
 
     const [orderData, setOrderData] = useState(null);
     const [eventDetail, setEventDetail] = useState(null);
@@ -25,6 +30,29 @@ const CheckoutPage = () => {
     const [promoInput, setPromoInput] = useState("");
     const [appliedPromo, setAppliedPromo] = useState(null);
     const [isApplyingPromo, setIsApplyingPromo] = useState(false);
+    // Trạng thái cảnh báo ghế hết hạn
+    const [seatsExpired, setSeatsExpired] = useState(false);
+
+    // Lắng nghe force_refresh_seats từ server (cron nhả ghế khi hết hạn)
+    useEffect(() => {
+        if (!eventId || orderId) return; // Chỉ theo dõi khi đang chọn ghế chưa tạo order
+
+        checkoutSocket.connect();
+        checkoutSocket.on("force_refresh_seats", (data) => {
+            if (data.eventId === eventId) {
+                setSeatsExpired(true);
+                toast.error(
+                    "Ói! Ghế của bạn đã hết thời gian giữ (10 phút). Vui lòng quay lại chọn ghế.",
+                    { duration: 8000 }
+                );
+            }
+        });
+
+        return () => {
+            checkoutSocket.off("force_refresh_seats");
+            checkoutSocket.disconnect();
+        };
+    }, [eventId, orderId]);
 
     useEffect(() => {
         if (hasFetched.current) return;
@@ -57,7 +85,7 @@ const CheckoutPage = () => {
                         }
                     }
                 } else {
-                    if (!eventId || !selectedSeats || !totalAmount) {
+                    if (!eventId || (!selectedSeats.length && !selectedStandingTickets.length) || totalAmount === undefined || totalAmount === null) {
                         toast.error("Thiếu thông tin đặt vé");
                         navigate("/");
                         return;
@@ -76,21 +104,26 @@ const CheckoutPage = () => {
             }
         };
         processCheckout();
-    }, [orderId, eventId, selectedSeats, totalAmount, navigate]);
+    }, [orderId, eventId, selectedSeats, selectedStandingTickets, totalAmount, navigate]);
 
     const formatCurrency = (value) => new Intl.NumberFormat("vi-VN").format(value) + "đ";
 
     const handleApplyPromo = async () => {
         if (!promoInput.trim()) return toast.error("Vui lòng nhập mã giảm giá");
         
-        const ticketTypes = [...new Set(selectedSeats.map(s => s.ticketTypeId))];
+        const ticketTypes = [...new Set([
+            ...selectedSeats.map(s => s.ticketTypeId),
+            ...selectedStandingTickets.map(s => s.ticketTypeId)
+        ])];
         
+        const totalQty = selectedSeats.length + selectedStandingTickets.reduce((sum, s) => sum + s.quantity, 0);
+
         try {
             setIsApplyingPromo(true);
             const res = await eventService.validatePromoCode(eventId, {
                 code: promoInput.trim(),
                 orderValue: totalAmount,
-                ticketQuantity: selectedSeats.length,
+                ticketQuantity: totalQty,
                 ticketTypes
             });
             
@@ -125,48 +158,86 @@ const CheckoutPage = () => {
     }, [totalAmount, appliedPromo]);
 
     const groupedSeats = useMemo(() => {
-        if (!selectedSeats) return [];
         const map = new Map();
-        selectedSeats.forEach(seat => {
-            const key = seat.ticketTypeId;
-            
-            // Xây dựng label cho ghế
-            let seatLabel = seat.label; 
-            if (!seatLabel && seat.row !== undefined && seat.col !== undefined) {
-                seatLabel = `${String.fromCharCode(65 + seat.row)}${seat.col + 1}`;
-                if (seat.sectionName) seatLabel = `${seat.sectionName} - ${seatLabel}`;
-            }
+        if (selectedSeats) {
+            selectedSeats.forEach(seat => {
+                const key = seat.ticketTypeId;
+                
+                // Xây dựng label cho ghế
+                let seatLabel = seat.label; 
+                if (!seatLabel && seat.row !== undefined && seat.col !== undefined) {
+                    seatLabel = `${String.fromCharCode(65 + seat.row)}${seat.col + 1}`;
+                    if (seat.sectionName) seatLabel = `${seat.sectionName} - ${seatLabel}`;
+                }
 
-            if (!map.has(key)) {
-                map.set(key, { 
-                    ...seat, 
-                    quantity: 1, 
-                    labels: seatLabel ? [seatLabel] : [], 
-                    totalLinePrice: seat.price 
-                });
-            } else {
-                const entry = map.get(key);
-                entry.quantity++;
-                entry.totalLinePrice += seat.price;
-                if (seatLabel) entry.labels.push(seatLabel);
-            }
-        });
+                if (!map.has(key)) {
+                    map.set(key, { 
+                        ...seat, 
+                        quantity: 1, 
+                        labels: seatLabel ? [seatLabel] : [], 
+                        totalLinePrice: seat.price 
+                    });
+                } else {
+                    const entry = map.get(key);
+                    entry.quantity++;
+                    entry.totalLinePrice += seat.price;
+                    if (seatLabel) entry.labels.push(seatLabel);
+                }
+            });
+        }
+        
+        if (selectedStandingTickets) {
+            selectedStandingTickets.forEach(ticket => {
+                const key = ticket.ticketTypeId;
+                if (!map.has(key)) {
+                    map.set(key, {
+                        ticketTypeId: ticket.ticketTypeId,
+                        name: ticket.name,
+                        price: ticket.price,
+                        quantity: ticket.quantity,
+                        labels: ['Vé Đứng/Tự do'],
+                        totalLinePrice: ticket.price * ticket.quantity
+                    });
+                } else {
+                    const entry = map.get(key);
+                    entry.quantity += ticket.quantity;
+                    entry.totalLinePrice += ticket.price * ticket.quantity;
+                    if (!entry.labels.includes('Vé Đứng/Tự do')) {
+                        entry.labels.push('Vé Đứng/Tự do');
+                    }
+                }
+            });
+        }
+        
         return Array.from(map.values());
-    }, [selectedSeats]);
+    }, [selectedSeats, selectedStandingTickets]);
 
     const handleSubmitCheckout = async () => {
         try {
             setIsCreatingOrder(true);
             
             const itemsMap = new Map();
-            selectedSeats.forEach((seat) => {
-                const key = seat.ticketTypeId;
-                if (!itemsMap.has(key))
-                    itemsMap.set(key, { ticketTypeId: key, seatIds: [], quantity: 0, unitPrice: seat.price });
-                const item = itemsMap.get(key);
-                item.seatIds.push(seat.dbSeatId || seat.seatId);
-                item.quantity++;
-            });
+            if (selectedSeats) {
+                selectedSeats.forEach((seat) => {
+                    const key = seat.ticketTypeId;
+                    if (!itemsMap.has(key))
+                        itemsMap.set(key, { ticketTypeId: key, seatIds: [], quantity: 0, unitPrice: seat.price });
+                    const item = itemsMap.get(key);
+                    item.seatIds.push(seat.dbSeatId || seat.seatId);
+                    item.quantity++;
+                });
+            }
+            
+            if (selectedStandingTickets) {
+                selectedStandingTickets.forEach((ticket) => {
+                    const key = ticket.ticketTypeId;
+                    if (!itemsMap.has(key)) {
+                        itemsMap.set(key, { ticketTypeId: key, seatIds: [], quantity: 0, unitPrice: ticket.price });
+                    }
+                    const item = itemsMap.get(key);
+                    item.quantity += ticket.quantity;
+                });
+            }
 
             const items = Array.from(itemsMap.values());
 
@@ -399,9 +470,28 @@ const CheckoutPage = () => {
                                 </div>
                             </div>
 
+                            {/* Cảnh báo khi ghế hết hạn */}
+                            {seatsExpired && (
+                                <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-2xl flex items-start gap-3">
+                                    <div className="w-6 h-6 rounded-full bg-red-500 flex items-center justify-center shrink-0 mt-0.5">
+                                        <X size={14} className="text-white" />
+                                    </div>
+                                    <div className="flex-1">
+                                        <p className="font-bold text-red-700 text-sm">Ghế đã hết thời gian giữ!</p>
+                                        <p className="text-red-600 text-xs mt-0.5">Ghế của bạn chỉ được giữ trong 10 phút. Vui lòng quay lại chọn ghế mới.</p>
+                                        <button
+                                            onClick={() => navigate(`/events/${eventId}/seats`)}
+                                            className="mt-2 px-4 py-1.5 bg-red-600 text-white text-xs rounded-lg font-bold hover:bg-red-700 transition-colors"
+                                        >
+                                            Quay lại chọn ghế
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+
                             <button
                                 onClick={handleSubmitCheckout}
-                                disabled={isCreatingOrder}
+                                disabled={isCreatingOrder || seatsExpired}
                                 className="w-full py-4.5 bg-[#2EB87E] text-white rounded-2xl font-black text-lg hover:bg-[#1F7A54] disabled:opacity-70 disabled:cursor-not-allowed transition-all shadow-[0_8px_30px_rgb(31,122,84,0.3)] hover:shadow-[0_8px_30px_rgb(31,122,84,0.5)] hover:-translate-y-1 flex items-center justify-center gap-2"
                             >
                                 {isCreatingOrder ? (

@@ -88,8 +88,20 @@ export const createOrder = async (req, res) => {
             const itemPrice = ticketType.price;
             computedTotalAmount += itemPrice * item.quantity;
 
-            ticketType.quantity -= item.quantity;
-            await ticketType.save({ session });
+            const updatedTicketType = await TicketType.findOneAndUpdate(
+                { _id: item.ticketTypeId, quantity: { $gte: item.quantity } },
+                { $inc: { quantity: -item.quantity } },
+                { session, new: true },
+            );
+
+            if (!updatedTicketType) {
+                await session.abortTransaction();
+                session.endSession();
+                return res.status(400).json({
+                    success: false,
+                    message: `Vé ${ticketType.name} đã hết hoặc không đủ số lượng yêu cầu do có người khác vừa đặt.`,
+                });
+            }
 
             item.unitPrice = itemPrice;
         }
@@ -243,9 +255,14 @@ export const createOrder = async (req, res) => {
                 for (const rId of rowIds) {
                     const rowSeats = await Seat.find({ rowId: rId }).session(session);
                     rowSeats.sort((a, b) => {
-                        const numA = parseInt(a.label);
-                        const numB = parseInt(b.label);
-                        if (!isNaN(numA) && !isNaN(numB)) return numA - numB;
+                        // Extract trailing number from label e.g., block1_0_10 -> 10, or A1 -> 1
+                        const getNum = (label) => {
+                            const match = (label || "").match(/\d+$/);
+                            return match ? parseInt(match[0], 10) : NaN;
+                        };
+                        const numA = getNum(a.label);
+                        const numB = getNum(b.label);
+                        if (!isNaN(numA) && !isNaN(numB) && numA !== numB) return numA - numB;
                         return (a.label || "").localeCompare(b.label || "");
                     });
 
@@ -306,10 +323,16 @@ export const createOrder = async (req, res) => {
         }
         return res.status(201).json({ success: true, data: { orderId: order._id } });
     } catch (error) {
-        await session.abortTransaction();
+        if (session.inTransaction()) {
+            await session.abortTransaction();
+        }
         session.endSession();
-        console.error(error);
-        return res.status(500).json({ success: false, message: "Lỗi tạo đơn hàng", error: error.message });
+        
+        // Log to file for debugging
+        const fs = await import('fs');
+        fs.appendFileSync('checkout_error.log', new Date().toISOString() + ': ' + error.stack + '\n');
+
+        return res.status(400).json({ success: false, message: error.message });
     }
 };
 
@@ -361,7 +384,7 @@ export const getOrderDetail = async (req, res) => {
             if (order.userId._id.toString() !== req.userId)
                 return res.status(403).json({ success: false, message: "Không có quyền truy cập" });
 
-            const items = await OrderItem.find({ orderId: order._d }).populate("ticketTypeId", "name price");
+            const items = await OrderItem.find({ orderId: order._id }).populate("ticketTypeId", "name price");
 
             let paymentInfo = null;
             if (order.paymentMethod === "sepay" && order.status === "pending") {
