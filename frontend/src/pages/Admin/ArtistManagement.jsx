@@ -3,6 +3,7 @@ import { Plus, Edit2, Trash2, Search, Image as ImageIcon, ChevronLeft, ChevronRi
 import artistService from "../../services/artistService";
 import toast from "react-hot-toast";
 import ConfirmModal from "../../components/common/ConfirmModal";
+import { DEFAULT_AVATAR } from "../../utils/constants";
 
 const ArtistManagement = () => {
     const [artists, setArtists] = useState([]);
@@ -352,13 +353,12 @@ const ArtistManagement = () => {
                             </div>
                             <img
                                 src={
-                                    artist.imageUrl ||
-                                    `https://ui-avatars.com/api/?name=${encodeURIComponent(artist.name)}&background=1F7A54&color=fff`
+                                    artist.imageUrl || DEFAULT_AVATAR
                                 }
                                 alt={artist.name}
                                 className="w-24 h-24 rounded-full object-cover mb-3 border-4 border-white shadow-sm group-hover:scale-105 transition-transform"
                                 onError={(e) => {
-                                    e.target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(artist.name)}&background=1F7A54&color=fff`;
+                                    e.target.src = DEFAULT_AVATAR;
                                 }}
                             />
                             <h4 className="font-bold text-gray-800 text-sm line-clamp-1">{artist.name}</h4>

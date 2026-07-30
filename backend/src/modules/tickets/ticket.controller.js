@@ -3,7 +3,7 @@ import { User } from "../users/user.model.js";
 import { Event, RefundRequest, TicketType } from "../events/event.model.js";
 import { Notification } from "../notifications/notification.model.js";
 import { sendTicketGiftInvitation, sendTicketGiftConfirmation, sendTicketGiftResultEmail } from "../../utils/utils.js";
-import { PlatformFee, SystemSetting } from "../admin/admin.model.js";
+import { PlatformFee, SystemSetting, AuditLog } from "../admin/admin.model.js";
 import { ResaleOrder } from "../orders/order.model.js";
 import mongoose from "mongoose";
 // [GET] /api/tickets/my-tickets
@@ -213,7 +213,15 @@ export const giftTicket = async (req, res) => {
             ticketId: ticket._id,
             action: "transferred",
             performedBy: fromUserId,
-            reason: `Chờ tặng vé cho user ${toUser.email}`,
+            reason: `Chủ tặng vé cho user ${toUser.email}`,
+        });
+
+        await AuditLog.create({
+            actor_id: fromUserId,
+            action: "gift_ticket",
+            target_id: ticket._id,
+            target_type: "Ticket",
+            details: `Tặng vé cho ${toUser.email}`,
         });
 
         const eventName = ticket.eventId?.name || "Koncert";
@@ -520,9 +528,17 @@ export const listTicketForResale = async (req, res) => {
 
         await TicketHistory.create({
             ticketId: ticket._id,
-            action: "locked",
+            action: "listed",
             performedBy: userId,
-            reason: `Đăng bán vé trên sàn giao dịch với giá ${salePrice}đ`,
+            reason: `Đăng bán lại trên sàn giao dịch với giá ${salePrice.toLocaleString()}đ`,
+        });
+
+        await AuditLog.create({
+            actor_id: userId,
+            action: "resale_ticket",
+            target_id: ticket._id,
+            target_type: "Ticket",
+            details: `Đăng bán lại vé với giá ${salePrice.toLocaleString()}đ`,
         });
 
         return res.status(200).json({ success: true, message: "Đăng bán vé thành công.", data: transfer });

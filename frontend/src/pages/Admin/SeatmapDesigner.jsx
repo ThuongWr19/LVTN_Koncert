@@ -716,6 +716,8 @@ const SeatmapDesigner = () => {
                 </div>
             )}
         </div>
+
+        
     );
 };
 

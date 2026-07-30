@@ -6,6 +6,11 @@ export const adminService = {
         return response.data;
     },
 
+     getUserDetails: async (userId) => {
+        const response = await axiosInstance.get(`/admin/users/${userId}/details`);
+        return response.data;
+    },
+
     getUsers: async () => {
         const response = await axiosInstance.get("/admin/users");
         return response.data;

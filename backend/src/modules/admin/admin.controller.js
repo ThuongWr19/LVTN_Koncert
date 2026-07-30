@@ -14,6 +14,95 @@ import {
 import { Event, EventArtist, TicketType, SeatingChart } from "../events/event.model.js";
 import { FollowArtist } from "../artists/artist.model.js";
 import { createNotification } from "../notifications/notification.controller.js";
+import { Order, ResaleOrder } from "../orders/order.model.js";
+
+// [GET] /api/admin/users/:userId/details
+export const getUserDetails = async (req, res) => {
+    try {
+        const { userId } = req.params;
+        
+        const user = await User.findById(userId).select("-password_hash");
+        if (!user) {
+            return res.status(404).json({ success: false, message: "Người dùng không tồn tại" });
+        }
+
+        let stats = {
+            totalEvents: 0,
+            totalTicketsSold: 0,
+            totalTicketsBought: 0,
+            totalSpent: 0,
+            totalCommissionFromOrganizer: 0,
+            totalResaleTicketsSold: 0,
+            totalCommissionFromResale: 0
+        };
+
+        if (user.role === "organizer") {
+            const member = await OrganizerMember.findOne({ userId: userId });
+            if (member) {
+                const org = await Organization.findById(member.orgId);
+                if (org) {
+                    const events = await Event.find({ orgId: org._id });
+                    stats.totalEvents = events.length;
+                    
+                    const eventIds = events.map(e => e._id);
+                    const completedOrders = await Order.find({ eventId: { $in: eventIds }, status: "completed" });
+                    
+                    if (completedOrders.length > 0) {
+                        const orderIds = completedOrders.map(o => o._id);
+                        const itemsAgg = await mongoose.model("OrderItem").aggregate([
+                            { $match: { orderId: { $in: orderIds } } },
+                            { $group: { _id: null, totalTickets: { $sum: "$quantity" } } }
+                        ]);
+                        stats.totalTicketsSold = itemsAgg.length > 0 ? itemsAgg[0].totalTickets : 0;
+                        stats.totalCommissionFromOrganizer = completedOrders.reduce((sum, o) => sum + (o.platformFee || 0), 0);
+                    }
+                }
+            }
+        } else if (user.role === "customer") {
+            const purchasesAgg = await Order.find({ userId: new mongoose.Types.ObjectId(userId), status: "completed" });
+            
+            if (purchasesAgg.length > 0) {
+                const purchaseOrderIds = purchasesAgg.map(o => o._id);
+                const pItemsAgg = await mongoose.model("OrderItem").aggregate([
+                    { $match: { orderId: { $in: purchaseOrderIds } } },
+                    { $group: { _id: null, totalTickets: { $sum: "$quantity" } } }
+                ]);
+                stats.totalTicketsBought = pItemsAgg.length > 0 ? pItemsAgg[0].totalTickets : 0;
+                stats.totalSpent = purchasesAgg.reduce((sum, o) => sum + (o.finalAmount || 0), 0);
+            }
+            
+            const completedTransfers = await mongoose.model("TicketTransfer").find({ fromUserId: userId, transferType: "resale", status: "completed" });
+            if (completedTransfers.length > 0) {
+                const transferIds = completedTransfers.map(t => t._id);
+                const resaleAgg = await ResaleOrder.aggregate([
+                    { $match: { ticketTransferId: { $in: transferIds }, status: "completed" } },
+                    { $group: { _id: null, totalTickets: { $sum: 1 }, totalCommission: { $sum: "$sellerAmount" } } }
+                ]);
+                if (resaleAgg.length > 0) {
+                    stats.totalResaleTicketsSold = resaleAgg[0].totalTickets;
+                    stats.totalCommissionFromResale = resaleAgg[0].totalCommission;
+                }
+            }
+        }
+        const recentActivities = await AuditLog.find({ actor_id: userId })
+            .sort({ created_at: -1 })
+            .limit(5)
+            .lean();
+
+        return res.status(200).json({
+            success: true,
+            data: {
+                user,
+                stats,
+                recentActivities
+            }
+        });
+    } catch (error) {
+        console.error("Error fetching user details:", error);
+        return res.status(500).json({  success: false, message: "Lỗi server:", error: error.message });
+    }
+};
+
 
 // [GET] /api/admin/audit-logs
 export const getAuditLogs = async (req, res) => {
@@ -73,6 +162,70 @@ export const getDashboardStats = async (req, res) => {
 
         const totalVenues = await Venue.countDocuments();
 
+        const sixMonthsAgo = new Date();
+        sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5);
+        sixMonthsAgo.setDate(1);
+        sixMonthsAgo.setHours(0, 0, 0, 0);
+
+        const revenueStats = await Order.aggregate([
+            {
+                $match: {
+                    status: "completed",
+                    createdAt: { $gte: sixMonthsAgo }
+                }
+            },
+            {
+                $lookup: {
+                    from: "orderitems",
+                    localField: "_id",
+                    foreignField: "orderId",
+                    as: "orderItems"
+                }
+            },
+            {
+                $group: {
+                    _id: {
+                        year: { $year: "$createdAt" },
+                        month: { $month: "$createdAt" }
+                    },
+                    gmv: { $sum: "$finalAmount" },
+                    revenue: { $sum: "$platformFee" },
+                    tickets: { $sum: { $sum: "$orderItems.quantity" } }
+                }
+            },
+            { $sort: { "_id.year": 1, "_id.month": 1 } }
+        ]);
+
+        const orderAgg = await Order.aggregate([
+            { $match: { status: "completed" } },
+            { $group: { _id: null, gmv: { $sum: "$finalAmount" }, fee: { $sum: "$platformFee" } } }
+        ]);
+        const resaleAgg = await ResaleOrder.aggregate([
+            { $match: { status: "completed" } },
+            { $group: { _id: null, gmv: { $sum: "$amount" }, fee: { $sum: "$platformFee" } } }
+        ]);
+
+        const totalGmv = (orderAgg[0]?.gmv || 0) + (resaleAgg[0]?.gmv || 0);
+        const totalNetRevenue = (orderAgg[0]?.fee || 0) + (resaleAgg[0]?.fee || 0);
+        const pendingPayout = totalGmv - totalNetRevenue;
+        
+        const last6Months = [];
+        for (let i = 5; i >= 0; i--) {
+            const d = new Date();
+            d.setMonth(d.getMonth() - i);
+            last6Months.push({ month: d.getMonth() + 1, year: d.getFullYear() });
+        }
+
+        const formattedRevenue = last6Months.map(m => {
+            const stat = revenueStats.find(s => s._id.month === m.month && s._id.year === m.year);
+            return {
+                name: `Tháng ${m.month}`,
+                gmv: stat ? stat.gmv : 0,
+                revenue: stat ? stat.revenue : 0,
+                tickets: stat ? stat.tickets : 0
+            };
+        });
+
         return res
             .status(200)
             .json({
@@ -87,6 +240,12 @@ export const getDashboardStats = async (req, res) => {
                     },
                     organizations: { totalApproved: totalOrganizations, pendingRequests: pendingOrganizerRequests },
                     venues: { total: totalVenues },
+                    revenueByMonth: formattedRevenue,
+                    revenue: {
+                        gmv: totalGmv,
+                        net: totalNetRevenue,
+                        payout: pendingPayout
+                    }
                 },
             });
     } catch (error) {
