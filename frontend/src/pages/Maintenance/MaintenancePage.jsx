@@ -4,10 +4,9 @@ import { Wrench } from "lucide-react";
 export default function MaintenancePage() {
     return (
         <div className="min-h-screen bg-white flex flex-col justify-center items-center px-4 relative overflow-hidden">
-            {/* Background elements */}
             <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none z-0">
-                <div className="absolute -top-[20%] -left-[10%] w-[50%] h-[50%] rounded-full bg-[#1F7A54]/5 blur-[120px]"></div>
-                <div className="absolute top-[60%] -right-[10%] w-[40%] h-[40%] rounded-full bg-[#1F7A54]/10 blur-[100px]"></div>
+                <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] rounded-full bg-[#1F7A54]/5 blur-[120px]"></div>
+                <div className="absolute top-[60%] right-[-10%] w-[40%] h-[40%] rounded-full bg-[#1F7A54]/10 blur-[100px]"></div>
             </div>
 
             <div className="relative z-10 text-center max-w-2xl mx-auto">

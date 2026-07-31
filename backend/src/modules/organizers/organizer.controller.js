@@ -239,7 +239,6 @@ export const revokeStaff = async (req, res) => {
 			}).populate("eventId", "name");
 
 			if (managingEvents.length > 0) {
-				// Tự động bàn giao sự kiện cho Owner (người thực hiện lệnh xóa này)
 				await EventAssignment.updateMany(
 					{ managerId: userId, eventId: { $in: orgEventIds } },
 					{ $set: { managerId: req.userId } }
@@ -472,11 +471,9 @@ export const getOrganizerDashboardStats = async (req, res) => {
 	try {
 		const { orgId } = req.organizer;
 
-		// 1. Lấy danh sách events của tổ chức
 		const events = await Event.find({ orgId }).select("_id name startTime status").sort({ startTime: 1 });
 		const eventIds = events.map((e) => e._id);
 
-		// 2. Phân tích Order (Doanh thu gộp, thuần)
 		const orderStats = await Order.aggregate([
 			{ $match: { eventId: { $in: eventIds }, status: "completed" } },
 			{
@@ -492,7 +489,6 @@ export const getOrganizerDashboardStats = async (req, res) => {
 		const grossRevenue = orderStats[0]?.totalGross || 0;
 		const netRevenue = grossRevenue - (orderStats[0]?.totalPlatformFee || 0);
 
-		// 3. Phân tích Ticket (Vé đã bán, vé check-in, distribution)
 		const ticketStats = await Ticket.aggregate([
 			{ $match: { eventId: { $in: eventIds }, status: { $in: ["sold", "checked-in", "pending"] } } },
 			{
@@ -517,7 +513,7 @@ export const getOrganizerDashboardStats = async (req, res) => {
 				ticketStatusDistribution.sold += stat.count;
 			}
 			if (stat._id === "checked-in") {
-				totalTicketsSold += stat.count; // checked-in cũng tính là đã bán
+				totalTicketsSold += stat.count;
 				checkedInTicketsCount += stat.count;
 				ticketStatusDistribution.checkedIn += stat.count;
 			}
@@ -526,14 +522,12 @@ export const getOrganizerDashboardStats = async (req, res) => {
 			}
 		});
 
-		// 4. Đơn hàng gần nhất
 		const recentOrders = await Order.find({ eventId: { $in: eventIds }, status: "completed" })
 			.populate("eventId", "name")
 			.populate("userId", "full_name email")
 			.sort({ createdAt: -1 })
 			.limit(5);
 
-		// 5. Biểu đồ doanh thu 30 ngày
 		const thirtyDaysAgo = new Date();
 		thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
@@ -568,7 +562,6 @@ export const getOrganizerDashboardStats = async (req, res) => {
 			});
 		}
 
-		// 6. Top Sự kiện (Theo số vé bán được)
 		const topEventsRaw = await Ticket.aggregate([
 			{ $match: { eventId: { $in: eventIds }, status: { $in: ["sold", "checked-in"] } } },
 			{
@@ -590,7 +583,6 @@ export const getOrganizerDashboardStats = async (req, res) => {
 			};
 		});
 
-		// 7. Sự kiện sắp diễn ra & hoạt động
 		const now = new Date();
 		const upcomingEvents = events.filter(e => ["published", "ongoing"].includes(e.status) && new Date(e.startTime) > now).slice(0, 5);
 		const activeEventsCount = events.filter(e => ["published", "ongoing"].includes(e.status)).length;

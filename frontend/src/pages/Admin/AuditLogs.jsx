@@ -72,14 +72,12 @@ const AuditLogsPage = () => {
         });
     }, [logs, searchTerm, severityFilter]);
 
-    // Pagination
     const totalPages = Math.ceil(filteredLogs.length / itemsPerPage);
     const currentLogs = filteredLogs.slice(
         (currentPage - 1) * itemsPerPage,
         currentPage * itemsPerPage
     );
 
-    // Stats
     const stats = useMemo(() => {
         return {
             total: logs.length,
@@ -88,7 +86,6 @@ const AuditLogsPage = () => {
         };
     }, [logs]);
 
-    // Reset pagination when filters change
     useEffect(() => {
         setCurrentPage(1);
     }, [searchTerm, severityFilter]);
@@ -136,7 +133,6 @@ const AuditLogsPage = () => {
                 </p>
             </div>
 
-            {/* Summary Cards */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
                     <div>
@@ -161,7 +157,6 @@ const AuditLogsPage = () => {
                 </div>
             </div>
 
-            {/* Filters & Search */}
             <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm flex flex-col md:flex-row gap-4 justify-between items-center">
                 <div className="flex bg-gray-100/50 p-1 rounded-xl w-full md:w-auto overflow-x-auto">
                     {["All", "Info", "Warning", "Critical"].map((filter) => (
@@ -191,7 +186,6 @@ const AuditLogsPage = () => {
                 </div>
             </div>
 
-            {/* Table */}
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
                 <div className="overflow-x-auto">
                     <table className="w-full text-sm text-left">
@@ -272,7 +266,6 @@ const AuditLogsPage = () => {
                     </table>
                 </div>
                 
-                {/* Pagination */}
                 {totalPages > 1 && (
                     <div className="px-6 py-4 border-t border-gray-100 bg-white flex items-center justify-between">
                         <span className="text-sm text-gray-500">

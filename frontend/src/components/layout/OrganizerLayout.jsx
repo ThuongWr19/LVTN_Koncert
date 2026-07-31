@@ -82,13 +82,11 @@ const OrganizerLayout = () => {
 
 	return (
 		<div className="flex h-screen bg-gray-50 relative overflow-hidden">
-			{/* Mobile Sidebar Overlay */}
 			<div 
 				className={`fixed inset-0 bg-black/50 z-40 md:hidden transition-opacity ${isSidebarOpen ? "opacity-100" : "opacity-0 pointer-events-none"}`}
 				onClick={() => setIsSidebarOpen(false)}
 			/>
 
-			{/* Sidebar */}
 			<aside className={`fixed md:static inset-y-0 left-0 w-64 bg-white border-r border-gray-200 flex flex-col justify-between z-50 transform transition-transform duration-300 ${isSidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}`}>
 				<div>
 					<div className="flex items-center justify-between p-6">
@@ -174,7 +172,7 @@ const OrganizerLayout = () => {
 						>
 							<Bell className="w-5 h-5" />
 							{unreadCount > 0 && (
-								<span className="absolute top-0 right-0 translate-x-1/4 -translate-y-1/4 bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[20px] h-[20px] flex items-center justify-center border-2 border-white shadow-sm">
+								<span className="absolute top-0 right-0 translate-x-1/4 -translate-y-1/4 bg-red-500 text-white text-[10px] font-bold rounded-full min-w-5 h-5 flex items-center justify-center border-2 border-white shadow-sm">
 									{unreadCount > 9 ? "9+" : unreadCount}
 								</span>
 							)}

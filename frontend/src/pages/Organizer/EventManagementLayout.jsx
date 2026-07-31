@@ -10,7 +10,6 @@ const EventManagementLayout = () => {
     const [event, setEvent] = useState(null);
     const [loading, setLoading] = useState(true);
 
-    // Scroll to top of the content area when tab changes
     useEffect(() => {
         const container = document.getElementById("organizer-main-content");
         if (container) {
@@ -49,21 +48,16 @@ const EventManagementLayout = () => {
             { id: "attendees", label: "Khách tham dự", icon: UserCheck, path: `/organizer/events/${id}/attendees` },
         ];
 
-    // Redirect staff to scanner
     useEffect(() => {
         if (!isLoadingOrg && orgRole === "staff") {
             navigate(`/organizer/events/${id}/scanner`, { replace: true });
         }
     }, [isLoadingOrg, orgRole, id, navigate]);
 
-    // Check if current route is seatmap to remove padding/margins and make it full width if desired,
-    // or just let it render naturally. Since Seatmap has its own dark background and h-screen,
-    // we will apply different styles to the Outlet container based on the path.
     const isSeatmap = location.pathname.includes('/seatmap');
 
     return (
         <div className="flex flex-col min-h-[calc(100vh-100px)]">
-            {/* Header / Tabs */}
             <div className="bg-white border border-gray-200 mb-4 md:mb-6 rounded-2xl shadow-sm overflow-hidden shrink-0">
                 <div className="px-4 md:px-6 py-4 border-b border-gray-100 flex items-center gap-2 md:gap-4 bg-gray-50/50">
                     <button
@@ -102,7 +96,6 @@ const EventManagementLayout = () => {
                 </div>
             </div>
 
-            {/* Content Area */}
             <div className={`flex-1 ${isSeatmap ? 'overflow-hidden rounded-2xl border border-gray-200' : ''}`}>
                 <Outlet />
             </div>

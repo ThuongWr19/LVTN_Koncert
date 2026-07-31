@@ -208,7 +208,6 @@ export const sendTicketGiftResultEmail = async (senderEmail, receiverEmail, send
 			</div>
 		`;
 	} else {
-		// rejected
 		subjectSender = `${receiverName} đã TỪ CHỐI vé sự kiện ${eventName} - Koncert`;
 		htmlSender = `
 			<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
@@ -303,7 +302,7 @@ export const sendGuestTicketEmail = async (to, eventName, ticketTypeName, ticket
 					filename: 'qrcode.png',
 					content: base64Data,
 					encoding: 'base64',
-					cid: 'qrCodeImage' // referenced in the html img src
+					cid: 'qrCodeImage'
 				}
 			]
 		});

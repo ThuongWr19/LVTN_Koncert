@@ -22,12 +22,9 @@ export const setupSocketHandlers = (io) => {
                         const userSeats = heldSeatsMap.get(socket.id) || [];
                         userSeats.push({ dbSeatId, seatId, eventId });
                         heldSeatsMap.set(socket.id, userSeats);
-                        // Broadcast cho các client khác kèm heldBy để họ render đúng màu vàng
                         socket.broadcast.emit("seat_status_changed", { seatId, eventId, status: "held", heldBy: userId });
-                        // Gửi success cho chính client vừa hold, kèm heldBy
                         socket.emit("hold_success", { seatId, heldBy: userId });
                     } else {
-                        // Ghế đã bị người khác giữ hoặc không còn available
                         const currentSeat = await Seat.findById(dbSeatId).lean();
                         const msg = currentSeat?.status === "sold" || currentSeat?.status === "locked"
                             ? "Ghế này đã được bán."
@@ -54,7 +51,6 @@ export const setupSocketHandlers = (io) => {
                         const newSeats = userSeats.filter((s) => s.dbSeatId !== dbSeatId);
                         heldSeatsMap.set(socket.id, newSeats);
                     }
-                    // Broadcast kèm heldBy: null để client biết ghế đã được nhả
                     io.emit("seat_status_changed", { seatId, eventId, status: "available", heldBy: null });
                 } catch (error) {
                     console.error("Error releasing seat:", error);
@@ -63,15 +59,10 @@ export const setupSocketHandlers = (io) => {
         });
 
         socket.on("confirm_checkout", () => {
-            // User đã thanh toán thành công, xoá khỏi tracking map
             heldSeatsMap.delete(socket.id);
         });
 
         socket.on("disconnect", () => {
-            // KHÔNG tự động nhả ghế khi disconnect.
-            // Lý do: User có thể chỉ đang navigate sang trang checkout,
-            // việc nhả ghế sẽ do seatCron xử lý sau khi heldExpiresAt hết hạn (10 phút).
-            // Khi user đóng tab hoàn toàn, cron job cũng sẽ dọn sạch sau interval tiếp theo.
             heldSeatsMap.delete(socket.id);
         });
     });

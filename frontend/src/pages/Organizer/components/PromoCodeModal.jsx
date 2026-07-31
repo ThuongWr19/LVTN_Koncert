@@ -91,7 +91,6 @@ export default function PromoCodeModal({ isOpen, onClose, onSubmit, editingCode,
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
             <div className="bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl">
-                {/* Header */}
                 <div className="flex justify-between items-center px-6 py-4 border-b border-gray-100 bg-gray-50/50 rounded-t-2xl">
                     <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-full bg-[#1F7A54]/10 flex items-center justify-center text-[#1F7A54]">
@@ -114,11 +113,9 @@ export default function PromoCodeModal({ isOpen, onClose, onSubmit, editingCode,
                     </button>
                 </div>
 
-                {/* Form */}
                 <div className="p-6 overflow-y-auto custom-scrollbar flex-1">
                     <form onSubmit={handleSubmit} className="space-y-6">
                         
-                        {/* Section 1: Basic Info */}
                         <div className="grid grid-cols-2 gap-4">
                             <div className="col-span-2 sm:col-span-1">
                                 <label className="block text-sm font-semibold text-gray-700 mb-2">Mã Giảm Giá</label>
@@ -132,7 +129,7 @@ export default function PromoCodeModal({ isOpen, onClose, onSubmit, editingCode,
                                 />
                             </div>
                             <div className="col-span-2 sm:col-span-1 flex items-end">
-                                <label className="flex items-center gap-2 cursor-pointer h-[46px]">
+                                <label className="flex items-center gap-2 cursor-pointer h-11.5">
                                     <input
                                         type="checkbox"
                                         className="w-5 h-5 text-[#2EB87E] rounded focus:ring-[#2EB87E]"
@@ -147,7 +144,6 @@ export default function PromoCodeModal({ isOpen, onClose, onSubmit, editingCode,
                             </div>
                         </div>
 
-                        {/* Section 2: Discount Details */}
                         <div className="bg-gray-50 p-4 rounded-xl border border-gray-100 space-y-4">
                             <h3 className="text-sm font-bold text-gray-900 border-b pb-2">Giá trị khuyến mãi</h3>
                             <div className="grid grid-cols-2 gap-4">
@@ -198,7 +194,6 @@ export default function PromoCodeModal({ isOpen, onClose, onSubmit, editingCode,
                             )}
                         </div>
 
-                        {/* Section 3: Conditions */}
                         <div className="grid grid-cols-2 gap-4">
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-2">Giá trị đơn hàng tối thiểu</label>
@@ -248,7 +243,6 @@ export default function PromoCodeModal({ isOpen, onClose, onSubmit, editingCode,
                             </div>
                         </div>
 
-                        {/* Section 4: Times */}
                         <div className="grid grid-cols-2 gap-4">
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-2">Thời gian bắt đầu</label>
@@ -272,7 +266,6 @@ export default function PromoCodeModal({ isOpen, onClose, onSubmit, editingCode,
                             </div>
                         </div>
 
-                        {/* Section 5: Ticket Types */}
                         <div>
                             <label className="block text-sm font-medium text-gray-700 mb-2">Áp dụng cho hạng vé</label>
                             <div className="text-xs text-gray-500 mb-3">Nếu không chọn, mã sẽ áp dụng cho tất cả các hạng vé.</div>
@@ -292,7 +285,6 @@ export default function PromoCodeModal({ isOpen, onClose, onSubmit, editingCode,
                             </div>
                         </div>
 
-                        {/* Status */}
                         {editingCode && (
                             <div className="flex items-center gap-3 mt-4">
                                 <label className="flex items-center gap-2 cursor-pointer">
@@ -309,7 +301,6 @@ export default function PromoCodeModal({ isOpen, onClose, onSubmit, editingCode,
                     </form>
                 </div>
 
-                {/* Footer */}
                 <div className="px-6 py-4 border-t border-gray-100 bg-gray-50/50 rounded-b-2xl flex justify-end gap-3">
                     <button
                         onClick={onClose}

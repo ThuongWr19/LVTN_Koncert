@@ -56,7 +56,6 @@ const ArtistManagement = () => {
                 }
             }
 
-            // Always fetch the latest pending count for the badge
             const countResPending = await artistService.getArtistRequests({ status: "pending", limit: 1 });
             if (countResPending.success && countResPending.data) {
                 setPendingCount(countResPending.data.total || 0);

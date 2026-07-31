@@ -104,7 +104,6 @@ const ArtistFollowContent = () => {
 										onError={(e) => { e.target.src = "https://placehold.co/128x128/f3f4f6/111827?text=" + encodeURIComponent(artist.name[0]); }}
 									/>
 								</div>
-								{/* Overlay cho hình tròn */}
 								<div className="absolute inset-0 rounded-full bg-black/20 opacity-0 group-hover:opacity-100 transition-all duration-300 transform group-hover:-translate-y-2 flex items-center justify-center">
 									<span className="bg-white/90 text-gray-900 text-xs font-bold px-3 py-1.5 rounded-full shadow-lg backdrop-blur-sm">
 										Xem hồ sơ
@@ -122,7 +121,7 @@ const ArtistFollowContent = () => {
 								
 								<button
 									onClick={() => handleUnfollowArtist(artist._id, artist.name)}
-									className="w-full max-w-[140px] mx-auto flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-full border border-gray-200 text-gray-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600 transition-all text-xs font-bold group/btn">
+									className="w-full max-w-35 mx-auto flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-full border border-gray-200 text-gray-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600 transition-all text-xs font-bold group/btn">
 									<UserCheck className="w-3.5 h-3.5 group-hover/btn:hidden" />
 									<span className="group-hover/btn:hidden">Đang theo dõi</span>
 									<span className="hidden group-hover/btn:inline">Bỏ theo dõi</span>
@@ -173,7 +172,7 @@ const ArtistFollowContent = () => {
 											
 											<button
 												onClick={() => handleUnfollowOrg(org._id, org.name)}
-												className="w-full max-w-[140px] mx-auto flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-full border border-gray-200 text-gray-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600 transition-all text-xs font-bold group/btn">
+												className="w-full max-w-35 mx-auto flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-full border border-gray-200 text-gray-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600 transition-all text-xs font-bold group/btn">
 												<UserCheck className="w-3.5 h-3.5 group-hover/btn:hidden" />
 												<span className="group-hover/btn:hidden">Đang theo dõi</span>
 												<span className="hidden group-hover/btn:inline">Bỏ theo dõi</span>

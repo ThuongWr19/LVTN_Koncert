@@ -234,7 +234,6 @@ const EventDetailPage = () => {
                             </div>
                         )}
                         
-                        {/* Promo Codes Block */}
                         {publicPromoCodes.length > 0 && (
                             <div className="w-full mt-6 pt-6 border-t border-dashed border-gray-200">
                                 <h4 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-4 flex items-center gap-2">
@@ -324,7 +323,7 @@ const EventDetailPage = () => {
                             </h2>
                             {event.description ? (
                                 <div
-                                    className="prose prose-lg max-w-none text-gray-600 leading-relaxed font-medium ql-editor !p-0"
+                                    className="prose prose-lg max-w-none text-gray-600 leading-relaxed font-medium ql-editor p-0!"
                                     dangerouslySetInnerHTML={{ __html: event.description }}
                                 />
                             ) : (
@@ -394,7 +393,6 @@ const EventDetailPage = () => {
                             </section>
                         )}
                         
-                        {/* Rating & Reviews Section */}
                         <EventReviews eventId={event._id} endDate={event.endDate} />
                     </div>
 

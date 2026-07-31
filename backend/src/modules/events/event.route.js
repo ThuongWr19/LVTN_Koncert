@@ -70,7 +70,6 @@ router.post("/:eventId/promo-codes", verifyToken, checkEventPermission("manager"
 router.put("/:eventId/promo-codes/:promoId", verifyToken, checkEventPermission("manager"), updatePromoCode);
 router.delete("/:eventId/promo-codes/:promoId", verifyToken, checkEventPermission("manager"), deletePromoCode);
 
-// Public & User endpoints cho Promo Code
 router.get("/:eventId/promo-codes/public", getPublicPromoCodes);
 router.post("/:eventId/promo-codes/validate", verifyToken, validatePromoCode);
 router.post("/:eventId/promo-codes/collect", verifyToken, collectPromoCode);
@@ -97,8 +96,6 @@ router.post("/:eventId/seating/mapping", verifyToken, checkEventPermission("mana
 router.get("/:eventId/assignees", verifyToken, checkEventPermission("manager"), getAssignees);
 router.post("/:eventId/assign", verifyToken, checkEventPermission("owner"), assignEvent);
 router.delete("/:eventId/assign/:userId", verifyToken, checkEventPermission("owner"), removeAssignEvent);
-
-// Ticket scanning settings
 
 router.put("/:eventId/gates", verifyToken, checkEventPermission("manager"), updateGates);
 router.put("/:eventId/staff-assignment", verifyToken, checkEventPermission("manager"), updateStaffAssignment);

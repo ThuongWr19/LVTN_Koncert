@@ -12,7 +12,6 @@ const AddArtistModal = ({ isOpen, onClose, onSuccess, initialName = "" }) => {
     
     const fileInputRef = useRef(null);
 
-    // Sync initialName when modal opens
     useState(() => {
         if (isOpen) {
             setName(initialName);
@@ -56,7 +55,7 @@ const AddArtistModal = ({ isOpen, onClose, onSuccess, initialName = "" }) => {
             const res = await artistService.createArtist(formData);
             if (res.success) {
                 toast.success(res.message || "Đã gửi yêu cầu phê duyệt nghệ sĩ");
-                onSuccess(res.data); // artist info returned from backend
+                onSuccess(res.data); 
                 onClose();
             } else {
                 toast.error(res.message || "Có lỗi xảy ra");
@@ -82,7 +81,6 @@ const AddArtistModal = ({ isOpen, onClose, onSuccess, initialName = "" }) => {
                 </div>
 
                 <form onSubmit={handleSubmit} className="p-6 space-y-5">
-                    {/* Image Upload */}
                     <div className="flex flex-col items-center gap-3">
                         <div 
                             className="relative group cursor-pointer w-24 h-24 rounded-full border-2 border-dashed border-gray-300 hover:border-[#2EB87E] transition-colors flex items-center justify-center bg-gray-50 overflow-hidden"

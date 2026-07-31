@@ -34,11 +34,10 @@ const StatCard = ({ title, value, icon: Icon, trend, trendUp, onClick, colorClas
     </div>
 );
 
-// Custom Tooltip cho Biểu đồ
 const CustomTooltip = ({ active, payload, label }) => {
     if (active && payload && payload.length) {
         return (
-            <div className="bg-white p-4 rounded-xl shadow-[0_8px_30px_rgb(0,0,0,0.08)] border border-gray-100 min-w-[220px] animate-in fade-in zoom-in-95 duration-200">
+            <div className="bg-white p-4 rounded-xl shadow-[0_8px_30px_rgb(0,0,0,0.08)] border border-gray-100 min-w-55 animate-in fade-in zoom-in-95 duration-200">
                 <p className="text-sm text-gray-500 font-semibold mb-3 pb-2 border-b border-gray-50 flex items-center gap-2">
                     <Calendar size={14} className="text-gray-400" /> {label}
                 </p>

@@ -2683,8 +2683,8 @@ paths:
                             $ref: "#/components/schemas/RejectRequest"
             responses:
                 "200":
-                    description: Đã từ chối
-    /users/artists/{id}/follow:
+                    description: Da tu choi
+    /users/artists/{id}/check-follow:
         get:
             tags: [User]
             summary: Kiểm tra trạng thái theo dõi nghệ sĩ
@@ -3066,7 +3066,7 @@ paths:
             responses:
                 "200":
                     description: Thành công
-    /events/{eventId}/seating/mapping:
+    /events/{eventId}/seating/check-mapping:
         post:
             tags: [Event]
             summary: Cấu hình map hạng vé vào sơ đồ ghế

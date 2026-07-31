@@ -1,9 +1,5 @@
 import { ResaleOrder } from "../modules/orders/order.model.js";
-import {
-    TicketTransfer,
-    Ticket,
-    TicketHistory,
-} from "../modules/tickets/ticket.model.js";
+import { TicketTransfer, Ticket, TicketHistory } from "../modules/tickets/ticket.model.js";
 
 export const startResaleCronJob = () => {
     setInterval(async () => {
@@ -21,10 +17,7 @@ export const startResaleCronJob = () => {
                 );
                 for (const transfer of expriredLocks) {
                     if (transfer.lockedByOrderId) {
-                        await ResaleOrder.findByIdAndUpdate(
-                            transfer.lockedByOrderId,
-                            { status: "cancelled" },
-                        );
+                        await ResaleOrder.findByIdAndUpdate(transfer.lockedByOrderId, { status: "cancelled" });
                     }
                     transfer.lockedUntil = null;
                     transfer.lockedByOrderId = null;
@@ -32,10 +25,7 @@ export const startResaleCronJob = () => {
                 }
             }
         } catch (error) {
-            console.error(
-                "[CronJob - Resale] Lỗi khi dọn dẹp đơn treo chợ đen:",
-                error,
-            );
+            console.error("[CronJob - Resale] Lỗi khi dọn dẹp đơn treo chợ đen:", error);
         }
     }, 30 * 1000);
 
@@ -48,9 +38,7 @@ export const startResaleCronJob = () => {
                 expiresAt: { $lt: now },
             });
             if (expiredTransfers.length > 0) {
-                console.log(
-                    `[CronJob] Tìm thấy ${expiredTransfers.length} tin đăng bán vé quá hạn. Đang gỡ xuống...`,
-                );
+                console.log(`[CronJob] Tìm thấy ${expiredTransfers.length} tin đăng bán vé quá hạn. Đang gỡ xuống...`);
                 for (const transfer of expiredTransfers) {
                     transfer.status = "expired";
                     transfer.completedAt = new Date();
@@ -72,10 +60,7 @@ export const startResaleCronJob = () => {
                 }
             }
         } catch (error) {
-            console.error(
-                "[CronJob - Resale] Lỗi khi dọn dẹp tin bán vé ế:",
-                error,
-            );
+            console.error("[CronJob - Resale] Lỗi khi dọn dẹp tin bán vé ế:", error);
         }
     }, 30 * 1000);
 };

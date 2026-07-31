@@ -386,7 +386,6 @@ export const getEventReviews = async (req, res) => {
             
         const total = await Review.countDocuments({ eventId });
         
-        // Calculate average rating
         const aggResult = await Review.aggregate([
             { $match: { eventId: new mongoose.Types.ObjectId(eventId) } },
             { $group: { _id: null, avgRating: { $avg: "$rating" }, count: { $sum: 1 } } }

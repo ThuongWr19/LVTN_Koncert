@@ -23,7 +23,9 @@ export const startSeatCronJob = () => {
                     { $set: { status: "available", heldExpiresAt: null, heldBy: null } },
                 );
 
-                console.log(`[CronJob - Seat] Đã dọn dẹp ${expiredSeatIds.length} ghế bị 'treo' quá hạn chưa thanh toán.`);
+                console.log(
+                    `[CronJob - Seat] Đã dọn dẹp ${expiredSeatIds.length} ghế bị 'treo' quá hạn chưa thanh toán.`,
+                );
 
                 if (global.io) {
                     for (const eId of affectedEventIds) {

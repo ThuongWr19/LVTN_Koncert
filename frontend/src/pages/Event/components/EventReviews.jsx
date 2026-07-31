@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Star, MessageSquare, ChevronDown, Send } from "lucide-react";
 import toast from "react-hot-toast";
 import publicService from "../../../services/publicService";
@@ -23,7 +23,7 @@ const EventReviews = ({ eventId, endDate }) => {
 
     const isEventCompleted = new Date(endDate) < new Date();
 
-    const fetchReviews = async (page = 1) => {
+    const fetchReviews = useCallback(async (page = 1) => {
         try {
             setLoading(true);
             const res = await publicService.getEventReviews(eventId, { page, limit: 5 });
@@ -41,7 +41,7 @@ const EventReviews = ({ eventId, endDate }) => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [eventId]);
 
     useEffect(() => {
         if (eventId) {
@@ -60,7 +60,7 @@ const EventReviews = ({ eventId, endDate }) => {
                 }).catch(err => console.error("Lỗi lấy đánh giá cá nhân:", err));
             }
         }
-    }, [eventId, isAuthenticated]);
+    }, [eventId, isAuthenticated, fetchReviews]);
 
     const handleLoadMore = () => {
         if (pagination.page < pagination.totalPages) {
@@ -103,7 +103,6 @@ const EventReviews = ({ eventId, endDate }) => {
                 Đánh giá & Bình luận
             </h2>
 
-            {/* Stats Header */}
             <div className="flex items-center gap-6 mb-8 bg-gray-50 p-6 rounded-2xl border border-gray-100">
                 <div className="text-center">
                     <div className="text-5xl font-black text-gray-900">{stats.averageRating}</div>
@@ -143,7 +142,7 @@ const EventReviews = ({ eventId, endDate }) => {
                                 value={userComment}
                                 onChange={(e) => setUserComment(e.target.value)}
                                 placeholder="Chia sẻ trải nghiệm của bạn về sự kiện này..."
-                                className="w-full border border-gray-200 rounded-xl p-4 min-h-[120px] focus:outline-none focus:ring-2 focus:ring-[#1F7A54]/20 focus:border-[#1F7A54] resize-none text-sm transition-all"
+                                className="w-full border border-gray-200 rounded-xl p-4 min-h-30 focus:outline-none focus:ring-2 focus:ring-[#1F7A54]/20 focus:border-[#1F7A54] resize-none text-sm transition-all"
                             />
                             <button
                                 type="submit"
@@ -203,7 +202,6 @@ const EventReviews = ({ eventId, endDate }) => {
                 ))}
             </div>
 
-            {/* Load More */}
             {pagination.page < pagination.totalPages && (
                 <div className="mt-8 text-center">
                     <button

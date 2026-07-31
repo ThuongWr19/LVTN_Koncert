@@ -1,16 +1,23 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
-  --font-heading: "Montserrat", sans-serif;
+    --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+    --font-heading: "Montserrat", sans-serif;
 }
 
-html, body {
-  font-family: var(--font-sans);
-  font-size: 15px; /* Kích thước vừa nhìn hơn */
-  color: #1f2937; /* text-gray-800 */
+html,
+body {
+    font-family: var(--font-sans);
+    font-size: 15px;
+    color: #1f2937;
 }
 
-h1, h2, h3, h4, h5, h6, .font-heading {
-  font-family: var(--font-heading);
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.font-heading {
+    font-family: var(--font-heading);
 }

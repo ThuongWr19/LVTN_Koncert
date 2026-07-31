@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { X } from "lucide-react";
 import toast from "react-hot-toast";
 import eventService from "../../../services/eventService";
@@ -13,14 +13,7 @@ const AddGuestModal = ({ isOpen, onClose, eventId, onSuccess }) => {
     const [ticketTypes, setTicketTypes] = useState([]);
     const [isLoading, setIsLoading] = useState(false);
 
-    useEffect(() => {
-        if (isOpen) {
-            fetchTicketTypes();
-            setFormData({ name: "", email: "", phone: "", ticketTypeId: "" });
-        }
-    }, [isOpen]);
-
-    const fetchTicketTypes = async () => {
+    const fetchTicketTypes = useCallback(async () => {
         try {
             const res = await eventService.getEventById(eventId);
             if (res.data.data.ticketTypes) {
@@ -29,7 +22,14 @@ const AddGuestModal = ({ isOpen, onClose, eventId, onSuccess }) => {
         } catch (error) {
             toast.error("Không thể tải danh sách hạng vé");
         }
-    };
+    }, [eventId]);
+
+    useEffect(() => {
+        if (isOpen) {
+            fetchTicketTypes();
+            setFormData({ name: "", email: "", phone: "", ticketTypeId: "" });
+        }
+    }, [isOpen, fetchTicketTypes]);
 
     const handleSubmit = async (e) => {
         e.preventDefault();

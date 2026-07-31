@@ -84,7 +84,6 @@ const AdminLayout = () => {
     const user = userStr ? JSON.parse(userStr) : null;
     return (
         <div className="flex h-screen bg-[#F8FAFC] text-gray-900 font-sans overflow-hidden relative">
-            {/* Mobile Sidebar Overlay */}
             <div 
                 className={`fixed inset-0 bg-black/50 z-40 md:hidden transition-opacity ${isSidebarOpen ? "opacity-100" : "opacity-0 pointer-events-none"}`}
                 onClick={() => setIsSidebarOpen(false)}

@@ -120,7 +120,7 @@ export default function EventPromoCodesPage() {
                 </div>
 
                 <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse min-w-[800px]">
+                    <table className="w-full text-left border-collapse min-w-200">
                         <thead>
                             <tr className="bg-gray-50 border-b border-gray-100">
                                 <th className="px-6 py-4 text-sm font-semibold text-gray-600 w-[20%]">Mã Khuyến Mãi</th>

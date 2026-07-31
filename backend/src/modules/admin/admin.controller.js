@@ -1,6 +1,11 @@
 import mongoose from "mongoose";
 import { User } from "../users/user.model.js";
-import { Organization, OrganizerMember, OrganizerRequest, OrgWalletTransaction } from "../organizers/organizer.model.js";
+import {
+    Organization,
+    OrganizerMember,
+    OrganizerRequest,
+    OrgWalletTransaction,
+} from "../organizers/organizer.model.js";
 import { AuditLog, Venue, SystemSetting, Category, PlatformFee } from "./admin.model.js";
 import {
     sendOrganizerApprovalEmail,
@@ -34,7 +39,7 @@ export const getUserDetails = async (req, res) => {
             totalSpent: 0,
             totalCommissionFromOrganizer: 0,
             totalResaleTicketsSold: 0,
-            totalCommissionFromResale: 0
+            totalCommissionFromResale: 0,
         };
 
         if (user.role === "organizer") {
@@ -45,17 +50,22 @@ export const getUserDetails = async (req, res) => {
                     const events = await Event.find({ orgId: org._id });
                     stats.totalEvents = events.length;
 
-                    const eventIds = events.map(e => e._id);
+                    const eventIds = events.map((e) => e._id);
                     const completedOrders = await Order.find({ eventId: { $in: eventIds }, status: "completed" });
 
                     if (completedOrders.length > 0) {
-                        const orderIds = completedOrders.map(o => o._id);
-                        const itemsAgg = await mongoose.model("OrderItem").aggregate([
-                            { $match: { orderId: { $in: orderIds } } },
-                            { $group: { _id: null, totalTickets: { $sum: "$quantity" } } }
-                        ]);
+                        const orderIds = completedOrders.map((o) => o._id);
+                        const itemsAgg = await mongoose
+                            .model("OrderItem")
+                            .aggregate([
+                                { $match: { orderId: { $in: orderIds } } },
+                                { $group: { _id: null, totalTickets: { $sum: "$quantity" } } },
+                            ]);
                         stats.totalTicketsSold = itemsAgg.length > 0 ? itemsAgg[0].totalTickets : 0;
-                        stats.totalCommissionFromOrganizer = completedOrders.reduce((sum, o) => sum + (o.platformFee || 0), 0);
+                        stats.totalCommissionFromOrganizer = completedOrders.reduce(
+                            (sum, o) => sum + (o.platformFee || 0),
+                            0,
+                        );
                     }
                 }
             }
@@ -63,21 +73,25 @@ export const getUserDetails = async (req, res) => {
             const purchasesAgg = await Order.find({ userId: new mongoose.Types.ObjectId(userId), status: "completed" });
 
             if (purchasesAgg.length > 0) {
-                const purchaseOrderIds = purchasesAgg.map(o => o._id);
-                const pItemsAgg = await mongoose.model("OrderItem").aggregate([
-                    { $match: { orderId: { $in: purchaseOrderIds } } },
-                    { $group: { _id: null, totalTickets: { $sum: "$quantity" } } }
-                ]);
+                const purchaseOrderIds = purchasesAgg.map((o) => o._id);
+                const pItemsAgg = await mongoose
+                    .model("OrderItem")
+                    .aggregate([
+                        { $match: { orderId: { $in: purchaseOrderIds } } },
+                        { $group: { _id: null, totalTickets: { $sum: "$quantity" } } },
+                    ]);
                 stats.totalTicketsBought = pItemsAgg.length > 0 ? pItemsAgg[0].totalTickets : 0;
                 stats.totalSpent = purchasesAgg.reduce((sum, o) => sum + (o.finalAmount || 0), 0);
             }
 
-            const completedTransfers = await mongoose.model("TicketTransfer").find({ fromUserId: userId, transferType: "resale", status: "completed" });
+            const completedTransfers = await mongoose
+                .model("TicketTransfer")
+                .find({ fromUserId: userId, transferType: "resale", status: "completed" });
             if (completedTransfers.length > 0) {
-                const transferIds = completedTransfers.map(t => t._id);
+                const transferIds = completedTransfers.map((t) => t._id);
                 const resaleAgg = await ResaleOrder.aggregate([
                     { $match: { ticketTransferId: { $in: transferIds }, status: "completed" } },
-                    { $group: { _id: null, totalTickets: { $sum: 1 }, totalCommission: { $sum: "$sellerAmount" } } }
+                    { $group: { _id: null, totalTickets: { $sum: 1 }, totalCommission: { $sum: "$sellerAmount" } } },
                 ]);
                 if (resaleAgg.length > 0) {
                     stats.totalResaleTicketsSold = resaleAgg[0].totalTickets;
@@ -85,25 +99,14 @@ export const getUserDetails = async (req, res) => {
                 }
             }
         }
-        const recentActivities = await AuditLog.find({ actor_id: userId })
-            .sort({ created_at: -1 })
-            .limit(5)
-            .lean();
+        const recentActivities = await AuditLog.find({ actor_id: userId }).sort({ created_at: -1 }).limit(5).lean();
 
-        return res.status(200).json({
-            success: true,
-            data: {
-                user,
-                stats,
-                recentActivities
-            }
-        });
+        return res.status(200).json({ success: true, data: { user, stats, recentActivities } });
     } catch (error) {
         console.error("Error fetching user details:", error);
         return res.status(500).json({ success: false, message: "Lỗi server:", error: error.message });
     }
 };
-
 
 // [GET] /api/admin/audit-logs
 export const getAuditLogs = async (req, res) => {
@@ -169,41 +172,26 @@ export const getDashboardStats = async (req, res) => {
         sixMonthsAgo.setHours(0, 0, 0, 0);
 
         const revenueStats = await Order.aggregate([
-            {
-                $match: {
-                    status: "completed",
-                    createdAt: { $gte: sixMonthsAgo }
-                }
-            },
-            {
-                $lookup: {
-                    from: "orderitems",
-                    localField: "_id",
-                    foreignField: "orderId",
-                    as: "orderItems"
-                }
-            },
+            { $match: { status: "completed", createdAt: { $gte: sixMonthsAgo } } },
+            { $lookup: { from: "orderitems", localField: "_id", foreignField: "orderId", as: "orderItems" } },
             {
                 $group: {
-                    _id: {
-                        year: { $year: "$createdAt" },
-                        month: { $month: "$createdAt" }
-                    },
+                    _id: { year: { $year: "$createdAt" }, month: { $month: "$createdAt" } },
                     gmv: { $sum: "$finalAmount" },
                     revenue: { $sum: "$platformFee" },
-                    tickets: { $sum: { $sum: "$orderItems.quantity" } }
-                }
+                    tickets: { $sum: { $sum: "$orderItems.quantity" } },
+                },
             },
-            { $sort: { "_id.year": 1, "_id.month": 1 } }
+            { $sort: { "_id.year": 1, "_id.month": 1 } },
         ]);
 
         const orderAgg = await Order.aggregate([
             { $match: { status: "completed" } },
-            { $group: { _id: null, gmv: { $sum: "$finalAmount" }, fee: { $sum: "$platformFee" } } }
+            { $group: { _id: null, gmv: { $sum: "$finalAmount" }, fee: { $sum: "$platformFee" } } },
         ]);
         const resaleAgg = await ResaleOrder.aggregate([
             { $match: { status: "completed" } },
-            { $group: { _id: null, gmv: { $sum: "$amount" }, fee: { $sum: "$platformFee" } } }
+            { $group: { _id: null, gmv: { $sum: "$amount" }, fee: { $sum: "$platformFee" } } },
         ]);
 
         const totalGmv = (orderAgg[0]?.gmv || 0) + (resaleAgg[0]?.gmv || 0);
@@ -217,13 +205,13 @@ export const getDashboardStats = async (req, res) => {
             last6Months.push({ month: d.getMonth() + 1, year: d.getFullYear() });
         }
 
-        const formattedRevenue = last6Months.map(m => {
-            const stat = revenueStats.find(s => s._id.month === m.month && s._id.year === m.year);
+        const formattedRevenue = last6Months.map((m) => {
+            const stat = revenueStats.find((s) => s._id.month === m.month && s._id.year === m.year);
             return {
                 name: `Tháng ${m.month}`,
                 gmv: stat ? stat.gmv : 0,
                 revenue: stat ? stat.revenue : 0,
-                tickets: stat ? stat.tickets : 0
+                tickets: stat ? stat.tickets : 0,
             };
         });
 
@@ -242,11 +230,7 @@ export const getDashboardStats = async (req, res) => {
                     organizations: { totalApproved: totalOrganizations, pendingRequests: pendingOrganizerRequests },
                     venues: { total: totalVenues },
                     revenueByMonth: formattedRevenue,
-                    revenue: {
-                        gmv: totalGmv,
-                        net: totalNetRevenue,
-                        payout: pendingPayout
-                    }
+                    revenue: { gmv: totalGmv, net: totalNetRevenue, payout: pendingPayout },
                 },
             });
     } catch (error) {
@@ -373,15 +357,15 @@ export const approveOrganizerRequest = async (req, res) => {
             return res.status(404).json({ success: false, message: "Không tìm thấy yêu cầu." });
         }
         if (request.status !== "pending") {
-            return res
-                .status(400)
-                .json({ success: false, message: "Yêu cầu đã được xử lý trước đó." });
+            return res.status(400).json({ success: false, message: "Yêu cầu đã được xử lý trước đó." });
         }
 
         if (request.taxCode) {
             const existingOrg = await Organization.findOne({ taxCode: request.taxCode });
             if (existingOrg) {
-                return res.status(409).json({ success: false, message: "CCCD hoặc Mã số thuế đã được đăng ký bởi Tổ chức khác" });
+                return res
+                    .status(409)
+                    .json({ success: false, message: "CCCD hoặc Mã số thuế đã được đăng ký bởi Tổ chức khác" });
             }
         }
 
@@ -445,9 +429,7 @@ export const rejectOrganizerRequest = async (req, res) => {
             return res.status(404).json({ success: false, message: "Không tìm thấy yêu cầu." });
         }
         if (request.status !== "pending") {
-            return res
-                .status(400)
-                .json({ success: false, message: "Yêu cầu đã được xử lý trước đó." });
+            return res.status(400).json({ success: false, message: "Yêu cầu đã được xử lý trước đó." });
         }
 
         request.status = "rejected";
@@ -601,17 +583,14 @@ export const toggleLockOrganization = async (req, res) => {
             },
             lock
                 ? {
-                    $set: {
-                        status: "locked",
-                        lockedBy: req.user.userId,
-                        lockedReason: `Tổ chức bị khóa: ${reason || "Vi phạm chính sách hệ thống"}`,
-                    },
-                }
-                : {
-                    $set: { status: "published" },
-                    $unset: { lockedBy: "", lockedReason: "" },
-                },
-            { session }
+                      $set: {
+                          status: "locked",
+                          lockedBy: req.user.userId,
+                          lockedReason: `Tổ chức bị khóa: ${reason || "Vi phạm chính sách hệ thống"}`,
+                      },
+                  }
+                : { $set: { status: "published" }, $unset: { lockedBy: "", lockedReason: "" } },
+            { session },
         );
         const affectedEventsCount = updateResult.modifiedCount;
         await AuditLog.create(
@@ -637,7 +616,13 @@ export const toggleLockOrganization = async (req, res) => {
         session.endSession();
 
         if (ownerMember && ownerMember.userId && ownerMember.userId.email) {
-            sendOrganizerLockStatusEmail(ownerMember.userId.email, ownerMember.userId.full_name, organization.name, lock, reason);
+            sendOrganizerLockStatusEmail(
+                ownerMember.userId.email,
+                ownerMember.userId.full_name,
+                organization.name,
+                lock,
+                reason,
+            );
         }
 
         return res
@@ -736,10 +721,13 @@ export const approveEvent = async (req, res) => {
             if (!ticketTypes || ticketTypes.length === 0) {
                 await session.abortTransaction();
                 session.endSession();
-                return res.status(400).json({
-                    success: false,
-                    message: "Sự kiện chưa được thiết lập Hạng vé. Vui lòng yêu cầu Ban tổ chức thiết lập ít nhất 1 hạng vé trước khi duyệt xuất bản.",
-                });
+                return res
+                    .status(400)
+                    .json({
+                        success: false,
+                        message:
+                            "Sự kiện chưa được thiết lập Hạng vé. Vui lòng yêu cầu Ban tổ chức thiết lập ít nhất 1 hạng vé trước khi duyệt xuất bản.",
+                    });
             }
 
             const seatingChart = await SeatingChart.findOne({ eventId: event._id }).session(session);
@@ -747,10 +735,13 @@ export const approveEvent = async (req, res) => {
             if (hasSeatedTicket && !seatingChart) {
                 await session.abortTransaction();
                 session.endSession();
-                return res.status(400).json({
-                    success: false,
-                    message: "Sự kiện có hạng vé ngồi (seated) nhưng chưa thiết lập Sơ đồ ghế. Vui lòng hoàn thiện sơ đồ ghế trước khi duyệt xuất bản.",
-                });
+                return res
+                    .status(400)
+                    .json({
+                        success: false,
+                        message:
+                            "Sự kiện có hạng vé ngồi (seated) nhưng chưa thiết lập Sơ đồ ghế. Vui lòng hoàn thiện sơ đồ ghế trước khi duyệt xuất bản.",
+                    });
             }
         }
 
@@ -795,14 +786,14 @@ export const approveEvent = async (req, res) => {
                             "Sự kiện mới từ nghệ sĩ bạn yêu thích!",
                             `Sự kiện "${event.name}" vừa được mở bán. Hãy nhanh tay đặt vé nhé!`,
                             "system",
-                            { eventId: event._id }
-                        )
+                            { eventId: event._id },
+                        ),
                     );
                     await Promise.all(notifyPromises);
 
                     const followers = await User.find({ _id: { $in: uniqueUserIds } }).select("email full_name");
                     const emailPromises = followers.map((user) =>
-                        sendFollowerNewEventEmail(user.email, user.full_name, event.name, event._id)
+                        sendFollowerNewEventEmail(user.email, user.full_name, event.name, event._id),
                     );
                     await Promise.allSettled(emailPromises);
                 }
@@ -812,7 +803,13 @@ export const approveEvent = async (req, res) => {
         }
 
         if (event.createdBy?.email) {
-            sendEventApprovalStatusEmail(event.createdBy.email, event.createdBy.full_name, event.name, approved, reason);
+            sendEventApprovalStatusEmail(
+                event.createdBy.email,
+                event.createdBy.full_name,
+                event.name,
+                approved,
+                reason,
+            );
         }
 
         return res
@@ -895,7 +892,9 @@ export const toggleLockEvent = async (req, res) => {
         if (event.createdBy?.email) {
             sendEventLockStatusEmail(event.createdBy.email, event.createdBy.full_name, event.name, lock, reason);
         }
-        return res.status(200).json({ success: true, message: lock ? "Đã đình chỉ sự kiện" : "Mở khóa sự kiện thành công" });
+        return res
+            .status(200)
+            .json({ success: true, message: lock ? "Đã đình chỉ sự kiện" : "Mở khóa sự kiện thành công" });
     } catch (error) {
         if (session.inTransaction()) await session.abortTransaction();
         session.endSession();
@@ -963,7 +962,13 @@ export const rejectEventCancellation = async (req, res) => {
         }
 
         if (event.createdBy?.email) {
-            sendEventCancellationStatusEmail(event.createdBy.email, event.createdBy.full_name, event.name, false, reason);
+            sendEventCancellationStatusEmail(
+                event.createdBy.email,
+                event.createdBy.full_name,
+                event.name,
+                false,
+                reason,
+            );
         }
 
         return res.status(200).json({ success: true, message: "Đã từ chối hủy" });
@@ -1067,8 +1072,6 @@ export const toggleEventFeatured = async (req, res) => {
 };
 
 // ================= FINANCES =================
-
-
 
 // [GET] /api/admin/categories
 export const getCategories = async (req, res) => {
@@ -1543,11 +1546,11 @@ export const getFinanceStats = async (req, res) => {
     try {
         const orderAgg = await Order.aggregate([
             { $match: { status: "completed" } },
-            { $group: { _id: null, gmv: { $sum: "$finalAmount" }, fee: { $sum: "$platformFee" } } }
+            { $group: { _id: null, gmv: { $sum: "$finalAmount" }, fee: { $sum: "$platformFee" } } },
         ]);
         const resaleAgg = await ResaleOrder.aggregate([
             { $match: { status: "completed" } },
-            { $group: { _id: null, gmv: { $sum: "$amount" }, fee: { $sum: "$platformFee" } } }
+            { $group: { _id: null, gmv: { $sum: "$amount" }, fee: { $sum: "$platformFee" } } },
         ]);
 
         const totalGmv = (orderAgg[0]?.gmv || 0) + (resaleAgg[0]?.gmv || 0);
@@ -1555,29 +1558,31 @@ export const getFinanceStats = async (req, res) => {
 
         const pendingWithdrawals = await WithdrawalRequest.aggregate([
             { $match: { status: "pending" } },
-            { $group: { _id: null, total: { $sum: "$amount" }, count: { $sum: 1 } } }
+            { $group: { _id: null, total: { $sum: "$amount" }, count: { $sum: 1 } } },
         ]);
 
         const approvedWithdrawals = await WithdrawalRequest.aggregate([
             { $match: { status: "approved" } },
-            { $group: { _id: null, total: { $sum: "$amount" }, count: { $sum: 1 } } }
+            { $group: { _id: null, total: { $sum: "$amount" }, count: { $sum: 1 } } },
         ]);
 
-        return res.status(200).json({
-            success: true,
-            data: {
-                totalGmv,
-                totalNetRevenue,
-                pending: {
-                    totalAmount: pendingWithdrawals[0]?.total || 0,
-                    count: pendingWithdrawals[0]?.count || 0
+        return res
+            .status(200)
+            .json({
+                success: true,
+                data: {
+                    totalGmv,
+                    totalNetRevenue,
+                    pending: {
+                        totalAmount: pendingWithdrawals[0]?.total || 0,
+                        count: pendingWithdrawals[0]?.count || 0,
+                    },
+                    approved: {
+                        totalAmount: approvedWithdrawals[0]?.total || 0,
+                        count: approvedWithdrawals[0]?.count || 0,
+                    },
                 },
-                approved: {
-                    totalAmount: approvedWithdrawals[0]?.total || 0,
-                    count: approvedWithdrawals[0]?.count || 0
-                }
-            }
-        });
+            });
     } catch (error) {
         return res.status(500).json({ success: false, message: "Lỗi máy chủ", error: error.message });
     }
@@ -1602,18 +1607,12 @@ export const getWithdrawals = async (req, res) => {
 
         const total = await WithdrawalRequest.countDocuments(query);
 
-        return res.status(200).json({
-            success: true,
-            data: {
-                withdrawals,
-                pagination: {
-                    page,
-                    limit,
-                    totalPages: Math.ceil(total / limit),
-                    total
-                }
-            }
-        });
+        return res
+            .status(200)
+            .json({
+                success: true,
+                data: { withdrawals, pagination: { page, limit, totalPages: Math.ceil(total / limit), total } },
+            });
     } catch (error) {
         return res.status(500).json({ success: false, message: "Lỗi máy chủ", error: error.message });
     }
@@ -1631,7 +1630,9 @@ export const approveWithdrawal = async (req, res) => {
         if (!proofImageUrl) {
             await session.abortTransaction();
             session.endSession();
-            return res.status(400).json({ success: false, message: "Vui lòng tải lên ảnh chụp biên lai chuyển khoản thành công" });
+            return res
+                .status(400)
+                .json({ success: false, message: "Vui lòng tải lên ảnh chụp biên lai chuyển khoản thành công" });
         }
 
         const withdrawal = await WithdrawalRequest.findById(id).session(session);
@@ -1651,29 +1652,33 @@ export const approveWithdrawal = async (req, res) => {
         withdrawal.proofImageUrl = proofImageUrl;
         await withdrawal.save({ session });
 
-        // Update OrgWalletTransaction or WalletTransaction to success
         if (withdrawal.orgId) {
             await OrgWalletTransaction.findOneAndUpdate(
                 { referenceId: withdrawal._id, type: "withdrawal" },
                 { status: "success", description: "Lệnh rút tiền đã được duyệt và chuyển khoản" },
-                { session }
+                { session },
             );
         } else if (withdrawal.userId) {
             await WalletTransaction.findOneAndUpdate(
                 { referenceId: withdrawal._id, type: "withdrawal" },
                 { status: "success", description: "Lệnh rút tiền đã được duyệt và chuyển khoản" },
-                { session }
+                { session },
             );
         }
 
-        await AuditLog.create([{
-            actor_id: req.user.userId,
-            action: "approve_withdrawal",
-            target_type: "WithdrawalRequest",
-            target_id: withdrawal._id,
-            severity: "info",
-            reason: adminNote || "Đã chuyển khoản thành công"
-        }], { session });
+        await AuditLog.create(
+            [
+                {
+                    actor_id: req.user.userId,
+                    action: "approve_withdrawal",
+                    target_type: "WithdrawalRequest",
+                    target_id: withdrawal._id,
+                    severity: "info",
+                    reason: adminNote || "Đã chuyển khoản thành công",
+                },
+            ],
+            { session },
+        );
 
         await session.commitTransaction();
         session.endSession();
@@ -1716,48 +1721,69 @@ export const rejectWithdrawal = async (req, res) => {
         withdrawal.adminNote = adminNote;
         await withdrawal.save({ session });
 
-        // Refund money back to the wallet
         if (withdrawal.orgId) {
-            await Organization.findByIdAndUpdate(withdrawal.orgId, { $inc: { walletBalance: withdrawal.amount } }, { session });
+            await Organization.findByIdAndUpdate(
+                withdrawal.orgId,
+                { $inc: { walletBalance: withdrawal.amount } },
+                { session },
+            );
             await OrgWalletTransaction.findOneAndUpdate(
                 { referenceId: withdrawal._id, type: "withdrawal" },
                 { status: "failed", description: `Bị từ chối: ${adminNote}` },
-                { session }
+                { session },
             );
-            // Create a refund transaction
-            await OrgWalletTransaction.create([{
-                orgId: withdrawal.orgId,
-                amount: withdrawal.amount,
-                type: "refund",
-                status: "success",
-                referenceId: withdrawal._id,
-                description: "Hoàn tiền do lệnh rút bị từ chối"
-            }], { session });
+            await OrgWalletTransaction.create(
+                [
+                    {
+                        orgId: withdrawal.orgId,
+                        amount: withdrawal.amount,
+                        type: "refund",
+                        status: "success",
+                        referenceId: withdrawal._id,
+                        description: "Hoàn tiền do lệnh rút bị từ chối",
+                    },
+                ],
+                { session },
+            );
         } else if (withdrawal.userId) {
-            await User.findByIdAndUpdate(withdrawal.userId, { $inc: { walletBalance: withdrawal.amount } }, { session });
+            await User.findByIdAndUpdate(
+                withdrawal.userId,
+                { $inc: { walletBalance: withdrawal.amount } },
+                { session },
+            );
             await WalletTransaction.findOneAndUpdate(
                 { referenceId: withdrawal._id, type: "withdrawal" },
                 { status: "failed", description: `Bị từ chối: ${adminNote}` },
-                { session }
+                { session },
             );
-            await WalletTransaction.create([{
-                userId: withdrawal.userId,
-                amount: withdrawal.amount,
-                type: "refund",
-                status: "success",
-                referenceId: withdrawal._id,
-                description: "Hoàn tiền do lệnh rút bị từ chối"
-            }], { session });
+            await WalletTransaction.create(
+                [
+                    {
+                        userId: withdrawal.userId,
+                        amount: withdrawal.amount,
+                        type: "refund",
+                        status: "success",
+                        referenceId: withdrawal._id,
+                        description: "Hoàn tiền do lệnh rút bị từ chối",
+                    },
+                ],
+                { session },
+            );
         }
 
-        await AuditLog.create([{
-            actor_id: req.user.userId,
-            action: "reject_withdrawal",
-            target_type: "WithdrawalRequest",
-            target_id: withdrawal._id,
-            severity: "warning",
-            reason: adminNote
-        }], { session });
+        await AuditLog.create(
+            [
+                {
+                    actor_id: req.user.userId,
+                    action: "reject_withdrawal",
+                    target_type: "WithdrawalRequest",
+                    target_id: withdrawal._id,
+                    severity: "warning",
+                    reason: adminNote,
+                },
+            ],
+            { session },
+        );
 
         await session.commitTransaction();
         session.endSession();

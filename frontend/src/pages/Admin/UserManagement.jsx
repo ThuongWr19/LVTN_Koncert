@@ -55,7 +55,7 @@ const renderActivityDetails = (act) => {
                     }
                     return (
                         <div key={key} className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 text-xs">
-                            <span className="font-bold text-gray-600 capitalize flex items-center gap-1.5 min-w-[100px]">
+                            <span className="font-bold text-gray-600 capitalize flex items-center gap-1.5 min-w-25">
                                 <span className="w-1 h-1 rounded-full bg-emerald-400"></span>
                                 {key.replace(/_/g, ' ')}
                             </span>
@@ -469,7 +469,7 @@ const UserManagementPage = () => {
                                                 </span>
                                                 <span className="text-[10px] font-bold text-blue-800 uppercase tracking-wider mt-1">Vé bán ra</span>
                                             </div>
-                                            <div className="col-span-2 bg-gradient-to-r from-amber-50 to-yellow-50 p-4 rounded-xl border border-amber-100 flex flex-col items-center justify-center text-center shadow-sm hover:shadow-md transition-all">
+                                            <div className="col-span-2 bg-linear-to-r from-amber-50 to-yellow-50 p-4 rounded-xl border border-amber-100 flex flex-col items-center justify-center text-center shadow-sm hover:shadow-md transition-all">
                                                 <span className="text-2xl font-black text-amber-600">
                                                     {isLoadingDetails ? "..." : (selectedUserDetails?.stats?.totalCommissionFromOrganizer ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(selectedUserDetails.stats.totalCommissionFromOrganizer) : "0 ₫")}
                                                 </span>
@@ -513,7 +513,7 @@ const UserManagementPage = () => {
                                         <span className="text-[10px] font-medium text-emerald-600 bg-emerald-50 px-2 py-1 rounded-full">Hệ thống</span>
                                     </h4>
                                     
-                                    <div className="relative pl-4 space-y-6 before:absolute before:inset-0 before:ml-5 before:-translate-x-px before:h-full before:w-0.5 before:bg-gradient-to-b before:from-gray-200 before:via-gray-200 before:to-transparent">
+                                    <div className="relative pl-4 space-y-6 before:absolute before:inset-0 before:ml-5 before:-translate-x-px before:h-full before:w-0.5 before:bg-linear-to-b before:from-gray-200 before:via-gray-200 before:to-transparent">
                                         {isLoadingDetails ? (
                                             <div className="flex justify-center p-4">
                                                 <span className="animate-spin w-6 h-6 border-2 border-emerald-500 border-t-transparent rounded-full"></span>
@@ -521,7 +521,7 @@ const UserManagementPage = () => {
                                         ) : selectedUserDetails?.recentActivities?.length > 0 ? (
                                             selectedUserDetails.recentActivities.map((act, idx) => (
                                                 <div key={act._id || idx} className="relative flex items-start gap-4 hover:-translate-y-1 transition-transform">
-                                                    <div className={`absolute left-[-21px] flex items-center justify-center w-3 h-3 rounded-full border-2 border-white shadow mt-1 ${idx === 0 ? 'bg-emerald-500' : 'bg-gray-300'}`}></div>
+                                                    <div className={`absolute -left-5.25 flex items-center justify-center w-3 h-3 rounded-full border-2 border-white shadow mt-1 ${idx === 0 ? 'bg-emerald-500' : 'bg-gray-300'}`}></div>
                                                     
                                                     <div className="w-full bg-gray-50 p-3 rounded-lg border border-gray-100">
                                                         <div className="flex items-center justify-between mb-1">

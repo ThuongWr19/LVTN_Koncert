@@ -23,7 +23,7 @@ import { Stage, Layer, Rect, Circle, Text as KonvaText, Group } from "react-konv
 
 const SeatmapPreview = ({ layout }) => {
     if (!layout || !layout.blocks) return (
-        <div className="w-full h-[300px] flex items-center justify-center bg-gray-100 rounded-xl border border-gray-200">
+        <div className="w-full h-75 flex items-center justify-center bg-gray-100 rounded-xl border border-gray-200">
             <span className="text-gray-400">Không có dữ liệu sơ đồ</span>
         </div>
     );
@@ -34,7 +34,7 @@ const SeatmapPreview = ({ layout }) => {
     const totalCellSize = seatSize + seatSpacing;
 
     return (
-        <div className="w-full h-[400px] bg-[#f8fafc] rounded-xl border border-gray-200 overflow-hidden shadow-inner cursor-grab active:cursor-grabbing">
+        <div className="w-full h-100 bg-[#f8fafc] rounded-xl border border-gray-200 overflow-hidden shadow-inner cursor-grab active:cursor-grabbing">
             <Stage width={2000} height={2000} scaleX={0.6} scaleY={0.6} draggable>
                 <Layer>
                     {stages.map(s => (
@@ -239,13 +239,12 @@ const EventTicketsPage = () => {
             const newValue = !useCustomSeating;
             const payload = { useCustomSeating: newValue };
             if (newValue && !event.seatingLayout) {
-                // Initialize with venue layout
                 payload.seatingLayout = event.venueId?.seatingLayout;
             }
             await eventService.updateEvent(eventId, payload);
             toast.success(newValue ? "Đã bật sơ đồ tuỳ chỉnh" : "Đã chuyển về sơ đồ mặc định");
             setUseCustomSeating(newValue);
-            fetchData(); // Reload zones
+            fetchData();
         } catch (error) {
             toast.error("Lỗi khi chuyển đổi cài đặt sơ đồ");
         }
@@ -309,7 +308,6 @@ const EventTicketsPage = () => {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-                {/* Cột trái: Hạng vé */}
                 <div className="lg:col-span-4 space-y-4">
                     <h2 className="text-lg font-bold flex items-center gap-2 mb-4">
                         <Ticket className="w-5 h-5 text-blue-500" />
@@ -365,7 +363,6 @@ const EventTicketsPage = () => {
                     )}
                 </div>
 
-                {/* Cột phải: Thiết lập Sơ đồ & Gán khu vực */}
                 <div className="lg:col-span-8 space-y-6">
                     <div className="bg-white p-6 rounded-xl border shadow-sm flex flex-col items-start gap-4">
                         <div className="flex items-center justify-between w-full">
@@ -493,7 +490,6 @@ const EventTicketsPage = () => {
                 </div>
             </div>
 
-            {/* Modal Edit Ticket */}
             {showModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
                     <div className="bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">

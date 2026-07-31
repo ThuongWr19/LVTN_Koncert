@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { formatCurrency, formatDate } from "../../utils/formatters";
 import { adminService } from "../../services/adminService";
 import toast from "react-hot-toast";
@@ -17,27 +17,17 @@ const FinanceManagement = () => {
     const [activeTab, setActiveTab] = useState("pending");
     const [pagination, setPagination] = useState({ page: 1, limit: 10, totalPages: 1, total: 0 });
     
-    // Modal state for approve
     const [showApproveModal, setShowApproveModal] = useState(false);
     const [proofFile, setProofFile] = useState(null);
     const [approveNote, setApproveNote] = useState("");
     const [selectedPreviewImage, setSelectedPreviewImage] = useState(null);
 
-    // Modal state for rejection
     const [showRejectModal, setShowRejectModal] = useState(false);
     const [selectedRequest, setSelectedRequest] = useState(null);
     const [rejectReason, setRejectReason] = useState("");
     const [isProcessing, setIsProcessing] = useState(false);
 
-    useEffect(() => {
-        fetchStats();
-    }, []);
-
-    useEffect(() => {
-        fetchWithdrawals(pagination.page, activeTab);
-    }, [pagination.page, activeTab]);
-
-    const fetchStats = async () => {
+    const fetchStats = useCallback(async () => {
         try {
             setStatsLoading(true);
             const res = await adminService.getFinanceStats();
@@ -49,9 +39,9 @@ const FinanceManagement = () => {
         } finally {
             setStatsLoading(false);
         }
-    };
+    }, []);
 
-    const fetchWithdrawals = async (page = 1, status = "pending") => {
+    const fetchWithdrawals = useCallback(async (page = 1, status = "pending") => {
         try {
             setLoading(true);
             const res = await adminService.getWithdrawals({ page, limit: pagination.limit, status });
@@ -70,11 +60,19 @@ const FinanceManagement = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [pagination.limit]);
+
+    useEffect(() => {
+        fetchStats();
+    }, [fetchStats]);
+
+    useEffect(() => {
+        fetchWithdrawals(pagination.page, activeTab);
+    }, [pagination.page, activeTab, fetchWithdrawals]);
 
     const handleTabChange = (tab) => {
         setActiveTab(tab);
-        setPagination(prev => ({ ...prev, page: 1 })); // reset page
+        setPagination(prev => ({ ...prev, page: 1 }));
     };
 
     const handleApproveClick = (req) => {
@@ -156,7 +154,6 @@ const FinanceManagement = () => {
 
     return (
         <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-8 animate-fade-in pb-20">
-            {/* Header */}
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                 <div>
                     <h1 className="text-3xl font-bold text-gray-900 tracking-tight flex items-center gap-3">
@@ -173,7 +170,6 @@ const FinanceManagement = () => {
                 </button>
             </div>
 
-            {/* Stats Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 <div className="bg-white rounded-2xl p-6 border border-amber-100 shadow-sm shadow-amber-500/5 relative overflow-hidden">
 
@@ -201,7 +197,7 @@ const FinanceManagement = () => {
                     </div>
                 </div>
 
-                <div className="bg-gradient-to-br from-[#1F7A54]/10 to-emerald-50 rounded-2xl p-6 border border-[#1F7A54]/20">
+                <div className="bg-linear-to-br from-[#1F7A54]/10 to-emerald-50 rounded-2xl p-6 border border-[#1F7A54]/20">
                     <h4 className="font-bold text-[#1F7A54] flex items-center gap-2 mb-2">
                         Quy trình xử lý
                     </h4>
@@ -213,9 +209,7 @@ const FinanceManagement = () => {
                 </div>
             </div>
 
-            {/* Main Content */}
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-                {/* Tabs */}
                 <div className="border-b border-gray-100 flex overflow-x-auto no-scrollbar">
                     {["pending", "approved", "rejected"].map((tab) => (
                         <button
@@ -237,7 +231,6 @@ const FinanceManagement = () => {
                     ))}
                 </div>
 
-                {/* Table */}
                 <div className="overflow-x-auto">
                     <table className="w-full text-sm text-left">
                         <thead className="text-xs text-gray-500 uppercase bg-gray-50 border-b border-gray-100">
@@ -343,7 +336,6 @@ const FinanceManagement = () => {
                     </table>
                 </div>
                 
-                {/* Pagination */}
                 {pagination.totalPages > 1 && (
                     <div className="p-4 border-t border-gray-100">
                         <Pagination 
@@ -355,7 +347,6 @@ const FinanceManagement = () => {
                 )}
             </div>
 
-            {/* Modal Duyệt */}
             {showApproveModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in">
                     <div className="bg-white rounded-2xl w-full max-w-md overflow-hidden shadow-2xl animate-scale-in">
@@ -370,7 +361,7 @@ const FinanceManagement = () => {
                         </div>
                         <div className="p-6 space-y-4">
                             <div className="bg-emerald-50 text-emerald-800 p-3 rounded-lg text-sm flex gap-2">
-                                <AlertCircle className="w-5 h-5 flex-shrink-0" />
+                                <AlertCircle className="w-5 h-5 shrink-0" />
                                 <p>Vui lòng chuyển khoản số tiền <strong>{formatCurrency(selectedRequest?.amount)}</strong> đến tài khoản của người dùng trước khi duyệt.</p>
                             </div>
                             
@@ -436,7 +427,6 @@ const FinanceManagement = () => {
                 </div>
             )}
 
-            {/* Modal Từ chối */}
             {showRejectModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in">
                     <div className="bg-white rounded-2xl w-full max-w-md overflow-hidden shadow-2xl animate-scale-in">
@@ -482,7 +472,6 @@ const FinanceManagement = () => {
                 </div>
             )}
 
-            {/* Modal Xem trước biên lai đã duyệt */}
             {selectedPreviewImage && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in" onClick={() => setSelectedPreviewImage(null)}>
                     <div className="relative max-w-4xl max-h-[90vh] w-full flex justify-center" onClick={(e) => e.stopPropagation()}>

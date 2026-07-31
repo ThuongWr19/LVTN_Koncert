@@ -58,7 +58,7 @@ export default function DashboardPage() {
 
     if (loading) {
         return (
-            <div className="flex justify-center items-center h-full min-h-[400px]">
+            <div className="flex justify-center items-center h-full min-h-100">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
             </div>
         );
@@ -73,9 +73,9 @@ export default function DashboardPage() {
         : 0;
 
     const pieData = [
-        { name: 'Đã Check-in', value: ticketStatusDistribution.checkedIn, color: '#10b981' }, // emerald
-        { name: 'Chưa Check-in', value: ticketStatusDistribution.sold - ticketStatusDistribution.checkedIn, color: '#3b82f6' }, // blue
-        { name: 'Chờ thanh toán', value: ticketStatusDistribution.pending, color: '#f59e0b' } // amber
+        { name: 'Đã Check-in', value: ticketStatusDistribution.checkedIn, color: '#10b981' },
+        { name: 'Chưa Check-in', value: ticketStatusDistribution.sold - ticketStatusDistribution.checkedIn, color: '#3b82f6' },
+        { name: 'Chờ thanh toán', value: ticketStatusDistribution.pending, color: '#f59e0b' } 
     ].filter(item => item.value > 0);
 
     return (
@@ -87,7 +87,6 @@ export default function DashboardPage() {
                 </p>
             </div>
 
-            {/* Metrics Grid - Flat Design */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
                 <div className="bg-white p-5 rounded-xl border border-gray-100 flex flex-col justify-between">
                     <div className="flex items-center gap-2 text-gray-500 mb-3">
@@ -139,10 +138,8 @@ export default function DashboardPage() {
                 </div>
             </div>
 
-            {/* Charts Section */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 
-                {/* Revenue Area Chart */}
                 <div className="lg:col-span-2 bg-white p-6 rounded-xl border border-gray-100">
                     <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-wider mb-6">Doanh thu 30 ngày</h3>
                     <div className="h-72">
@@ -188,7 +185,6 @@ export default function DashboardPage() {
                     </div>
                 </div>
 
-                {/* Ticket Distribution */}
                 <div className="bg-white p-6 rounded-xl border border-gray-100 flex flex-col">
                     <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-wider mb-6">Trạng thái vé</h3>
                     <div className="flex-1 flex flex-col justify-center items-center">
@@ -233,7 +229,6 @@ export default function DashboardPage() {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                {/* Recent Orders */}
                 <div className="lg:col-span-2 bg-white rounded-xl border border-gray-100 overflow-hidden flex flex-col">
                     <div className="p-5 border-b border-gray-100">
                         <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-wider">Đơn hàng gần nhất</h3>
@@ -255,7 +250,7 @@ export default function DashboardPage() {
                                                 <div className="font-medium text-gray-900">{order.userId?.full_name}</div>
                                                 <div className="text-xs text-gray-500">{order.userId?.email}</div>
                                             </td>
-                                            <td className="px-5 py-3 truncate max-w-[200px]" title={order.eventId?.name}>
+                                            <td className="px-5 py-3 truncate max-w-50" title={order.eventId?.name}>
                                                 {order.eventId?.name}
                                             </td>
                                             <td className="px-5 py-3 text-right font-medium text-gray-900">
@@ -275,9 +270,7 @@ export default function DashboardPage() {
                     </div>
                 </div>
 
-                {/* Sidebar: Top Events & Upcoming */}
                 <div className="space-y-6">
-                    {/* Top Events */}
                     <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
                         <div className="p-5 border-b border-gray-100 flex items-center gap-2">
                             <TrendingUp className="w-4 h-4 text-primary-500" />
@@ -304,7 +297,6 @@ export default function DashboardPage() {
                         </div>
                     </div>
 
-                    {/* Upcoming Events */}
                     <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
                         <div className="p-5 border-b border-gray-100 flex justify-between items-center">
                             <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-wider">Sắp diễn ra</h3>

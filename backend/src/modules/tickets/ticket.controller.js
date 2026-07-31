@@ -179,7 +179,6 @@ export const giftTicket = async (req, res) => {
             return res.status(400).json({ success: false, message: "Vé không ở trạng thái hợp lệ để tặng." });
         }
 
-        // Bổ sung: Chặn vé khách mời không được phép tặng
         if (ticket.ticketCode && ticket.ticketCode.startsWith("GUEST-")) {
             return res.status(400).json({ success: false, message: "Vé dành cho khách mời không được phép tặng." });
         }
@@ -434,8 +433,6 @@ export const checkinTicket = async (req, res) => {
 
         const event = ticket.eventId;
         
-        // Cần kiểm tra Staff có quyền soát vé tại sự kiện và cổng này không
-        // Nếu assignedStaff rỗng thì bỏ qua (cho phép mọi người). Nếu có, phải kiểm tra
         if (event.assignedStaff && event.assignedStaff.length > 0) {
             const isAssigned = event.assignedStaff.some(s => s.staffId.toString() === staffId && s.gate === gateId);
             const OrganizerMember = mongoose.model('OrganizerMember');
@@ -580,7 +577,6 @@ export const listTicketForResale = async (req, res) => {
             return res.status(400).json({ success: false, message: "Sự kiện đã diễn ra, không thể bán lại vé." });
         }
 
-        // Fix Race Condition: Atomically update ticket status to prevent duplicate listings
         const updatedTicket = await Ticket.findOneAndUpdate(
             { _id: ticket._id, status: "active" },
             { $set: { status: "listed" } },

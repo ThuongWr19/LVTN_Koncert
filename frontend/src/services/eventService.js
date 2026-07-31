@@ -26,17 +26,15 @@ const eventService = {
 	uploadDescriptionImage: (formData) => axiosInstance.post("/events/upload-image", formData, { headers: { "Content-Type": "multipart/form-data" } }),
 	deleteDraftEvent: (eventId) => axiosInstance.delete(`/events/${eventId}/draft`),
 
-	// Promo Codes (Mã giảm giá)
 	getPromoCodes: (eventId) => axiosInstance.get(`/events/${eventId}/promo-codes`),
 	createPromoCode: (eventId, data) => axiosInstance.post(`/events/${eventId}/promo-codes`, data),
 	updatePromoCode: (eventId, promoId, data) => axiosInstance.put(`/events/${eventId}/promo-codes/${promoId}`, data),
 	deletePromoCode: (eventId, promoId) => axiosInstance.delete(`/events/${eventId}/promo-codes/${promoId}`),
 	
-	// Khán giả (Người dùng)
 	validatePromoCode: (eventId, data) => axiosInstance.post(`/events/${eventId}/promo-codes/validate`, data),
 	getPublicPromoCodes: (eventId) => axiosInstance.get(`/events/${eventId}/promo-codes/public`),
 	collectPromoCode: (eventId, data) => axiosInstance.post(`/events/${eventId}/promo-codes/collect`, data),
-	// Guest List VIP
+
 	getGuestList: (eventId) => axiosInstance.get(`/events/${eventId}/guest-list`),
 	addGuestVIP: (eventId, data) => axiosInstance.post(`/events/${eventId}/guest-list`, data),
 	importGuestList: (eventId, data) => axiosInstance.post(`/events/${eventId}/guest-list/import`, data),
@@ -45,7 +43,6 @@ const eventService = {
 	resendGuestTicket: (eventId, guestId) => axiosInstance.post(`/events/${eventId}/guest-list/${guestId}/resend`),
 	deleteGuest: (eventId, guestId) => axiosInstance.delete(`/events/${eventId}/guest-list/${guestId}`),
 
-	// Quản lý vé
 	getEventAttendees: (eventId, params) => axiosInstance.get(`/events/${eventId}/attendees`, { params }),
 	lockTicket: (eventId, ticketId, reason) => axiosInstance.put(`/events/${eventId}/tickets/${ticketId}/lock`, { reason }),
 	unlockTicket: (eventId, ticketId, reason) => axiosInstance.put(`/events/${eventId}/tickets/${ticketId}/unlock`, { reason }),

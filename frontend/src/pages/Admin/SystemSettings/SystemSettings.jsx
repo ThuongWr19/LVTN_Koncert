@@ -49,7 +49,6 @@ const SystemSettingsPage = () => {
         setIsSaving(true);
         setSaveSuccess(false);
 
-        // Validate
         if (settings.ticketHoldTime < 5 || settings.ticketHoldTime > 30) {
             toast.error("Thời gian giữ vé phải từ 5 đến 30 phút.");
             setIsSaving(false);
@@ -88,7 +87,6 @@ const SystemSettingsPage = () => {
 
     return (
         <div className="space-y-6 max-w-6xl mx-auto pb-24 animate-fade-in">
-            {/* Header */}
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                 <div>
                     <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
@@ -120,7 +118,6 @@ const SystemSettingsPage = () => {
                 
                 <div className="lg:col-span-2 space-y-6">
                     
-                    {/* Giao dịch & Vé */}
                     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
                         <div className="px-6 py-4 border-b border-gray-100 bg-gray-50/50 flex items-center gap-2">
                             <Activity className="w-5 h-5 text-blue-500" />
@@ -188,7 +185,6 @@ const SystemSettingsPage = () => {
                         </div>
                     </div>
 
-                    {/* Liên hệ CSKH */}
                     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
                         <div className="px-6 py-4 border-b border-gray-100 bg-gray-50/50 flex items-center gap-2">
                             <ShieldAlert className="w-5 h-5 text-purple-500" />
@@ -231,7 +227,6 @@ const SystemSettingsPage = () => {
 
                 </div>
 
-                {/* Sidebar / Maintenance Mode */}
                 <div className="space-y-6">
                     <div className={`rounded-2xl border transition-all duration-500 ${settings.maintenanceMode ? "bg-red-50 border-red-200 shadow-lg shadow-red-500/10" : "bg-white border-gray-100 shadow-sm hover:shadow-md"}`}>
                         <div className="p-8 flex flex-col items-center text-center space-y-5">
@@ -262,8 +257,7 @@ const SystemSettingsPage = () => {
                         </div>
                     </div>
 
-                    {/* Info Card */}
-                    <div className="bg-gradient-to-br from-[#1F7A54]/10 to-emerald-50 rounded-2xl p-6 border border-[#1F7A54]/20">
+                    <div className="bg-linear-to-br from-[#1F7A54]/10 to-emerald-50 rounded-2xl p-6 border border-[#1F7A54]/20">
                         <h4 className="font-bold text-[#1F7A54] flex items-center gap-2 mb-2">
                             <Info className="w-5 h-5" />
                             Lưu ý quan trọng

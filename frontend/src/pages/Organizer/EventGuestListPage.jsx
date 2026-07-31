@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { ArrowLeft, Plus, Search, Gift, Mail, Trash2, XCircle, Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
@@ -20,16 +20,12 @@ const EventGuestListPage = () => {
     const [revokeState, setRevokeState] = useState({ isOpen: false, guestId: null });
     const [issuingGuestId, setIssuingGuestId] = useState(null);
 
-    useEffect(() => {
-        fetchData();
-    }, [eventId]);
-
-    const fetchData = async () => {
+    const fetchData = useCallback(async () => {
         setIsLoading(true);
         try {
             const [eventRes, guestRes] = await Promise.all([
                 eventService.getEventById(eventId),
-                eventService.getGuestList(eventId)
+                eventService.getGuestList(eventId),
             ]);
             setEventDetail(eventRes.data.data);
             setGuestList(guestRes.data.data);
@@ -38,7 +34,11 @@ const EventGuestListPage = () => {
         } finally {
             setIsLoading(false);
         }
-    };
+    }, [eventId]);
+
+    useEffect(() => {
+        fetchData();
+    }, [fetchData]);
 
     const handleIssueTicket = async (guestId) => {
         setIssuingGuestId(guestId);
@@ -91,16 +91,16 @@ const EventGuestListPage = () => {
         }
     };
 
-    const filteredGuests = guestList.filter((guest) =>
-        guest.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        guest.email.toLowerCase().includes(searchTerm.toLowerCase())
+    const filteredGuests = guestList.filter(
+        (guest) =>
+            guest.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            guest.email.toLowerCase().includes(searchTerm.toLowerCase()),
     );
 
     if (isLoading) return <div className="p-8 text-center">Đang tải dữ liệu...</div>;
 
     return (
         <div className="p-4 md:p-8 max-w-7xl mx-auto min-h-[calc(100vh-200px)]">
-
             <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-200 mb-6 flex flex-col md:flex-row gap-4 items-center justify-between">
                 <div className="relative w-full md:w-96">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
@@ -123,7 +123,7 @@ const EventGuestListPage = () => {
 
             <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
                 <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse min-w-[800px]">
+                    <table className="w-full text-left border-collapse min-w-200">
                         <thead>
                             <tr className="bg-gray-50 border-b border-gray-200 text-sm text-gray-600">
                                 <th className="p-4 font-medium">Họ Tên</th>
@@ -181,7 +181,9 @@ const EventGuestListPage = () => {
                                                         )}
                                                     </button>
                                                     <button
-                                                        onClick={() => setConfirmDeleteState({ isOpen: true, guestId: guest._id })}
+                                                        onClick={() =>
+                                                            setConfirmDeleteState({ isOpen: true, guestId: guest._id })
+                                                        }
                                                         className="p-1.5 bg-red-50 text-red-600 hover:bg-red-100 rounded-md transition-colors"
                                                         title="Xoá khách mời"
                                                     >
@@ -198,7 +200,9 @@ const EventGuestListPage = () => {
                                                         <Mail className="w-4 h-4" />
                                                     </button>
                                                     <button
-                                                        onClick={() => setRevokeState({ isOpen: true, guestId: guest._id })}
+                                                        onClick={() =>
+                                                            setRevokeState({ isOpen: true, guestId: guest._id })
+                                                        }
                                                         className="p-1.5 bg-gray-50 text-gray-600 hover:bg-gray-200 rounded-md transition-colors"
                                                         title="Thu hồi vé"
                                                     >

@@ -15,7 +15,6 @@ router.get("/my-org", verifyToken, role(["owner", "manager", "staff"]), getMyOrg
 router.put("/my-org", verifyToken, role(["owner"]), uploadOrg.single("logo"), updateMyOrganization);
 router.put("/my-org/bank-account", verifyToken, role(["owner"]), configBankAccount);
 
-// Wallet routes
 router.get("/my-org/wallet", verifyToken, role(["owner"]), getWalletInfo);
 router.post("/my-org/wallet/withdraw", verifyToken, role(["owner"]), createWithdrawalRequest);
 router.put("/my-org/wallet/bank-info", verifyToken, role(["owner"]), updateBankInfo);

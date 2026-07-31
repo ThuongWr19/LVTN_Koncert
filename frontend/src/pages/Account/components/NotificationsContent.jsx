@@ -337,7 +337,6 @@ const NotificationsContent = () => {
 				</div>
 			</div>
 
-			{/* Danh sách thông báo */}
 			{loading ? (
 				<div className="flex justify-center py-20">
 					<LoadingSpinner size="lg" />

@@ -33,7 +33,6 @@ axiosInstance.interceptors.response.use(
 	async (error) => {
 		const originalRequest = error.config;
 
-		// Handle Maintenance Mode (503 Service Unavailable)
 		if (error.response?.status === 503) {
 			if (window.location.pathname !== "/maintenance" && !window.location.pathname.startsWith("/admin")) {
 				window.location.href = "/maintenance";

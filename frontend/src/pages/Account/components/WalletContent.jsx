@@ -14,10 +14,6 @@ const WalletContent = () => {
 	const [isSavingBank, setIsSavingBank] = useState(false);
 	const [showWithdrawModal, setShowWithdrawModal] = useState(false);
 
-	useEffect(() => {
-		fetchWalletData();
-	}, []);
-
 	const fetchWalletData = async () => {
 		try {
 			const res = await userServices.getWallet();
@@ -34,6 +30,10 @@ const WalletContent = () => {
 			setLoading(false);
 		}
 	};
+
+	useEffect(() => {
+		fetchWalletData();
+	}, []);
 
 	const handleSaveBankInfo = async (e) => {
 		e.preventDefault();
@@ -90,8 +90,7 @@ const WalletContent = () => {
 		<div className="flex flex-col gap-6 p-4">
 			<h2 className="text-2xl font-bold border-b border-gray-300 pb-2">Ví của tôi</h2>
 
-			{/* Balance Card */}
-			<div className="bg-gradient-to-r from-blue-500 to-indigo-600 rounded-xl p-6 text-white shadow-lg flex flex-col md:flex-row justify-between items-center gap-4">
+			<div className="bg-linear-to-r from-blue-500 to-indigo-600 rounded-xl p-6 text-white shadow-lg flex flex-col md:flex-row justify-between items-center gap-4">
 				<div>
 					<p className="text-sm opacity-80 mb-1">Số dư khả dụng</p>
 					<h3 className="text-4xl font-bold">{formatCurrency(balance)}</h3>
@@ -110,7 +109,6 @@ const WalletContent = () => {
 				</button>
 			</div>
 
-			{/* Bank Info */}
 			<div className="bg-white rounded-xl p-6 border border-gray-200 shadow-sm">
 				<h3 className="text-lg font-bold mb-4">Thông tin Ngân hàng nhận tiền</h3>
 				<form onSubmit={handleSaveBankInfo} className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -156,7 +154,6 @@ const WalletContent = () => {
 				</form>
 			</div>
 
-			{/* Transaction History */}
 			<div className="bg-white rounded-xl p-6 border border-gray-200 shadow-sm mt-4">
 				<h3 className="text-lg font-bold mb-4">Lịch sử Giao dịch</h3>
 				{transactions.length === 0 ? (
@@ -200,7 +197,6 @@ const WalletContent = () => {
 				)}
 			</div>
 
-			{/* Withdraw Modal */}
 			{showWithdrawModal && (
 				<div className="fixed inset-0 bg-black/50 flex justify-center items-center z-50">
 					<div className="bg-white rounded-xl p-6 w-full max-w-md">

@@ -271,7 +271,6 @@ const CreateEventPage = () => {
             </div>
         );
 
-    // Stepper UI
     const steps = [
         { id: 1, name: "Thông tin cơ bản" },
         { id: 2, name: "Thời gian & Địa điểm" },
@@ -302,7 +301,6 @@ const CreateEventPage = () => {
                 </>
             )}
 
-            {/* Stepper Header */}
             <div className="mb-8">
                 <div className="flex items-center justify-between relative">
                     <div className="absolute left-0 top-1/2 -translate-y-1/2 w-full h-1 bg-gray-200 rounded-full z-0"></div>
@@ -434,7 +432,6 @@ const CreateEventPage = () => {
                         <h2 className="text-xl font-bold text-gray-800 border-b pb-2 uppercase">3. Chi tiết & Hình ảnh</h2>
                         
                         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                            {/* Cột trái: Mô tả */}
                             <div className="lg:col-span-2 space-y-2 flex flex-col h-full">
                                 <label className="block text-xs font-bold text-gray-700">Mô tả sự kiện (Rich Text)</label>
                                 <ReactQuill 
@@ -448,7 +445,6 @@ const CreateEventPage = () => {
                                 />
                             </div>
 
-                            {/* Cột phải: Hình ảnh, Sơ đồ, Nghệ sĩ */}
                             <div className="space-y-6">
                                 <div>
                                     <label className="block text-xs font-bold text-gray-700 mb-1.5">Ảnh bìa (Banner)</label>
@@ -499,7 +495,6 @@ const CreateEventPage = () => {
                             <span>Kiểm tra lại toàn bộ thông tin. Bấm "Lưu Sự Kiện" nếu mọi thứ đã hoàn tất.</span>
                         </div>
                         
-                        {/* PREVIEW UI */}
                         <div className="relative w-full flex flex-col md:flex-row rounded-4xl overflow-hidden shadow-2xl mb-12 bg-white pointer-events-none">
                             <div className="relative flex-1 p-8 md:p-12 text-white min-h-100 flex flex-col justify-end overflow-hidden group">
                                 <div className="absolute inset-0">
@@ -535,7 +530,6 @@ const CreateEventPage = () => {
                             </div>
                         </div>
 
-                        {/* CONTENT UI */}
                         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 pb-8">
                             <div className="lg:col-span-2 space-y-8">
                                 <section className="bg-white rounded-3xl p-8 border border-gray-100 shadow-sm">
@@ -579,7 +573,6 @@ const CreateEventPage = () => {
                     </div>
                 )}
                 
-                {/* Stepper Navigation Buttons */}
                 <div className="mt-8 pt-6 border-t border-gray-100 flex justify-between items-center">
                     <Button 
                         type="button" 

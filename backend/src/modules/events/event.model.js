@@ -28,10 +28,7 @@ const eventSchema = new mongoose.Schema({
     updatedAt: { type: Date, default: Date.now },
     isFeatured: { type: Boolean, default: false },
     gates: [{ type: String }],
-    assignedStaff: [{
-        staffId: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
-        gate: { type: String }
-    }],
+    assignedStaff: [{ staffId: { type: mongoose.Schema.Types.ObjectId, ref: "User" }, gate: { type: String } }],
 });
 
 const ticketTypeSchema = new mongoose.Schema(
@@ -92,7 +89,11 @@ const rowSchema = new mongoose.Schema({
 const seatSchema = new mongoose.Schema({
     rowId: { type: mongoose.Schema.Types.ObjectId, ref: "Row", required: true },
     label: String,
-    status: { type: String, enum: ["available", "reserved", "sold", "unavailable", "held", "locked"], default: "available" },
+    status: {
+        type: String,
+        enum: ["available", "reserved", "sold", "unavailable", "held", "locked"],
+        default: "available",
+    },
     positionXOffset: Number,
     externalSeatId: String,
     heldBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
@@ -115,32 +116,30 @@ const guestListSchema = new mongoose.Schema({
 const promoSchema = new mongoose.Schema({
     eventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event", required: true },
     code: { type: String, required: true, unique: true },
-    isPublic: { type: Boolean, default: false }, // Hiển thị công khai hay mã ẩn
-    isActive: { type: Boolean, default: true },  // Cho phép ngưng sử dụng mã
+    isPublic: { type: Boolean, default: false },
+    isActive: { type: Boolean, default: true },
     discountType: { type: String, enum: ["percentage", "fixed"], required: true },
     discountValue: { type: Number, required: true },
-    maxDiscountAmount: { type: Number, default: null }, // Giới hạn số tiền giảm tối đa (nếu là percentage)
-    
-    // Các điều kiện áp dụng
-    minOrderValue: { type: Number, default: 0 }, // Giá trị đơn hàng tối thiểu
-    minTicketQuantity: { type: Number, default: 1 }, // Số lượng vé tối thiểu trong đơn
-    applicableTicketTypes: [{ type: mongoose.Schema.Types.ObjectId, ref: "TicketType" }], // Mảng các hạng vé. Nếu trống -> áp dụng mọi hạng vé.
-    
-    // Các giới hạn lượt dùng
-    maxUses: { type: Number, default: 1 },       // Tổng số lượt dùng tối đa
-    usedCount: { type: Number, default: 0 },     // Đã dùng bao nhiêu lượt
-    maxUsesPerUser: { type: Number, default: 1 },// Mỗi khách được dùng mấy lần
-    
-    // Thời hạn
+    maxDiscountAmount: { type: Number, default: null },
+
+    minOrderValue: { type: Number, default: 0 },
+    minTicketQuantity: { type: Number, default: 1 },
+    applicableTicketTypes: [{ type: mongoose.Schema.Types.ObjectId, ref: "TicketType" }],
+
+    maxUses: { type: Number, default: 1 },
+    usedCount: { type: Number, default: 0 },
+    maxUsesPerUser: { type: Number, default: 1 },
+
     validFrom: { type: Date, required: true },
     validUntil: { type: Date, required: true },
-    
-    // Track Lịch sử sử dụng để biết User nào đã dùng đơn nào
-    usedBy: [{
-        userId: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
-        orderId: { type: mongoose.Schema.Types.ObjectId, ref: "Order" },
-        usedAt: { type: Date, default: Date.now }
-    }],
+
+    usedBy: [
+        {
+            userId: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+            orderId: { type: mongoose.Schema.Types.ObjectId, ref: "Order" },
+            usedAt: { type: Date, default: Date.now },
+        },
+    ],
     createdAt: { type: Date, default: Date.now },
 });
 

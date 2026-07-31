@@ -168,7 +168,6 @@ const HomePage = () => {
 
     const scrollSlider = (direction) => {
         if (sliderRef.current) {
-            // Scroll by a larger amount for a smoother UX (e.g. 2-3 items)
             const scrollAmount = direction === "left" ? -600 : 600;
             sliderRef.current.scrollBy({ left: scrollAmount, behavior: "smooth" });
         }

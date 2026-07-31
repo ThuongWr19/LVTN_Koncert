@@ -27,7 +27,9 @@ export const createOrder = async (req, res) => {
             if (!item.quantity || !Number.isInteger(item.quantity) || item.quantity <= 0) {
                 await session.abortTransaction();
                 session.endSession();
-                return res.status(400).json({ success: false, message: "Số lượng vé không hợp lệ (phải là số nguyên dương)." });
+                return res
+                    .status(400)
+                    .json({ success: false, message: "Số lượng vé không hợp lệ (phải là số nguyên dương)." });
             }
 
             const ticketType = await TicketType.findById(item.ticketTypeId).session(session);
@@ -103,10 +105,12 @@ export const createOrder = async (req, res) => {
             if (!updatedTicketType) {
                 await session.abortTransaction();
                 session.endSession();
-                return res.status(400).json({
-                    success: false,
-                    message: `Vé ${ticketType.name} đã hết hoặc không đủ số lượng yêu cầu do có người khác vừa đặt.`,
-                });
+                return res
+                    .status(400)
+                    .json({
+                        success: false,
+                        message: `Vé ${ticketType.name} đã hết hoặc không đủ số lượng yêu cầu do có người khác vừa đặt.`,
+                    });
             }
 
             item.unitPrice = itemPrice;
@@ -133,7 +137,6 @@ export const createOrder = async (req, res) => {
             }
         }
 
-        // Xử lý mã giảm giá
         let discountAmount = 0;
         let appliedPromo = null;
         let totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
@@ -177,14 +180,12 @@ export const createOrder = async (req, res) => {
                     .status(400)
                     .json({ success: false, message: `Cần mua ít nhất ${appliedPromo.minTicketQuantity} vé.` });
             }
-            // User limits
             const userUsageCount = appliedPromo.usedBy.filter((u) => u.userId.toString() === userId.toString()).length;
             if (userUsageCount >= appliedPromo.maxUsesPerUser) {
                 await session.abortTransaction();
                 session.endSession();
                 return res.status(400).json({ success: false, message: "Bạn đã hết lượt dùng mã này." });
             }
-            // Ticket Types constraints
             if (appliedPromo.applicableTicketTypes && appliedPromo.applicableTicketTypes.length > 0) {
                 const promoTicketTypeIds = appliedPromo.applicableTicketTypes.map((id) => id.toString());
                 const hasValid = items.some((item) => promoTicketTypeIds.includes(item.ticketTypeId.toString()));
@@ -195,7 +196,6 @@ export const createOrder = async (req, res) => {
                 }
             }
 
-            // Calculate discount
             if (appliedPromo.discountType === "fixed") {
                 discountAmount = appliedPromo.discountValue;
             } else if (appliedPromo.discountType === "percentage") {
@@ -222,7 +222,6 @@ export const createOrder = async (req, res) => {
         });
         await order.save({ session });
 
-        // Ghi nhận mã giảm giá
         if (appliedPromo) {
             appliedPromo.usedCount += 1;
             appliedPromo.usedBy.push({ userId, orderId: order._id, usedAt: new Date() });
@@ -261,7 +260,6 @@ export const createOrder = async (req, res) => {
                 for (const rId of rowIds) {
                     const rowSeats = await Seat.find({ rowId: rId }).session(session);
                     rowSeats.sort((a, b) => {
-                        // Extract trailing number from label e.g., block1_0_10 -> 10, or A1 -> 1
                         const getNum = (label) => {
                             const match = (label || "").match(/\d+$/);
                             return match ? parseInt(match[0], 10) : NaN;
@@ -333,10 +331,9 @@ export const createOrder = async (req, res) => {
             await session.abortTransaction();
         }
         session.endSession();
-        
-        // Log to file for debugging
-        const fs = await import('fs');
-        fs.appendFileSync('checkout_error.log', new Date().toISOString() + ': ' + error.stack + '\n');
+
+        const fs = await import("fs");
+        fs.appendFileSync("checkout_error.log", new Date().toISOString() + ": " + error.stack + "\n");
 
         return res.status(400).json({ success: false, message: error.message });
     }
@@ -460,22 +457,15 @@ export const getMyOrders = async (req, res) => {
     try {
         const userId = req.userId;
         const primaryOrders = await Order.find({ userId }).populate("eventId", "name startDate").lean();
-        
-        // Fetch resale orders
+
         const resaleOrdersRaw = await ResaleOrder.find({ buyerId: userId })
             .populate({
                 path: "ticketTransferId",
-                populate: {
-                    path: "ticketId",
-                    populate: {
-                        path: "eventId",
-                        select: "name startDate"
-                    }
-                }
-            }).lean();
+                populate: { path: "ticketId", populate: { path: "eventId", select: "name startDate" } },
+            })
+            .lean();
 
-        // Map resale orders to match the format of primary orders for the frontend
-        const formattedResaleOrders = resaleOrdersRaw.map(ro => {
+        const formattedResaleOrders = resaleOrdersRaw.map((ro) => {
             const eventId = ro.ticketTransferId?.ticketId?.eventId;
             return {
                 _id: ro._id,
@@ -487,7 +477,7 @@ export const getMyOrders = async (req, res) => {
                 createdAt: ro.createdAt,
                 updatedAt: ro.updatedAt,
                 eventId: eventId,
-                isResale: true
+                isResale: true,
             };
         });
 
@@ -508,7 +498,7 @@ export const cancelOrder = async (req, res) => {
 
         let order = await Order.findById(orderId);
         let isResale = false;
-        
+
         if (!order) {
             order = await ResaleOrder.findById(orderId);
             if (order) isResale = true;
@@ -530,13 +520,11 @@ export const cancelOrder = async (req, res) => {
         await order.save();
 
         if (isResale) {
-            // Unlock ticket transfer
             const { TicketTransfer } = await import("../tickets/ticket.model.js");
-            await TicketTransfer.findByIdAndUpdate(order.ticketTransferId, { lockedUntil: null, status: 'available' });
+            await TicketTransfer.findByIdAndUpdate(order.ticketTransferId, { lockedUntil: null, status: "available" });
             return res.status(200).json({ success: true, message: "Đã huỷ đơn mua vé bán lại và nhả vé thành công" });
         }
 
-        // Hoàn lại mã giảm giá nếu có
         const { PromoCode, Seat } = await import("../events/event.model.js");
         const promo = await PromoCode.findOne({ "usedBy.orderId": order._id });
         if (promo) {

@@ -45,7 +45,7 @@ const generateTicketsForOrder = async (order) => {
                         const c = parseInt(partsLabel[2], 10);
                         if (!isNaN(r) && !isNaN(c)) {
                             formattedSeatLabel = `${String.fromCharCode(65 + r)}${c + 1}`;
-                            useRowLabel = false; // The formatted label already implies the row
+                            useRowLabel = false;
                         }
                     }
 
@@ -217,7 +217,6 @@ export const sepayWebhook = async (req, res) => {
     } else {
         await generateTicketsForOrder(order);
 
-        // Update Organizer's Wallet Balance
         const event = await Event.findById(order.eventId);
         if (event && event.orgId) {
             const netRevenue = order.finalAmount - (order.platformFee || 0);

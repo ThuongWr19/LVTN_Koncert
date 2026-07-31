@@ -310,6 +310,7 @@ const TicketsContent = () => {
     const hasNoTickets = Object.keys(groupedTickets).length === 0;
 
     return (
+        
         <div className="w-full relative">
             <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>

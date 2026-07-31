@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useOutletContext } from "react-router-dom";
 import { DollarSign, CreditCard, Clock, CheckCircle, Upload, Plus, AlertCircle, FileText, X } from "lucide-react";
 import organizerService from "../../services/organizerService";
@@ -14,23 +14,15 @@ const FinancePage = () => {
     const [withdrawals, setWithdrawals] = useState([]);
     const [activeTab, setActiveTab] = useState("transactions"); // 'transactions' or 'withdrawals'
     
-    // Modals state
     const [isBankModalOpen, setIsBankModalOpen] = useState(false);
     const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false);
     const [isProofModalOpen, setIsProofModalOpen] = useState(false);
     const [proofImage, setProofImage] = useState("");
 
-    // Form states
     const [bankForm, setBankForm] = useState({ bankName: "", accountNumber: "", accountHolder: "" });
     const [withdrawAmount, setWithdrawAmount] = useState("");
 
-    useEffect(() => {
-        if (!isLoadingOrg && orgRole === "owner") {
-            fetchFinanceData();
-        }
-    }, [isLoadingOrg, orgRole]);
-
-    const fetchFinanceData = async () => {
+    const fetchFinanceData = useCallback(async () => {
         try {
             setLoading(true);
             const [walletRes, withdrawalsRes] = await Promise.all([
@@ -53,7 +45,13 @@ const FinancePage = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, []);
+
+    useEffect(() => {
+        if (!isLoadingOrg && orgRole === "owner") {
+            fetchFinanceData();
+        }
+    }, [isLoadingOrg, orgRole, fetchFinanceData]);
 
     const handleUpdateBank = async (e) => {
         e.preventDefault();
@@ -136,7 +134,6 @@ const FinancePage = () => {
                 </div>
             </div>
 
-            {/* Overview Cards */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
                     <div className="flex items-center gap-3 text-gray-500 mb-2">
@@ -160,7 +157,6 @@ const FinancePage = () => {
                 </div>
             </div>
 
-            {/* Content Tabs */}
             <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden mb-12">
                 <div className="border-b border-gray-200 flex">
                     <button
@@ -283,11 +279,10 @@ const FinancePage = () => {
                 </div>
             </div>
 
-            {/* Modals */}
             <Modal isOpen={isBankModalOpen} onClose={() => setIsBankModalOpen(false)} title="Cấu hình tài khoản ngân hàng">
                 <form onSubmit={handleUpdateBank} className="space-y-4">
                     <div className="p-3 bg-blue-50 text-blue-700 rounded-lg text-sm flex gap-2">
-                        <AlertCircle className="w-5 h-5 flex-shrink-0" />
+                        <AlertCircle className="w-5 h-5 shrink-0" />
                         <p>Thông tin này sẽ được sử dụng để Admin chuyển khoản khi bạn tạo yêu cầu rút tiền. Vui lòng nhập chính xác.</p>
                     </div>
                     <div>
@@ -391,9 +386,8 @@ const FinancePage = () => {
                 )}
             </Modal>
 
-            {/* Proof Image Viewer */}
             {isProofModalOpen && (
-                <div className="fixed inset-0 z-[99] bg-black bg-opacity-75 flex items-center justify-center p-4">
+                <div className="fixed inset-0 z-99 bg-black bg-opacity-75 flex items-center justify-center p-4">
                     <div className="relative bg-white rounded-xl overflow-hidden max-w-3xl w-full">
                         <button 
                             onClick={() => setIsProofModalOpen(false)}
@@ -404,7 +398,7 @@ const FinancePage = () => {
                         <div className="p-4 border-b border-gray-200">
                             <h3 className="font-bold text-lg">Biên lai chuyển khoản</h3>
                         </div>
-                        <div className="p-4 flex justify-center bg-gray-100 min-h-[400px]">
+                        <div className="p-4 flex justify-center bg-gray-100 min-h-100">
                             <img src={proofImage} alt="Proof" className="max-h-[70vh] object-contain" />
                         </div>
                     </div>

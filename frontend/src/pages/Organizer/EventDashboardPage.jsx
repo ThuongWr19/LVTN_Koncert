@@ -50,7 +50,7 @@ export default function EventDashboardPage() {
 
     if (loading) {
         return (
-            <div className="flex justify-center items-center h-full min-h-[400px]">
+            <div className="flex justify-center items-center h-full min-h-100">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
             </div>
         );
@@ -72,7 +72,6 @@ export default function EventDashboardPage() {
 
     return (
         <div className="space-y-6 animate-fade-in pb-10 bg-gray-50/30 min-h-screen">
-            {/* Header / Actions */}
             <div className="flex justify-between items-center bg-white p-5 rounded-xl border border-gray-100">
                 <div>
                     <h1 className="text-xl font-bold text-gray-900 font-montserrat">Tổng quan Sự kiện</h1>
@@ -87,7 +86,6 @@ export default function EventDashboardPage() {
                 </button>
             </div>
 
-            {/* Metrics Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="bg-white p-5 rounded-xl border border-gray-100 flex flex-col justify-between">
                     <div className="flex items-center gap-2 text-gray-500 mb-3">
@@ -137,7 +135,6 @@ export default function EventDashboardPage() {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                {/* Sales Velocity Area Chart */}
                 <div className="lg:col-span-2 bg-white p-6 rounded-xl border border-gray-100 flex flex-col">
                     <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-wider mb-6">Tốc độ bán vé (30 ngày)</h3>
                     <div className="h-72 w-full min-w-0">
@@ -182,10 +179,9 @@ export default function EventDashboardPage() {
                     </div>
                 </div>
 
-                {/* Ticket Class Distribution */}
                 <div className="bg-white p-6 rounded-xl border border-gray-100 flex flex-col">
                     <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-wider mb-6">Phân bổ hạng vé</h3>
-                    <div className="flex-1 w-full min-w-0 min-h-[250px]">
+                    <div className="flex-1 w-full min-w-0 min-h-62.5">
                         {ticketClassDistribution.length > 0 ? (
                             <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
                                 <BarChart layout="vertical" data={ticketClassDistribution} margin={{ top: 0, right: 0, left: 20, bottom: 0 }}>
@@ -206,7 +202,6 @@ export default function EventDashboardPage() {
                 </div>
             </div>
 
-            {/* Recent Orders */}
             <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
                 <div className="p-5 border-b border-gray-100 flex justify-between items-center">
                     <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-wider">Đơn hàng mới nhất</h3>

@@ -43,7 +43,7 @@ const router = express.Router();
 router.use(verifyToken, isAdmin);
 
 router.get("/users", getAllUsers);
-router.get("/users/:userId/details",getUserDetails);
+router.get("/users/:userId/details", getUserDetails);
 router.put("/users/:userId/lock", toggleLockUser);
 
 router.get("/organizer/requests", getOrganizerRequests);

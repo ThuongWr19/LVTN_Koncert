@@ -1,6 +1,16 @@
 import { ChevronDown } from "lucide-react";
 
-const Select = ({ label, name, value, onChange, options = [], icon: Icon, defaultText = "Chọn...", required, disabled }) => {
+const Select = ({
+    label,
+    name,
+    value,
+    onChange,
+    options = [],
+    icon: Icon,
+    defaultText = "Chọn...",
+    required,
+    disabled,
+}) => {
     return (
         <div className="w-full">
             {label && <label className="block text-xs font-bold text-gray-700 mb-1.5">{label}</label>}

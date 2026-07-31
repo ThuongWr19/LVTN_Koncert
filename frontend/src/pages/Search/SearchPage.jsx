@@ -97,8 +97,7 @@ const SearchPage = () => {
             setSearchTerm(urlKeyword);
             setPage(1);
         }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [urlKeyword]);
+    }, [urlKeyword, keyword, searchTerm]);
 
     useEffect(() => {
         const delayDebounceFn = setTimeout(() => {
@@ -181,7 +180,6 @@ const SearchPage = () => {
                         </button>
                     </div>
 
-                    {/* Desktop Filters */}
                     <div className="hidden md:flex flex-wrap items-center justify-center gap-3">
                         <div className="relative flex items-center bg-white border border-gray-200 rounded-xl px-2 hover:border-[#1F7A54] hover:shadow-sm transition-all">
                             <div className="pl-2 pr-1 text-gray-400">
@@ -264,13 +262,12 @@ const SearchPage = () => {
                 </div>
             </div>
 
-            {/* Mobile Filters Drawer */}
             <div 
-                className={`fixed inset-0 bg-black/60 z-[60] transition-opacity md:hidden ${isFilterOpen ? "opacity-100" : "opacity-0 pointer-events-none"}`}
+                className={`fixed inset-0 bg-black/60 z-60 transition-opacity md:hidden ${isFilterOpen ? "opacity-100" : "opacity-0 pointer-events-none"}`}
                 onClick={() => setIsFilterOpen(false)}
             />
             
-            <div className={`fixed inset-y-0 right-0 w-[85vw] max-w-sm bg-white border-l border-gray-200 z-[70] transform transition-transform duration-300 md:hidden flex flex-col ${isFilterOpen ? "translate-x-0" : "translate-x-full"}`}>
+            <div className={`fixed inset-y-0 right-0 w-[85vw] max-w-sm bg-white border-l border-gray-200 z-70 transform transition-transform duration-300 md:hidden flex flex-col ${isFilterOpen ? "translate-x-0" : "translate-x-full"}`}>
                 <div className="flex items-center justify-between p-4 border-b border-gray-100">
                     <span className="text-lg font-black text-gray-900">Bộ lọc</span>
                     <button 

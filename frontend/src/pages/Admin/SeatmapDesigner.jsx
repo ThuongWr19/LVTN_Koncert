@@ -118,7 +118,6 @@ const SeatmapDesigner = () => {
         fetchVenue();
     }, [venueId]);
 
-    // Update Transformer when selectedObjectId changes
     useEffect(() => {
         if (selectedObjectId && activeTool === "pointer" && !selectedObjectId.startsWith("block")) {
             const node = stageRef.current.findOne(`#${selectedObjectId}`);
@@ -176,11 +175,10 @@ const SeatmapDesigner = () => {
                 }
             }
         } else {
-            // Clicked on a shape
             if (activeTool === "pointer") {
                 const name = e.target.name();
                 if (name === "block" || name === "stage" || name === "custom-text") {
-                    // Handled by onClick on the group
+                    // Không làm gì cả
                 } else if (e.target.parent?.name() === "block") {
                     setSelectedObjectId(e.target.parent.id());
                 } else {
@@ -243,12 +241,10 @@ const SeatmapDesigner = () => {
             const newlySelected = new Set(activeTool === "lasso" && e.evt.shiftKey ? selectedSeats : []);
             let seatsToToggle = [];
 
-            // Check intersections
             blocks.forEach((block) => {
                 const totalCellSize = config.seatSize + config.seatSpacing;
                 for (let r = 0; r < block.rows; r++) {
                     for (let c = 0; c < block.cols; c++) {
-                        // Seat absolute position
                         const seatX = block.x + c * totalCellSize + config.seatSize / 2;
                         const seatY = block.y + r * totalCellSize + config.seatSize / 2;
 
@@ -300,7 +296,6 @@ const SeatmapDesigner = () => {
         }
     };
 
-    // Actions
     const addBlock = () => {
         const id = `block-${Date.now()}`;
         setBlocks([...blocks, { id, x: 50, y: 50, rows: 10, cols: 20, seats: {} }]);
@@ -363,7 +358,6 @@ const SeatmapDesigner = () => {
         return blocks.map((block) => {
             const elements = [];
 
-            // Persistent background for block
             elements.push(
                 <Rect
                     key="block_bg"
@@ -376,7 +370,6 @@ const SeatmapDesigner = () => {
                 />,
             );
 
-            // Draw border for block if selected
             if (selectedObjectId === block.id) {
                 elements.push(
                     <Rect
@@ -398,7 +391,6 @@ const SeatmapDesigner = () => {
                     const seatId = `${block.id}_${r}_${c}`;
                     const seatData = block.seats[`${r}_${c}`] || { status: "active" };
                     if (seatData.status === "disabled") {
-                        // Render faintly to allow re-enabling
                         elements.push(
                             <Circle
                                 key={seatId}
@@ -480,7 +472,6 @@ const SeatmapDesigner = () => {
 
     return (
         <div className="flex h-screen bg-[#0F172A] text-white overflow-hidden">
-            {/* Sidebar Tools */}
             <div className="w-16 shrink-0 bg-[#1E293B] border-r border-gray-700 flex flex-col items-center py-4 space-y-4 z-10">
                 <button
                     onClick={() => navigate("/admin/venue-category")}
@@ -542,7 +533,6 @@ const SeatmapDesigner = () => {
                 </button>
             </div>
 
-            {/* Main Canvas Area */}
             <div
                 className="flex-1 min-w-0 relative overflow-hidden"
                 style={{ cursor: isSpaceDown ? "grab" : activeTool === "pointer" ? "default" : "crosshair" }}
@@ -699,7 +689,6 @@ const SeatmapDesigner = () => {
                 )}
             </div>
 
-            {/* Right Panel: Settings */}
             <div className="w-80 shrink-0 relative z-10 bg-[#1E293B] border-l border-gray-700 flex flex-col h-full overflow-y-auto">
                 <div className="p-4 border-b border-gray-700 flex justify-between items-center">
                     <h2 className="font-bold">Cấu hình Sơ đồ</h2>
@@ -822,7 +811,6 @@ const SeatmapDesigner = () => {
                 </div>
             </div>
 
-            {/* Modals */}
             {showZoneModal && (
                 <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50">
                     <div className="bg-[#1E293B] border border-gray-700 rounded-xl w-96 p-6 shadow-2xl">

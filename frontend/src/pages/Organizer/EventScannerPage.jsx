@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Html5QrcodeScanner, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import ticketService from "../../services/ticketService";
@@ -26,11 +26,7 @@ export default function EventScannerPage() {
 
     const scannerRef = useRef(null);
 
-    useEffect(() => {
-        fetchEventData();
-    }, [eventId]);
-
-    const fetchEventData = async () => {
+    const fetchEventData = useCallback(async () => {
         try {
             const res = await eventService.getEventById(eventId);
             if (res.data.success) {
@@ -42,7 +38,11 @@ export default function EventScannerPage() {
             console.log(error);
             toast.error("Không thể tải thông tin sự kiện");
         }
-    };
+    }, [eventId]);
+
+    useEffect(() => {
+        fetchEventData();
+    }, [fetchEventData]);
 
     const handleStartScan = () => {
         if (!selectedGate) {
@@ -52,58 +52,34 @@ export default function EventScannerPage() {
         setIsScanning(true);
     };
 
-    useEffect(() => {
-        if (isScanning && !scannerRef.current) {
-            scannerRef.current = new Html5QrcodeScanner(
-                "qr-reader",
-                {
-                    fps: 10,
-                    qrbox: { width: 250, height: 250 },
-                    formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE]
-                },
-                false
-            );
+    const playBeep = useCallback((isSuccess) => {
+        try {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = ctx.createOscillator();
+            const gainNode = ctx.createGain();
 
-            scannerRef.current.render(onScanSuccess, onScanFailure);
-        }
+            osc.connect(gainNode);
+            gainNode.connect(ctx.destination);
 
-        return () => {
-            if (scannerRef.current) {
-                scannerRef.current.clear().catch(error => {
-                    console.error("Failed to clear html5QrcodeScanner. ", error);
-                });
-                scannerRef.current = null;
+            if (isSuccess) {
+                osc.type = "sine";
+                osc.frequency.setValueAtTime(800, ctx.currentTime);
+                gainNode.gain.setValueAtTime(0.1, ctx.currentTime);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.2);
+            } else {
+                osc.type = "sawtooth";
+                osc.frequency.setValueAtTime(200, ctx.currentTime);
+                gainNode.gain.setValueAtTime(0.2, ctx.currentTime);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.4);
             }
-        };
-    }, [isScanning]);
-
-    const lastScannedCode = useRef("");
-    const lastScanTime = useRef(0);
-
-    const onScanSuccess = async (decodedText, decodedResult) => {
-        const now = Date.now();
-        if (decodedText === lastScannedCode.current && (now - lastScanTime.current) < 3000) {
-            return;
+        } catch (e) {
+            console.error("Audio beep failed");
         }
+    }, []);
 
-        lastScannedCode.current = decodedText;
-        lastScanTime.current = now;
-
-        handleCheckin(decodedText);
-    };
-
-    const onScanFailure = (error) => {
-        // Ignore background scanning errors
-    };
-
-    const handleManualSubmit = (e) => {
-        e.preventDefault();
-        if (!manualCode.trim()) return;
-        handleCheckin(manualCode.trim());
-        setManualCode("");
-    };
-
-    const handleCheckin = async (ticketCode) => {
+    const handleCheckin = useCallback(async (ticketCode) => {
         try {
             const res = await ticketService.checkinTicket({
                 ticketCode,
@@ -141,33 +117,56 @@ export default function EventScannerPage() {
 
             playBeep(false);
         }
-    };
+    }, [eventId, selectedGate, playBeep]);
 
-    const playBeep = (isSuccess) => {
-        try {
-            const ctx = new (window.AudioContext || window.webkitAudioContext)();
-            const osc = ctx.createOscillator();
-            const gainNode = ctx.createGain();
+    const lastScannedCode = useRef("");
+    const lastScanTime = useRef(0);
 
-            osc.connect(gainNode);
-            gainNode.connect(ctx.destination);
-
-            if (isSuccess) {
-                osc.type = "sine";
-                osc.frequency.setValueAtTime(800, ctx.currentTime);
-                gainNode.gain.setValueAtTime(0.1, ctx.currentTime);
-                osc.start();
-                osc.stop(ctx.currentTime + 0.2);
-            } else {
-                osc.type = "sawtooth";
-                osc.frequency.setValueAtTime(200, ctx.currentTime);
-                gainNode.gain.setValueAtTime(0.2, ctx.currentTime);
-                osc.start();
-                osc.stop(ctx.currentTime + 0.4);
-            }
-        } catch (e) {
-            console.error("Audio beep failed");
+    const onScanSuccess = useCallback(async (decodedText, decodedResult) => {
+        const now = Date.now();
+        if (decodedText === lastScannedCode.current && (now - lastScanTime.current) < 3000) {
+            return;
         }
+
+        lastScannedCode.current = decodedText;
+        lastScanTime.current = now;
+
+        handleCheckin(decodedText);
+    }, [handleCheckin]);
+
+    const onScanFailure = useCallback((error) => {
+    }, []);
+
+    useEffect(() => {
+        if (isScanning && !scannerRef.current) {
+            scannerRef.current = new Html5QrcodeScanner(
+                "qr-reader",
+                {
+                    fps: 10,
+                    qrbox: { width: 250, height: 250 },
+                    formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE]
+                },
+                false
+            );
+
+            scannerRef.current.render(onScanSuccess, onScanFailure);
+        }
+
+        return () => {
+            if (scannerRef.current) {
+                scannerRef.current.clear().catch(error => {
+                    console.error("Failed to clear html5QrcodeScanner. ", error);
+                });
+                scannerRef.current = null;
+            }
+        };
+    }, [isScanning, onScanSuccess, onScanFailure]);
+
+    const handleManualSubmit = (e) => {
+        e.preventDefault();
+        if (!manualCode.trim()) return;
+        handleCheckin(manualCode.trim());
+        setManualCode("");
     };
 
     const handleSettingsSaved = (newSettings) => {
@@ -240,7 +239,7 @@ export default function EventScannerPage() {
 
     return (
         <div className="min-h-screen bg-gray-900 flex flex-col md:flex-row relative overflow-hidden">
-            <div className="flex-1 flex flex-col p-4 relative h-[100dvh]">
+            <div className="flex-1 flex flex-col p-4 relative h-dvh">
                 <div className="flex items-center justify-between text-white mb-4 z-10">
                     <button onClick={() => setIsScanning(false)} className="p-2 hover:bg-gray-800 rounded-full transition-colors">
                         <ArrowLeft className="w-6 h-6" />
@@ -256,10 +255,8 @@ export default function EventScannerPage() {
                 </div>
 
                 <div className="flex-1 bg-black rounded-2xl overflow-hidden relative border-2 border-gray-800 flex flex-col">
-                    {/* Scanner */}
                     <div id="qr-reader" className="w-full h-full object-cover" style={{ border: 'none' }}></div>
 
-                    {/* Overlay Result Toast */}
                     {scanResult && (
                         <div className="absolute inset-0 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm z-20 animate-fade-in">
                             <div className={`w-full max-w-sm rounded-2xl p-6 text-center shadow-2xl transition-all transform scale-100 ${
@@ -311,7 +308,6 @@ export default function EventScannerPage() {
                 </div>
             </div>
 
-            {/* Desktop Sidebar / Mobile Bottom Sheet for History */}
             <div className={`fixed inset-0 bg-black/60 z-30 transition-opacity md:hidden ${showHistory ? "opacity-100" : "opacity-0 pointer-events-none"}`} onClick={() => setShowHistory(false)}></div>
             
             <div className={`fixed md:static inset-y-0 right-0 w-full md:w-80 bg-gray-800 md:border-l border-gray-700 flex flex-col z-40 transform transition-transform duration-300 md:translate-x-0 ${showHistory ? "translate-x-0" : "translate-x-full"}`}>
