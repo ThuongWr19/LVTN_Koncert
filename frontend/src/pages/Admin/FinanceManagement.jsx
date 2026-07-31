@@ -21,6 +21,7 @@ const FinanceManagement = () => {
     const [showApproveModal, setShowApproveModal] = useState(false);
     const [proofFile, setProofFile] = useState(null);
     const [approveNote, setApproveNote] = useState("");
+    const [selectedPreviewImage, setSelectedPreviewImage] = useState(null);
 
     // Modal state for rejection
     const [showRejectModal, setShowRejectModal] = useState(false);
@@ -246,19 +247,19 @@ const FinanceManagement = () => {
                                 <th className="px-6 py-4 font-semibold text-right">Số tiền</th>
                                 <th className="px-6 py-4 font-semibold">Thông tin nhận tiền</th>
                                 <th className="px-6 py-4 font-semibold text-center">Trạng thái</th>
-                                <th className="px-6 py-4 font-semibold text-right">Thao tác</th>
+                                {activeTab === "pending" && <th className="px-6 py-4 font-semibold text-right">Thao tác</th>}
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
                             {loading ? (
                                 <tr>
-                                    <td colSpan="6" className="px-6 py-12 text-center">
+                                    <td colSpan={activeTab === "pending" ? 6 : 5} className="px-6 py-12 text-center">
                                         <LoadingSpinner />
                                     </td>
                                 </tr>
                             ) : withdrawals.length === 0 ? (
                                 <tr>
-                                    <td colSpan="6" className="px-6 py-12 text-center text-gray-500">
+                                    <td colSpan={activeTab === "pending" ? 6 : 5} className="px-6 py-12 text-center text-gray-500">
                                         <div className="flex flex-col items-center justify-center space-y-3">
                                             <div className="p-4 bg-gray-50 rounded-full">
                                                 <Banknote className="w-8 h-8 text-gray-400" />
@@ -305,31 +306,36 @@ const FinanceManagement = () => {
                                         <td className="px-6 py-4 text-center">
                                             {renderStatusBadge(req.status)}
                                             {req.status === "approved" && req.proofImageUrl && (
-                                                <a href={req.proofImageUrl} target="_blank" rel="noreferrer" className="block mt-2 text-xs text-blue-600 hover:underline">
+                                                <button 
+                                                    onClick={() => setSelectedPreviewImage(req.proofImageUrl)}
+                                                    className="block mt-2 mx-auto text-xs text-blue-600 hover:underline"
+                                                >
                                                     Xem biên lai
-                                                </a>
+                                                </button>
                                             )}
                                         </td>
-                                        <td className="px-6 py-4 text-right">
-                                            {req.status === "pending" && (
-                                                <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                    <button 
-                                                        disabled={isProcessing}
-                                                        onClick={() => handleApproveClick(req)}
-                                                        className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors"
-                                                    >
-                                                        Duyệt
-                                                    </button>
-                                                    <button 
-                                                        disabled={isProcessing}
-                                                        onClick={() => handleRejectClick(req)}
-                                                        className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold rounded-lg transition-colors border border-red-200"
-                                                    >
-                                                        Từ chối
-                                                    </button>
-                                                </div>
-                                            )}
-                                        </td>
+                                        {activeTab === "pending" && (
+                                            <td className="px-6 py-4 text-right">
+                                                {req.status === "pending" && (
+                                                    <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                        <button 
+                                                            disabled={isProcessing}
+                                                            onClick={() => handleApproveClick(req)}
+                                                            className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors"
+                                                        >
+                                                            Duyệt
+                                                        </button>
+                                                        <button 
+                                                            disabled={isProcessing}
+                                                            onClick={() => handleRejectClick(req)}
+                                                            className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold rounded-lg transition-colors border border-red-200"
+                                                        >
+                                                            Từ chối
+                                                        </button>
+                                                    </div>
+                                                )}
+                                            </td>
+                                        )}
                                     </tr>
                                 ))
                             )}
@@ -370,21 +376,34 @@ const FinanceManagement = () => {
                             
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Ảnh biên lai (Bắt buộc) *</label>
-                                <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-lg">
-                                    <div className="space-y-1 text-center">
-                                        <svg className="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48" aria-hidden="true">
-                                            <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                                        </svg>
-                                        <div className="flex text-sm text-gray-600 justify-center">
-                                            <label htmlFor="file-upload" className="relative cursor-pointer bg-white rounded-md font-medium text-[#1F7A54] hover:text-[#186042] focus-within:outline-none">
-                                                <span>Tải ảnh lên</span>
-                                                <input id="file-upload" name="file-upload" type="file" className="sr-only" accept="image/*" onChange={(e) => setProofFile(e.target.files[0])} />
-                                            </label>
+                                {!proofFile ? (
+                                    <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-lg">
+                                        <div className="space-y-1 text-center">
+                                            <svg className="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48" aria-hidden="true">
+                                                <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                                            </svg>
+                                            <div className="flex text-sm text-gray-600 justify-center">
+                                                <label htmlFor="file-upload" className="relative cursor-pointer bg-white rounded-md font-medium text-[#1F7A54] hover:text-[#186042] focus-within:outline-none">
+                                                    <span>Tải ảnh lên</span>
+                                                    <input id="file-upload" name="file-upload" type="file" className="sr-only" accept="image/*" onChange={(e) => setProofFile(e.target.files[0])} />
+                                                </label>
+                                            </div>
+                                            <p className="text-xs text-gray-500">PNG, JPG, GIF up to 10MB</p>
                                         </div>
-                                        <p className="text-xs text-gray-500">PNG, JPG, GIF up to 10MB</p>
                                     </div>
-                                </div>
-                                {proofFile && <p className="mt-2 text-sm text-green-600 font-medium break-all">Đã chọn: {proofFile.name}</p>}
+                                ) : (
+                                    <div className="mt-2 flex flex-col items-center border border-gray-200 rounded-lg p-4 bg-gray-50 relative">
+                                        <button 
+                                            onClick={() => setProofFile(null)}
+                                            className="absolute top-2 right-2 bg-white rounded-full p-1 shadow-sm text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors"
+                                            title="Xóa ảnh"
+                                        >
+                                            <XCircle className="w-5 h-5" />
+                                        </button>
+                                        <img src={URL.createObjectURL(proofFile)} alt="Preview" className="h-40 w-auto rounded object-contain shadow-sm bg-white" />
+                                        <p className="mt-3 text-xs text-green-600 font-medium break-all max-w-full text-center">Đã chọn: {proofFile.name}</p>
+                                    </div>
+                                )}
                             </div>
 
                             <div>
@@ -459,6 +478,25 @@ const FinanceManagement = () => {
                                 {isProcessing ? "Đang xử lý..." : "Xác nhận từ chối"}
                             </button>
                         </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Modal Xem trước biên lai đã duyệt */}
+            {selectedPreviewImage && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in" onClick={() => setSelectedPreviewImage(null)}>
+                    <div className="relative max-w-4xl max-h-[90vh] w-full flex justify-center" onClick={(e) => e.stopPropagation()}>
+                        <button 
+                            onClick={() => setSelectedPreviewImage(null)}
+                            className="absolute -top-10 right-0 text-white hover:text-gray-300 transition-colors bg-black/50 rounded-full p-1"
+                        >
+                            <XCircle className="w-8 h-8" />
+                        </button>
+                        <img 
+                            src={selectedPreviewImage} 
+                            alt="Biên lai chuyển khoản" 
+                            className="max-w-full max-h-[85vh] object-contain rounded-lg shadow-2xl"
+                        />
                     </div>
                 </div>
             )}

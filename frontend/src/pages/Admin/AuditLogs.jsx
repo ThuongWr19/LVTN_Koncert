@@ -3,6 +3,22 @@ import { Search, ChevronDown, ChevronUp, AlertCircle, Info, AlertTriangle, Activ
 import { adminService } from "../../services/adminService";
 import { formatDateTime } from "../../utils/formatters";
 
+const actionTranslations = {
+    "reject_withdrawal": "Từ chối lệnh rút tiền",
+    "approve_withdrawal": "Chấp nhận lệnh rút tiền",
+    "buy_ticket": "Mua vé",
+    "approve_event": "Duyệt sự kiện",
+    "reject_event": "Từ chối sự kiện",
+    "ban_organizer": "Khóa tài khoản BTC",
+    "unban_organizer": "Mở khóa tài khoản BTC",
+    "ban_user": "Khóa tài khoản Người dùng",
+    "unban_user": "Mở khóa tài khoản Người dùng",
+    "create_event": "Tạo sự kiện",
+    "update_event": "Cập nhật sự kiện",
+    "delete_event": "Xóa sự kiện",
+    "resale_ticket": "Đăng bán lại vé"
+};
+
 const AuditLogsPage = () => {
     const [logs, setLogs] = useState([]);
     const [searchTerm, setSearchTerm] = useState("");
@@ -20,7 +36,9 @@ const AuditLogsPage = () => {
                         id: log._id,
                         timestamp: formatDateTime(log.created_at),
                         actor: log.actor_id?.email || log.actor_id?.full_name || "Hệ thống",
-                        action: log.reason || log.action || "Hành động không xác định",
+                        actionName: actionTranslations[log.action] || log.action || "Hành động không xác định",
+                        reason: log.reason,
+                        rawAction: log.action,
                         severity:
                             log.severity === "info"
                                 ? "Info"
@@ -47,7 +65,8 @@ const AuditLogsPage = () => {
         return logs.filter((log) => {
             const matchesSearch =
                 log.actor.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                log.action.toLowerCase().includes(searchTerm.toLowerCase());
+                log.actionName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                (log.reason && log.reason.toLowerCase().includes(searchTerm.toLowerCase()));
             const matchesSeverity = severityFilter === "All" || log.severity === severityFilter;
             return matchesSearch && matchesSeverity;
         });
@@ -197,8 +216,9 @@ const AuditLogsPage = () => {
                                         <td className="px-6 py-4 font-semibold text-gray-800">
                                             {log.actor}
                                         </td>
-                                        <td className="px-6 py-4 text-gray-600">
-                                            {log.action}
+                                        <td className="px-6 py-4">
+                                            <div className="font-semibold text-gray-800">{log.actionName}</div>
+                                            {log.reason && <div className="text-xs text-gray-500 mt-1">Lý do: {log.reason}</div>}
                                         </td>
                                         <td className="px-6 py-4 text-center">
                                             <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold ${getSeverityBadge(log.severity)}`}>

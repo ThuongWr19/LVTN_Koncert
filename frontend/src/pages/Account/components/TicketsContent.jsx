@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import {
     Ticket,
     CalendarDays,
@@ -163,10 +163,24 @@ const TicketsContent = () => {
 
     const openResaleModal = (ticketId) => {
         setSelectedTicketId(ticketId);
+        setIsResaleModalOpen(true);
         setResalePrice("");
         setFeeInfo({ fee: 0, sellerAmount: 0 });
-        setIsResaleModalOpen(true);
     };
+
+    const selectedTicket = useMemo(() => {
+        if (!selectedTicketId) return null;
+        for (const ticket of tickets) {
+            if (ticket._id === selectedTicketId) return ticket;
+        }
+        return null;
+    }, [tickets, selectedTicketId]);
+
+    const maxAllowedPrice = useMemo(() => {
+        if (!selectedTicket) return 0;
+        const purchasePrice = selectedTicket.purchasePrice || selectedTicket.ticketType?.price || 0;
+        return Math.floor(purchasePrice * 1.1);
+    }, [selectedTicket]);
 
     const openRevokeModal = (ticketId) => {
         setSelectedTicketId(ticketId);
@@ -725,8 +739,8 @@ const TicketsContent = () => {
                         </button>
                         <button
                             onClick={confirmResaleTicket}
-                            disabled={isProcessing || !resalePrice || resalePrice <= 0}
-                            className="px-4 py-2.5 text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl flex items-center gap-2"
+                            disabled={isProcessing || !resalePrice || resalePrice <= 0 || resalePrice > maxAllowedPrice}
+                            className="px-4 py-2.5 text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl flex items-center gap-2 disabled:bg-blue-300 disabled:cursor-not-allowed"
                         >
                             {isProcessing ? "Đang xử lý..." : "Xác nhận đăng bán"}
                         </button>
@@ -735,7 +749,7 @@ const TicketsContent = () => {
             >
                 <p className="text-sm text-gray-600 mb-4 leading-relaxed">
                     Nhập số tiền bạn muốn bán lại chiếc vé này. Xin lưu ý giá bán <strong>không được vượt quá</strong>{" "}
-                    giá gốc của vé.
+                    {formatCurrency(maxAllowedPrice)} (Giá lúc mua + 10%).
                 </p>
                 <div className="space-y-4">
                     <div>

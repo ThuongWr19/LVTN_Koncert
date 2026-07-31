@@ -37,6 +37,7 @@ const ticketSchema = new mongoose.Schema({
     checkedInAt: Date,
     checkedInBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
     checkInGate: String,
+    purchasePrice: { type: Number, default: 0 },
     issuedAt: { type: Date, default: Date.now },
 });
 

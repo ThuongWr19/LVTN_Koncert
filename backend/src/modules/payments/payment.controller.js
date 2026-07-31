@@ -7,6 +7,7 @@ import { TicketType, Event } from "../events/event.model.js";
 import { User, WalletTransaction } from "../users/user.model.js";
 import { Organization, OrgWalletTransaction } from "../organizers/organizer.model.js";
 import { AuditLog } from "../admin/admin.model.js";
+import { Notification } from "../notifications/notification.model.js";
 import QRCode from "qrcode";
 
 const SECRET_KEY = process.env.SEPAY_WEBHOOK_SECRET;
@@ -68,6 +69,7 @@ const generateTicketsForOrder = async (order) => {
                 ticketCode,
                 qrCodeUrl: qrDataUrl,
                 status: "active",
+                purchasePrice: item.unitPrice,
                 issuedAt: new Date(),
             });
 
@@ -167,6 +169,7 @@ export const sepayWebhook = async (req, res) => {
         ticket.status = "active";
         ticket.qrCodeUrl = await QRCode.toDataURL(newTicketCode);
         ticket.ticketCode = newTicketCode;
+        ticket.purchasePrice = order.amount;
         await ticket.save();
 
         await TicketHistory.create({
@@ -186,6 +189,22 @@ export const sepayWebhook = async (req, res) => {
             description: `Tiền thu được từ việc bán lại vé ${ticket.ticketCode}`,
             referenceId: order._id,
         });
+
+        const notificationMsg = `Vé ${ticket.ticketCode} đã được mua qua sàn giao dịch. Tiền bán vé ${order.sellerAmount.toLocaleString()}đ đã được cộng vào số dư ví của bạn.`;
+        
+        await Notification.create({
+            userId: transfer.fromUserId,
+            title: "Vé của bạn đã bán thành công!",
+            message: notificationMsg,
+            type: "ticket",
+        });
+
+        if (global.io) {
+            global.io.to(transfer.fromUserId.toString()).emit("new_notification", {
+                title: "Vé của bạn đã bán thành công!",
+                message: notificationMsg,
+            });
+        }
 
         await AuditLog.create({
             actor_id: order.buyerId,

@@ -59,6 +59,7 @@ export const getMyTickets = async (req, res) => {
             status: t.status,
             seat: t.seat,
             ticketType: t.ticketTypeId,
+            purchasePrice: t.purchasePrice,
             event: {
                 name: t.eventId?.name,
                 startDate: t.eventId.startDate,
@@ -562,13 +563,15 @@ export const listTicketForResale = async (req, res) => {
             return res.status(400).json({ success: false, message: "Vé dành cho khách mời không được phép đăng bán." });
         }
 
-        const originalPrice = ticket.ticketTypeId?.price || 0;
-        if (salePrice > originalPrice) {
+        const purchasePrice = ticket.purchasePrice || ticket.ticketTypeId?.price || 0;
+        const maxAllowedPrice = Math.floor(purchasePrice * 1.1);
+
+        if (salePrice > maxAllowedPrice) {
             return res
                 .status(400)
                 .json({
                     success: false,
-                    message: `Giá bán vượt mức cho phép. Giá bán tối đa là ${originalPrice.toLocaleString()}đ.`,
+                    message: `Giá bán vượt mức cho phép. Giá bán tối đa là ${maxAllowedPrice.toLocaleString()}đ (Giá lúc mua + 10%).`,
                 });
         }
         const sevenDaysLater = new Date(Date.now() + 7 * 60 * 60 * 1000);
