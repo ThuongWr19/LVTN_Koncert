@@ -202,7 +202,7 @@ const FinanceManagement = () => {
 
                 <div className="bg-gradient-to-br from-[#1F7A54]/10 to-emerald-50 rounded-2xl p-6 border border-[#1F7A54]/20">
                     <h4 className="font-bold text-[#1F7A54] flex items-center gap-2 mb-2">
-                        <AlertCircle className="w-5 h-5" /> Quy trình xử lý
+                        Quy trình xử lý
                     </h4>
                     <p className="text-sm text-[#1F7A54]/80 leading-relaxed">
                         1. Kiểm tra yêu cầu rút tiền mới.<br/>

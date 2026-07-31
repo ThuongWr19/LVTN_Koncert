@@ -1,4 +1,5 @@
 import { Seat } from "./modules/events/event.model.js";
+import { SystemSetting } from "./modules/admin/admin.model.js";
 
 const heldSeatsMap = new Map();
 export const setupSocketHandlers = (io) => {
@@ -8,9 +9,12 @@ export const setupSocketHandlers = (io) => {
 
             if (dbSeatId) {
                 try {
+                    const setting = await SystemSetting.findOne();
+                    const holdTime = setting?.ticketHoldTime || 10;
+
                     const updatedSeat = await Seat.findOneAndUpdate(
                         { _id: dbSeatId, status: "available" },
-                        { status: "held", heldExpiresAt: new Date(Date.now() + 10 * 60000), heldBy: userId || null },
+                        { status: "held", heldExpiresAt: new Date(Date.now() + holdTime * 60000), heldBy: userId || null },
                         { returnDocument: "after" },
                     );
 

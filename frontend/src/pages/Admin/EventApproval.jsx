@@ -62,36 +62,28 @@ const EventApprovalPage = () => {
                         <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Tổng sự kiện</p>
                         <h3 className="text-2xl font-black text-gray-800 mt-1">{events.length}</h3>
                     </div>
-                    <div className="w-12 h-12 rounded-full bg-blue-50 flex items-center justify-center text-blue-600">
-                        <Calendar className="w-6 h-6" />
-                    </div>
+
                 </div>
                 <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
                     <div>
                         <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Đang diễn ra</p>
                         <h3 className="text-2xl font-black text-gray-800 mt-1">{events.filter(e => e.status === 'published').length}</h3>
                     </div>
-                    <div className="w-12 h-12 rounded-full bg-green-50 flex items-center justify-center text-green-600">
-                        <CheckCircle className="w-6 h-6" />
-                    </div>
+
                 </div>
                 <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
                     <div>
                         <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Chờ duyệt</p>
                         <h3 className="text-2xl font-black text-gray-800 mt-1">{events.filter(e => e.status === 'pending').length}</h3>
                     </div>
-                    <div className="w-12 h-12 rounded-full bg-amber-50 flex items-center justify-center text-amber-600">
-                        <FileText className="w-6 h-6" />
-                    </div>
+
                 </div>
                 <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
                     <div>
                         <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Bị khóa</p>
                         <h3 className="text-2xl font-black text-gray-800 mt-1">{events.filter(e => e.status === 'locked').length}</h3>
                     </div>
-                    <div className="w-12 h-12 rounded-full bg-red-50 flex items-center justify-center text-red-600">
-                        <Ban className="w-6 h-6" />
-                    </div>
+
                 </div>
             </div>
 

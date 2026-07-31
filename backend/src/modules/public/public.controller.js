@@ -9,10 +9,25 @@ import {
     Row,
     Seat,
 } from "../events/event.model.js";
-import { Venue, Category } from "../admin/admin.model.js";
+import { Venue, Category, SystemSetting } from "../admin/admin.model.js";
 import { Artist, FollowArtist } from "../artists/artist.model.js";
 import { Organization, FollowOrganization } from "../organizers/organizer.model.js";
 import mongoose from "mongoose";
+
+// [GET] /api/public/settings
+export const getPublicSettings = async (req, res) => {
+    try {
+        const settings = await SystemSetting.findOne();
+        res.status(200).json({
+            success: true,
+            data: {
+                ticketHoldTime: settings?.ticketHoldTime || 10
+            }
+        });
+    } catch (error) {
+        res.status(500).json({ success: false, message: "Lỗi lấy cấu hình" });
+    }
+};
 
 // [GET] /api/public/events
 export const getPublicEvents = async (req, res) => {

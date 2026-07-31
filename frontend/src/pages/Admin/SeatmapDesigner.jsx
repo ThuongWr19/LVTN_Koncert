@@ -484,7 +484,7 @@ const SeatmapDesigner = () => {
         <div className="flex h-screen bg-[#0F172A] text-white overflow-hidden">
             {/* Sidebar Tools */}
             <div className="w-16 shrink-0 bg-[#1E293B] border-r border-gray-700 flex flex-col items-center py-4 space-y-4 z-10">
-                <button onClick={() => navigate("/admin/venues")} className="p-2 bg-gray-700 rounded-lg mb-4 hover:bg-gray-600">
+                <button onClick={() => navigate("/admin/venue-category")} className="p-2 bg-gray-700 rounded-lg mb-4 hover:bg-gray-600">
                     <ArrowLeft className="w-5 h-5" />
                 </button>
                 <div className="w-8 h-px bg-gray-600 my-2"></div>

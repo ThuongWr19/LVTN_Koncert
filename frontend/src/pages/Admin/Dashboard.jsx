@@ -15,11 +15,7 @@ const StatCard = ({ title, value, icon: Icon, trend, trendUp, onClick, colorClas
         <div className={`absolute -right-6 -top-6 w-24 h-24 rounded-full opacity-10 transition-transform duration-500 group-hover:scale-150 ${bgClass}`} />
         <div className="relative z-10">
             <div className="flex items-center justify-between mb-4">
-                {Icon && (
-                    <div className={`p-3 rounded-xl ${bgClass} ${colorClass}`}>
-                        <Icon strokeWidth={2.5} size={22} />
-                    </div>
-                )}
+
                 {trend && (
                     <div className={`flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full ${trendUp ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-600'}`}>
                         {trendUp ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}

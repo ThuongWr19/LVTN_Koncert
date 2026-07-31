@@ -24,25 +24,25 @@ const CheckoutPage = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [isCreatingOrder, setIsCreatingOrder] = useState(false);
+    const [ticketHoldTime, setTicketHoldTime] = useState(10);
     const hasFetched = useRef(false);
 
-    // Cart States
+
     const [promoInput, setPromoInput] = useState("");
     const [appliedPromo, setAppliedPromo] = useState(null);
     const [isApplyingPromo, setIsApplyingPromo] = useState(false);
-    // Trạng thái cảnh báo ghế hết hạn
     const [seatsExpired, setSeatsExpired] = useState(false);
 
-    // Lắng nghe force_refresh_seats từ server (cron nhả ghế khi hết hạn)
+
     useEffect(() => {
-        if (!eventId || orderId) return; // Chỉ theo dõi khi đang chọn ghế chưa tạo order
+        if (!eventId || orderId) return; 
 
         checkoutSocket.connect();
         checkoutSocket.on("force_refresh_seats", (data) => {
             if (data.eventId === eventId) {
                 setSeatsExpired(true);
                 toast.error(
-                    "Ói! Ghế của bạn đã hết thời gian giữ (10 phút). Vui lòng quay lại chọn ghế.",
+                    `Ói! Ghế của bạn đã hết thời gian giữ (${ticketHoldTime} phút). Vui lòng quay lại chọn ghế.`,
                     { duration: 8000 }
                 );
             }
@@ -52,7 +52,7 @@ const CheckoutPage = () => {
             checkoutSocket.off("force_refresh_seats");
             checkoutSocket.disconnect();
         };
-    }, [eventId, orderId]);
+    }, [eventId, orderId, ticketHoldTime]);
 
     useEffect(() => {
         if (hasFetched.current) return;
@@ -95,6 +95,11 @@ const CheckoutPage = () => {
                     if (eventRes.data.success) {
                         setEventDetail(eventRes.data.data.event || eventRes.data.data);
                     }
+                }
+                
+                const settingsRes = await publicService.getSettings();
+                if (settingsRes.data.success) {
+                    setTicketHoldTime(settingsRes.data.data.ticketHoldTime || 10);
                 }
             } catch (error) {
                 console.error(error);
@@ -163,7 +168,6 @@ const CheckoutPage = () => {
             selectedSeats.forEach(seat => {
                 const key = seat.ticketTypeId;
                 
-                // Xây dựng label cho ghế
                 let seatLabel = seat.label; 
                 if (!seatLabel && seat.row !== undefined && seat.col !== undefined) {
                     seatLabel = `${String.fromCharCode(65 + seat.row)}${seat.col + 1}`;
@@ -285,7 +289,7 @@ const CheckoutPage = () => {
             </div>
         );
 
-    // View: Đang xem giỏ hàng & áp mã
+
     if (!orderId && !orderData) {
         return (
             <div className="min-h-screen bg-[#F8FAFC] py-12">
@@ -293,7 +297,6 @@ const CheckoutPage = () => {
                     <h1 className="text-3xl font-black text-gray-900 mb-8 text-center uppercase tracking-tight">Thanh toán đơn hàng</h1>
                     
                     <div className="flex flex-col lg:flex-row gap-8">
-                        {/* Cột trái: Thông tin sự kiện */}
                         <div className="lg:w-5/12 space-y-6">
                             <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden sticky top-6">
                                 {eventDetail?.imageUrl ? (
@@ -354,8 +357,6 @@ const CheckoutPage = () => {
                                 </div>
                             </div>
                         </div>
-
-                        {/* Cột phải: Thông tin vé & thanh toán */}
                         <div className="lg:w-7/12 space-y-6">
                             <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
                                 <div className="p-6 border-b border-gray-100 bg-gray-50/50">
@@ -400,8 +401,6 @@ const CheckoutPage = () => {
                                             <span>Tổng tạm tính ({selectedSeats?.length || 0} vé):</span>
                                             <span>{formatCurrency(totalAmount)}</span>
                                         </div>
-                                        
-                                        {/* Promo Code Section */}
                                         <div className="my-6 p-5 bg-gray-50 rounded-2xl border border-gray-100">
                                             <p className="text-sm font-bold text-gray-900 mb-3 flex items-center gap-2">
                                                 <Tag size={16} className="text-[#1F7A54]" /> Mã giảm giá
@@ -470,7 +469,7 @@ const CheckoutPage = () => {
                                 </div>
                             </div>
 
-                            {/* Cảnh báo khi ghế hết hạn */}
+
                             {seatsExpired && (
                                 <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-2xl flex items-start gap-3">
                                     <div className="w-6 h-6 rounded-full bg-red-500 flex items-center justify-center shrink-0 mt-0.5">
@@ -478,7 +477,7 @@ const CheckoutPage = () => {
                                     </div>
                                     <div className="flex-1">
                                         <p className="font-bold text-red-700 text-sm">Ghế đã hết thời gian giữ!</p>
-                                        <p className="text-red-600 text-xs mt-0.5">Ghế của bạn chỉ được giữ trong 10 phút. Vui lòng quay lại chọn ghế mới.</p>
+                                        <p className="text-red-600 text-xs mt-0.5">Ghế của bạn chỉ được giữ trong {ticketHoldTime} phút. Vui lòng quay lại chọn ghế mới.</p>
                                         <button
                                             onClick={() => navigate(`/events/${eventId}/seats`)}
                                             className="mt-2 px-4 py-1.5 bg-red-600 text-white text-xs rounded-lg font-bold hover:bg-red-700 transition-colors"
@@ -514,7 +513,7 @@ const CheckoutPage = () => {
         );
     }
 
-    // View: Thanh toán (SePay QR)
+
     if (!orderData) return null;
     return (
         <div className="min-h-screen bg-[#F8FAFC] py-12">

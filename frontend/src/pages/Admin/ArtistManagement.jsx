@@ -184,18 +184,14 @@ const ArtistManagement = () => {
                         <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Tổng nghệ sĩ</p>
                         <h3 className="text-2xl font-black text-gray-800 mt-1">{approvedCount + pendingCount}</h3>
                     </div>
-                    <div className="w-12 h-12 rounded-full bg-blue-50 flex items-center justify-center text-blue-600">
-                        <Users className="w-6 h-6" />
-                    </div>
+
                 </div>
                 <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
                     <div>
                         <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Chờ duyệt</p>
                         <h3 className="text-2xl font-black text-gray-800 mt-1">{pendingCount}</h3>
                     </div>
-                    <div className="w-12 h-12 rounded-full bg-amber-50 flex items-center justify-center text-amber-600">
-                        <FileText className="w-6 h-6" />
-                    </div>
+
                 </div>
             </div>
 

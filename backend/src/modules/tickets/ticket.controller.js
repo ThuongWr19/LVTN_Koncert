@@ -653,6 +653,9 @@ export const buyResaleTicket = async (req, res) => {
                 .json({ success: false, message: "Tin đăng không tồn tại hoặc đã có người khác mua." });
         }
 
+        const setting = await SystemSetting.findOne().session(session);
+        const holdTime = setting?.ticketHoldTime || 10;
+
         const now = new Date();
         if (transfer.lockedUntil && new Date(transfer.lockedUntil) > now) {
             await session.abortTransaction();
@@ -661,7 +664,7 @@ export const buyResaleTicket = async (req, res) => {
                 .status(400)
                 .json({
                     success: false,
-                    message: "Vé này đang được một khách hàng khác giữ để thanh toán. Vui lòng thử lại sau 15 phút!",
+                    message: `Vé này đang được một khách hàng khác giữ để thanh toán. Vui lòng thử lại sau ${holdTime} phút!`,
                 });
         }
 
@@ -713,7 +716,7 @@ export const buyResaleTicket = async (req, res) => {
 
         await resaleOrder.save({ session });
 
-        transfer.lockedUntil = new Date(Date.now() + 15 * 60 * 1000);
+        transfer.lockedUntil = new Date(Date.now() + holdTime * 60 * 1000);
         transfer.lockedByOrderId = resaleOrder._id;
         await transfer.save({ session });
 

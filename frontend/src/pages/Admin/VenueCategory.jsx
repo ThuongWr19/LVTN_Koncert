@@ -217,18 +217,14 @@ const VenueCategoryPage = () => {
                         <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Tổng địa điểm</p>
                         <h3 className="text-2xl font-black text-gray-800 mt-1">{venues.length}</h3>
                     </div>
-                    <div className="w-12 h-12 rounded-full bg-blue-50 flex items-center justify-center text-blue-600">
-                        <Building2 className="w-6 h-6" />
-                    </div>
+
                 </div>
                 <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
                     <div>
                         <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Loại địa điểm</p>
                         <h3 className="text-2xl font-black text-gray-800 mt-1">{categories.length}</h3>
                     </div>
-                    <div className="w-12 h-12 rounded-full bg-purple-50 flex items-center justify-center text-purple-600">
-                        <Tags className="w-6 h-6" />
-                    </div>
+
                 </div>
             </div>
 
