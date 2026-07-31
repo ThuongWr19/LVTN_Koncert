@@ -18,7 +18,7 @@ const SeatingChartPage = () => {
     const navigate = useNavigate();
     const location = useLocation();
     const { isAuthenticated, user } = useSelector((state) => state.auth);
-    
+
     // Fix: Redux user object has `userId`, not `_id`
     const currentUserId = user?.userId || user?._id;
     const currentUserIdRef = useRef(currentUserId);
@@ -46,7 +46,8 @@ const SeatingChartPage = () => {
     const [scale, setScale] = useState(1);
     const [position, setPosition] = useState({ x: 0, y: 0 });
     const [isSpaceDown, setIsSpaceDown] = useState(false);
-    
+    const [isMobileCartOpen, setIsMobileCartOpen] = useState(false);
+
     useEffect(() => {
         const handleKeyDown = (e) => {
             if (e.code === "Space") {
@@ -116,7 +117,7 @@ const SeatingChartPage = () => {
                     const alreadySelected = selectedSeats.find((ss) => ss.seatId === s.id);
                     if (!alreadySelected) {
                         const [blockId, rStr, cStr] = s.id.split("_");
-                        
+
                         // Find zoneId from layout block
                         const block = seatingLayout?.blocks?.find(b => b.id === blockId);
                         const seatData = block?.seats[`${rStr}_${cStr}`];
@@ -206,7 +207,7 @@ const SeatingChartPage = () => {
                             const newSelected = prev.filter((seat) => {
                                 const refreshed = seatsMap[seat.seatId];
                                 // Ghế bị mất hold (không còn held, hoặc held bởi người khác)
-                                if (!refreshed || (refreshed.status !== "held") || 
+                                if (!refreshed || (refreshed.status !== "held") ||
                                     (refreshed.heldBy && currentUserIdRef.current && refreshed.heldBy.toString() !== currentUserIdRef.current.toString())) {
                                     hasRemoved = true;
                                     return false;
@@ -275,7 +276,7 @@ const SeatingChartPage = () => {
 
         const newScale = e.evt.deltaY < 0 ? oldScale * scaleBy : oldScale / scaleBy;
         const clampedScale = Math.max(0.2, Math.min(newScale, 5));
-        
+
         setScale(clampedScale);
         setPosition({
             x: pointer.x - mousePointTo.x * clampedScale,
@@ -313,7 +314,7 @@ const SeatingChartPage = () => {
         }
 
         const isCurrentlySelected = selectedSeats.some((s) => s.seatId === seatId);
-        
+
         // Nếu ghế đã có trong giỏ HOẶC ghế đang bị hold bởi mình (trường hợp load lại trang) -> Click để Bỏ chọn / Nhả ghế
         if (isCurrentlySelected || isReservedByMe) {
             setSelectedSeats((prev) => prev.filter((s) => s.seatId !== seatId));
@@ -380,7 +381,7 @@ const SeatingChartPage = () => {
             toast.error("Vui lòng chọn ít nhất 1 vé!");
             return;
         }
-        
+
         const seatedTotal = selectedSeats.reduce((sum, s) => sum + s.price, 0);
         const standingTotal = selectedStandingTickets.reduce((sum, s) => sum + (s.price * s.quantity), 0);
 
@@ -400,7 +401,7 @@ const SeatingChartPage = () => {
     }, 0);
     const seatedTotal = selectedSeats.reduce((sum, s) => sum + s.price, 0);
     const grandTotal = seatedTotal + standingTotal;
-    const totalSelectedTickets = selectedSeats.length + Object.values(standingTickets).reduce((a,b)=>a+b, 0);
+    const totalSelectedTickets = selectedSeats.length + Object.values(standingTickets).reduce((a, b) => a + b, 0);
 
     if (loading) {
         return (
@@ -418,6 +419,8 @@ const SeatingChartPage = () => {
     const renderBlocks = () => {
         return blocks.map(block => {
             const elements = [];
+            let blockZoneColor = null;
+
             for (let r = 0; r < block.rows; r++) {
                 for (let c = 0; c < block.cols; c++) {
                     const seatId = `${block.id}_${r}_${c}`;
@@ -425,9 +428,12 @@ const SeatingChartPage = () => {
                     if (seatData.status !== "active") continue;
 
                     const dbSeat = dbSeats[seatId];
-                    if (!dbSeat) continue; 
+                    if (!dbSeat) continue;
 
                     const zone = zones.find(z => z.id === seatData.zoneId);
+                    if (zone && !blockZoneColor) {
+                        blockZoneColor = zone.color;
+                    }
                     const seatStatus = dbSeat.status || "available";
                     const isSelected = selectedSeats.some(s => s.seatId === seatId);
                     // Ghế đang held bởi chính user hiện tại (dù chưa có trong selectedSeats vì vừa recover)
@@ -469,14 +475,16 @@ const SeatingChartPage = () => {
                         opacity = 0.5;
                         cursor = "not-allowed";
                     } else {
-                        // available: nền tối, viền màu zone, text màu zone
-                        fill = "#0F172A";
+                        // available: ghế trắng, viền đen, chữ đen
+                        fill = "#ffffff";
+                        stroke = "#000000";
+                        textColor = "#000000";
                     }
 
                     const isHovered = hoveredSeat === seatId;
                     if (isHovered && seatStatus === "available") {
-                        fill = zoneColor + "33"; // 20% opacity của màu zone
-                        strokeWidth = 2.5;
+                        fill = "#f3f4f6"; // màu xám nhạt khi hover
+                        strokeWidth = 2;
                     }
 
                     elements.push(
@@ -526,6 +534,17 @@ const SeatingChartPage = () => {
 
             return (
                 <Group key={block.id} x={block.x} y={block.y}>
+                    {blockZoneColor && (
+                        <Rect
+                            x={-seatSpacing / 2}
+                            y={-seatSpacing / 2}
+                            width={block.cols * totalCellSize}
+                            height={block.rows * totalCellSize}
+                            fill={blockZoneColor}
+                            opacity={0.3}
+                            cornerRadius={8}
+                        />
+                    )}
                     {elements}
                 </Group>
             );
@@ -533,7 +552,7 @@ const SeatingChartPage = () => {
     };
 
     return (
-        <div className="flex flex-col md:flex-row h-[100dvh] bg-[#0A0E17] text-white overflow-hidden">
+        <div className="flex flex-col md:flex-row h-[100dvh] bg-[#0A0E17] text-white overflow-hidden relative">
             <div className="flex-1 min-w-0 min-h-0 relative overflow-hidden" ref={containerRef}>
                 <div className="absolute top-4 left-4 z-10 flex gap-2">
                     <button
@@ -569,7 +588,7 @@ const SeatingChartPage = () => {
                         x={position.x}
                         y={position.y}
                         onWheel={handleWheel}
-                        draggable={isSpaceDown}
+                        draggable={isSpaceDown || window.innerWidth <= 768}
                         onDragEnd={(e) => setPosition({ x: e.target.x(), y: e.target.y() })}
                     >
                         <Layer>
@@ -612,29 +631,75 @@ const SeatingChartPage = () => {
                         </div>
                     </div>
                 )}
-                
+
                 {/* Note/Legend */}
-                <div className="absolute bottom-4 left-4 z-10 bg-[#1E293B]/90 backdrop-blur-md p-4 rounded-xl border border-white/10 shadow-lg text-sm flex flex-col gap-3">
-                    <h4 className="font-bold text-gray-200 border-b border-white/10 pb-2">Chú giải</h4>
-                    <div className="flex gap-4">
-                        <div className="space-y-2">
-                            <div className="flex items-center gap-2"><div className="w-4 h-4 rounded-full bg-[#0F172A] border-2 border-[#2EB87E]"></div><span className="text-gray-300">Có thể chọn</span></div>
-                            <div className="flex items-center gap-2"><div className="w-4 h-4 rounded-full bg-[#2EB87E]"></div><span className="text-gray-300">Đang chọn</span></div>
-                            <div className="flex items-center gap-2"><div className="w-4 h-4 rounded-full bg-[#f59e0b] opacity-70"></div><span className="text-gray-300">Đang giữ</span></div>
+                <div className="absolute bottom-[88px] md:bottom-4 left-4 z-10 bg-[#1E293B]/90 backdrop-blur-md p-3 md:p-4 rounded-xl border border-white/10 shadow-lg text-xs md:text-sm flex flex-col gap-2 md:gap-3 max-w-[calc(100vw-32px)] overflow-x-auto">
+                    <h4 className="font-bold text-gray-200 border-b border-white/10 pb-1 md:pb-2">Chú giải</h4>
+                    <div className="flex gap-3 md:gap-4 w-max">
+                        <div className="space-y-1.5 md:space-y-2">
+                            <div className="flex items-center gap-2"><div className="w-3 h-3 md:w-4 md:h-4 rounded-full bg-white border-2 border-black"></div><span className="text-gray-300">Có thể chọn</span></div>
+                            <div className="flex items-center gap-2"><div className="w-3 h-3 md:w-4 md:h-4 rounded-full bg-[#2EB87E]"></div><span className="text-gray-300">Đang chọn</span></div>
+                            <div className="flex items-center gap-2"><div className="w-3 h-3 md:w-4 md:h-4 rounded-full bg-[#f59e0b] opacity-70"></div><span className="text-gray-300">Đang giữ</span></div>
                         </div>
-                        <div className="space-y-2">
-                            <div className="flex items-center gap-2"><div className="w-4 h-4 rounded-full bg-[#ef4444] opacity-60"></div><span className="text-gray-300">Đã bán</span></div>
-                            <div className="flex items-center gap-2"><div className="w-4 h-4 rounded-full bg-[#374151] opacity-50"></div><span className="text-gray-300">Không bán</span></div>
+                        <div className="space-y-1.5 md:space-y-2">
+                            <div className="flex items-center gap-2"><div className="w-3 h-3 md:w-4 md:h-4 rounded-full bg-[#ef4444] opacity-60"></div><span className="text-gray-300">Đã bán</span></div>
+                            <div className="flex items-center gap-2"><div className="w-3 h-3 md:w-4 md:h-4 rounded-full bg-[#374151] opacity-50"></div><span className="text-gray-300">Không bán</span></div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            {/* Sidebar Giỏ hàng */}
-            <div className="w-full md:w-[380px] bg-[#0F172A] border-l border-white/10 flex flex-col shadow-2xl z-20 h-[40dvh] md:h-full">
-                <div className="p-6 border-b border-white/10 bg-[#1E293B]/50">
-                    <h2 className="text-xl font-bold text-white mb-1">{event?.name}</h2>
-                    <p className="text-gray-400 text-sm">{event?.venueId?.name}</p>
+            {/* Thanh tóm tắt cho Mobile (Bottom Action Bar) */}
+            <div className="md:hidden fixed bottom-0 left-0 right-0 bg-[#0F172A] border-t border-white/10 p-4 flex items-center justify-between z-40 shadow-[0_-10px_40px_rgba(0,0,0,0.5)] min-h-[80px]">
+                <div
+                    className="flex-1 cursor-pointer min-w-0 flex flex-col justify-center"
+                    onClick={() => setIsMobileCartOpen(true)}
+                >
+                    <div className="flex items-center gap-1.5 mb-1">
+                        <ShoppingCart className="w-4 h-4 text-[#2EB87E]" />
+                        <span className="font-bold text-white text-sm whitespace-nowrap">{totalSelectedTickets} vé</span>
+                        <div className="w-1 h-1 bg-gray-500 rounded-full mx-1"></div>
+                        <span className="text-gray-300 font-medium text-xs whitespace-nowrap hover:text-white transition-colors">Chi tiết</span>
+                    </div>
+                    <div className="text-[#2EB87E] font-bold text-lg truncate leading-none">{grandTotal.toLocaleString()}đ</div>
+                </div>
+                <button
+                    onClick={handleCheckout}
+                    disabled={totalSelectedTickets === 0}
+                    className="h-12 px-6 text-base font-bold bg-[#2EB87E] hover:bg-[#259a69] text-white rounded-xl shadow-lg border-0 whitespace-nowrap ml-3 transition-colors disabled:opacity-50"
+                >
+                    Tiếp tục
+                </button>
+            </div>
+
+            {/* Overlay cho Mobile Drawer */}
+            <div
+                className={`md:hidden fixed inset-0 bg-black/60 z-40 transition-opacity duration-300 ${isMobileCartOpen ? "opacity-100" : "opacity-0 pointer-events-none"}`}
+                onClick={() => setIsMobileCartOpen(false)}
+            />
+
+            {/* Sidebar Giỏ hàng (Desktop) / Bottom Sheet (Mobile) */}
+            <div className={`
+                fixed inset-x-0 bottom-0 z-50 flex flex-col bg-[#0F172A] shadow-2xl transition-transform duration-300 transform rounded-t-3xl border-t border-white/10 max-h-[85dvh] h-[85dvh]
+                ${isMobileCartOpen ? "translate-y-0" : "translate-y-full"}
+                md:static md:translate-y-0 md:w-[380px] md:h-full md:rounded-none md:border-l md:border-t-0 md:border-white/10 md:z-20
+            `}>
+                {/* Thanh kéo / Header cho Mobile */}
+                <div className="md:hidden flex justify-center pt-3 pb-1 cursor-pointer" onClick={() => setIsMobileCartOpen(false)}>
+                    <div className="w-12 h-1.5 bg-gray-600 rounded-full"></div>
+                </div>
+
+                <div className="p-5 md:p-6 pt-2 md:pt-6 border-b border-white/10 bg-[#1E293B]/50 flex justify-between items-center shrink-0">
+                    <div>
+                        <h2 className="text-xl font-bold text-white mb-1 line-clamp-1">{event?.name}</h2>
+                        <p className="text-gray-400 text-sm line-clamp-1">{event?.venueId?.name}</p>
+                    </div>
+                    <button
+                        onClick={() => setIsMobileCartOpen(false)}
+                        className="md:hidden w-8 h-8 rounded-full bg-white/5 flex items-center justify-center text-gray-400 hover:text-white"
+                    >
+                        <X className="w-5 h-5" />
+                    </button>
                 </div>
 
                 <div className="flex-1 overflow-y-auto p-6 scrollbar-hide">
@@ -658,7 +723,7 @@ const SeatingChartPage = () => {
                                             {tt.maxPerOrder && <p className="text-gray-500 text-xs mt-0.5">Tối đa {tt.maxPerOrder} vé</p>}
                                         </div>
                                         <div className="flex items-center gap-3 bg-[#0F172A] rounded-lg p-1 border border-white/5">
-                                            <button 
+                                            <button
                                                 className="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-white hover:bg-white/10 rounded-md transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
                                                 onClick={() => setStandingTickets(prev => ({ ...prev, [tt._id]: Math.max(0, currentQty - 1) }))}
                                                 disabled={currentQty === 0}
@@ -666,7 +731,7 @@ const SeatingChartPage = () => {
                                                 -
                                             </button>
                                             <span className="w-4 text-center font-semibold text-white text-sm">{currentQty}</span>
-                                            <button 
+                                            <button
                                                 className="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-white hover:bg-white/10 rounded-md transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
                                                 onClick={() => setStandingTickets(prev => ({ ...prev, [tt._id]: tt.maxPerOrder ? Math.min(tt.maxPerOrder, currentQty + 1) : currentQty + 1 }))}
                                                 disabled={tt.maxPerOrder && currentQty >= tt.maxPerOrder}
@@ -734,7 +799,7 @@ const SeatingChartPage = () => {
                     )}
                 </div>
 
-                <div className="p-6 bg-[#1E293B] border-t border-white/10 mt-auto">
+                <div className="p-5 md:p-6 bg-[#1E293B] border-t border-white/10 mt-auto shrink-0">
                     <div className="flex justify-between items-end mb-4">
                         <span className="text-gray-400 font-medium">Tổng tiền</span>
                         <span className="text-2xl font-bold text-white">
