@@ -136,9 +136,9 @@ export default function EventDashboardPage() {
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {/* Sales Velocity Area Chart */}
-                <div className="lg:col-span-2 bg-white p-6 rounded-xl border border-gray-100">
+                <div className="lg:col-span-2 bg-white p-6 rounded-xl border border-gray-100 flex flex-col">
                     <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-wider mb-6">Tốc độ bán vé (30 ngày)</h3>
-                    <div className="h-72">
+                    <div className="h-72 w-full min-w-0">
                         <ResponsiveContainer width="100%" height="100%">
                             <AreaChart data={salesVelocity} margin={{ top: 5, right: 0, left: -20, bottom: 0 }}>
                                 <defs>
@@ -153,27 +153,26 @@ export default function EventDashboardPage() {
                                     tickLine={false} 
                                     tick={{ fill: '#9ca3af', fontSize: 11 }} 
                                     tickFormatter={(str) => {
-                                        const date = new Date(str);
-                                        return `${date.getDate()}/${date.getMonth() + 1}`;
+                                        const d = new Date(str);
+                                        return `${d.getDate()}/${d.getMonth()+1}`;
                                     }}
                                 />
                                 <YAxis 
                                     axisLine={false} 
                                     tickLine={false} 
                                     tick={{ fill: '#9ca3af', fontSize: 11 }}
-                                    tickFormatter={(val) => val === 0 ? '0' : `${(val / 1000000).toFixed(1)}tr`}
+                                    tickFormatter={(val) => val >= 1000000 ? `${(val/1000000).toFixed(0)}M` : val >= 1000 ? `${(val/1000).toFixed(0)}k` : val}
                                 />
                                 <Tooltip 
+                                    contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
                                     formatter={(value) => [formatCurrency(value), "Doanh thu"]}
                                     labelFormatter={(label) => formatDate(label)}
-                                    contentStyle={{ borderRadius: '8px', border: '1px solid #f3f4f6', boxShadow: 'none' }}
                                 />
                                 <Area 
                                     type="monotone" 
                                     dataKey="revenue" 
                                     stroke="#3b82f6" 
-                                    strokeWidth={2} 
-                                    fillOpacity={1} 
+                                    strokeWidth={3}
                                     fill="url(#colorRevenue)" 
                                 />
                             </AreaChart>
@@ -184,16 +183,15 @@ export default function EventDashboardPage() {
                 {/* Ticket Class Distribution */}
                 <div className="bg-white p-6 rounded-xl border border-gray-100 flex flex-col">
                     <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-wider mb-6">Phân bổ hạng vé</h3>
-                    <div className="flex-1">
+                    <div className="flex-1 w-full min-w-0 min-h-[250px]">
                         {ticketClassDistribution.length > 0 ? (
-                            <ResponsiveContainer width="100%" height="100%" minHeight={250}>
+                            <ResponsiveContainer width="100%" height="100%">
                                 <BarChart layout="vertical" data={ticketClassDistribution} margin={{ top: 0, right: 0, left: 20, bottom: 0 }}>
                                     <XAxis type="number" hide />
                                     <YAxis type="category" dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#4b5563', fontSize: 12 }} />
                                     <Tooltip 
-                                        formatter={(value, name) => [value, name === 'sold' ? 'Đã bán' : 'Tổng vé']}
-                                        cursor={{fill: '#f9fafb'}}
-                                        contentStyle={{ borderRadius: '8px', border: '1px solid #f3f4f6' }}
+                                        cursor={{fill: 'transparent'}}
+                                        contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
                                     />
                                     <Bar dataKey="total" fill="#f3f4f6" radius={[0, 4, 4, 0]} barSize={20} />
                                     <Bar dataKey="sold" fill="#8b5cf6" radius={[0, 4, 4, 0]} barSize={20} />

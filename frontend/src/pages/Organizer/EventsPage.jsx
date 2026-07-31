@@ -16,7 +16,7 @@ import {
     Users
 } from "lucide-react";
 import toast from "react-hot-toast";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useOutletContext } from "react-router-dom";
 import eventService from "../../services/eventService";
 import Button from "../../components/common/Button";
 import ConfirmModal from "../../components/common/ConfirmModal";
@@ -42,6 +42,7 @@ const mapStatusToLabel = {
 
 const EventsPage = () => {
     const navigate = useNavigate();
+    const { orgRole } = useOutletContext();
     const [events, setEvents] = useState([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState("");
@@ -296,10 +297,16 @@ const EventsPage = () => {
                                                 </button>
                                             )}
                                             <button
-                                                onClick={() => navigate(`/organizer/events/${event._id}/dashboard`)}
+                                                onClick={() => {
+                                                    if (orgRole === 'staff') {
+                                                        navigate(`/organizer/events/${event._id}/scanner`);
+                                                    } else {
+                                                        navigate(`/organizer/events/${event._id}/dashboard`);
+                                                    }
+                                                }}
                                                 className="flex-1 px-4 py-2 bg-[#2EB87E] text-white rounded-lg text-sm font-bold hover:bg-[#259767] transition-colors shadow-sm shadow-[#2EB87E]/20 text-center"
                                             >
-                                                Quản lý sự kiện
+                                                {orgRole === 'staff' ? 'Soát vé' : 'Quản lý sự kiện'}
                                             </button>
                                         </div>
                                     </div>

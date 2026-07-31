@@ -4,7 +4,8 @@ import { Html5QrcodeScanner, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import ticketService from "../../services/ticketService";
 import eventService from "../../services/eventService";
 import { toast } from "react-hot-toast";
-import { ArrowLeft, CheckCircle2, XCircle, Users, LayoutDashboard, QrCode } from "lucide-react";
+import { ArrowLeft, CheckCircle2, XCircle, Users, LayoutDashboard, QrCode, Settings } from "lucide-react";
+import EventScannerSettings from "./EventScannerSettings";
 
 export default function EventScannerPage() {
     const { id: eventId } = useParams();
@@ -13,14 +14,15 @@ export default function EventScannerPage() {
     const [gates, setGates] = useState([]);
     const [selectedGate, setSelectedGate] = useState("");
     const [isScanning, setIsScanning] = useState(false);
-    
+    const [showSettings, setShowSettings] = useState(false);
+
     const [manualCode, setManualCode] = useState("");
-    
+
     const [scanResult, setScanResult] = useState(null);
     const [scanMessage, setScanMessage] = useState("");
     const [ticketData, setTicketData] = useState(null);
     const [recentScans, setRecentScans] = useState([]);
-    
+
     const scannerRef = useRef(null);
 
     useEffect(() => {
@@ -29,12 +31,14 @@ export default function EventScannerPage() {
 
     const fetchEventData = async () => {
         try {
-            const res = await eventService.getEventDetail(eventId);
+            const res = await eventService.getEventById(eventId);
             if (res.data.success) {
-                setEvent(res.data.event);
-                setGates(res.data.event.gates || ["Cổng Chính"]);
+                const eventData = res.data.data.event;
+                setEvent(eventData);
+                setGates(eventData.gates && eventData.gates.length > 0 ? eventData.gates : ["Cổng Chính"]);
             }
         } catch (error) {
+            console.log(error);
             toast.error("Không thể tải thông tin sự kiện");
         }
     };
@@ -51,10 +55,10 @@ export default function EventScannerPage() {
         if (isScanning && !scannerRef.current) {
             scannerRef.current = new Html5QrcodeScanner(
                 "qr-reader",
-                { 
-                    fps: 10, 
+                {
+                    fps: 10,
                     qrbox: { width: 250, height: 250 },
-                    formatsToSupport: [ Html5QrcodeSupportedFormats.QR_CODE ]
+                    formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE]
                 },
                 false
             );
@@ -80,10 +84,10 @@ export default function EventScannerPage() {
         if (decodedText === lastScannedCode.current && (now - lastScanTime.current) < 3000) {
             return;
         }
-        
+
         lastScannedCode.current = decodedText;
         lastScanTime.current = now;
-        
+
         handleCheckin(decodedText);
     };
 
@@ -111,7 +115,7 @@ export default function EventScannerPage() {
                 setScanResult("success");
                 setScanMessage("Vé Hợp Lệ");
                 setTicketData(info);
-                
+
                 setRecentScans(prev => [{
                     code: ticketCode,
                     status: "success",
@@ -126,7 +130,7 @@ export default function EventScannerPage() {
             setScanResult("error");
             setScanMessage(errorMsg);
             setTicketData(null);
-            
+
             setRecentScans(prev => [{
                 code: ticketCode,
                 status: "error",
@@ -143,10 +147,10 @@ export default function EventScannerPage() {
             const ctx = new (window.AudioContext || window.webkitAudioContext)();
             const osc = ctx.createOscillator();
             const gainNode = ctx.createGain();
-            
+
             osc.connect(gainNode);
             gainNode.connect(ctx.destination);
-            
+
             if (isSuccess) {
                 osc.type = "sine";
                 osc.frequency.setValueAtTime(800, ctx.currentTime);
@@ -160,9 +164,14 @@ export default function EventScannerPage() {
                 osc.start();
                 osc.stop(ctx.currentTime + 0.4);
             }
-        } catch(e) {
+        } catch (e) {
             console.error("Audio beep failed");
         }
+    };
+
+    const handleSettingsSaved = (newSettings) => {
+        setGates(newSettings.gates);
+        setShowSettings(false);
     };
 
     if (!event) {
@@ -171,7 +180,22 @@ export default function EventScannerPage() {
 
     if (!isScanning) {
         return (
-            <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-4">
+            <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-4 relative">
+                {showSettings && (
+                    <EventScannerSettings 
+                        event={event} 
+                        onClose={() => setShowSettings(false)} 
+                        onSaved={handleSettingsSaved} 
+                    />
+                )}
+                
+                <button 
+                    onClick={() => setShowSettings(true)}
+                    className="absolute top-4 right-4 flex items-center gap-2 bg-white px-4 py-2 rounded-full shadow-sm text-gray-600 hover:text-gray-900 border border-gray-200 transition-colors"
+                >
+                    <Settings className="w-5 h-5" /> Cài đặt Soát vé
+                </button>
+
                 <div className="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md text-center">
                     <div className="mb-6 flex justify-center">
                         <div className="w-16 h-16 bg-teal-100 text-teal-600 rounded-full flex items-center justify-center">
@@ -183,7 +207,7 @@ export default function EventScannerPage() {
 
                     <div className="text-left mb-6">
                         <label className="block text-sm font-medium text-gray-700 mb-2">Chọn cổng soát vé của bạn</label>
-                        <select 
+                        <select
                             value={selectedGate}
                             onChange={(e) => setSelectedGate(e.target.value)}
                             className="w-full border-gray-300 rounded-lg shadow-sm focus:border-teal-500 focus:ring-teal-500 text-gray-900"
@@ -195,14 +219,14 @@ export default function EventScannerPage() {
                         </select>
                     </div>
 
-                    <button 
+                    <button
                         onClick={handleStartScan}
                         className="w-full bg-teal-600 hover:bg-teal-700 text-white font-semibold py-3 px-4 rounded-xl transition-colors mb-4"
                     >
                         Bắt đầu Soát vé
                     </button>
-                    
-                    <button 
+
+                    <button
                         onClick={() => navigate(`/organizer/events/${eventId}/dashboard`)}
                         className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold py-3 px-4 rounded-xl transition-colors"
                     >
@@ -227,23 +251,22 @@ export default function EventScannerPage() {
                     <div className="w-10"></div>
                 </div>
 
-                <div className={`mb-4 rounded-2xl p-6 text-center transition-colors duration-300 ${
-                    scanResult === "success" ? "bg-green-500 text-white shadow-[0_0_40px_rgba(34,197,94,0.4)]" :
-                    scanResult === "error" ? "bg-red-500 text-white shadow-[0_0_40px_rgba(239,68,68,0.4)]" :
-                    "bg-gray-800 text-gray-400"
-                }`}>
+                <div className={`mb-4 rounded-2xl p-6 text-center transition-colors duration-300 ${scanResult === "success" ? "bg-green-500 text-white shadow-[0_0_40px_rgba(34,197,94,0.4)]" :
+                        scanResult === "error" ? "bg-red-500 text-white shadow-[0_0_40px_rgba(239,68,68,0.4)]" :
+                            "bg-gray-800 text-gray-400"
+                    }`}>
                     {scanResult === "success" && <CheckCircle2 className="w-16 h-16 mx-auto mb-2" />}
                     {scanResult === "error" && <XCircle className="w-16 h-16 mx-auto mb-2" />}
-                    
+
                     <h2 className="text-3xl font-bold font-montserrat tracking-wide mb-2 uppercase">
                         {scanResult ? scanMessage : "SẴN SÀNG QUÉT"}
                     </h2>
-                    
+
                     {scanResult === "success" && ticketData && (
                         <div className="mt-4 bg-white/20 backdrop-blur-sm rounded-xl p-4 text-left inline-block min-w-[250px]">
                             <div className="text-sm opacity-90 uppercase tracking-wider mb-1">Khách Hàng</div>
                             <div className="font-bold text-xl mb-3">{ticketData.buyerName}</div>
-                            
+
                             <div className="flex gap-4">
                                 <div>
                                     <div className="text-sm opacity-90 uppercase tracking-wider mb-1">Loại Vé</div>
@@ -290,9 +313,8 @@ export default function EventScannerPage() {
                     ) : (
                         <div className="space-y-3">
                             {recentScans.map((scan, idx) => (
-                                <div key={idx} className={`p-3 rounded-lg border ${
-                                    scan.status === "success" ? "bg-green-900/20 border-green-800/50" : "bg-red-900/20 border-red-800/50"
-                                }`}>
+                                <div key={idx} className={`p-3 rounded-lg border ${scan.status === "success" ? "bg-green-900/20 border-green-800/50" : "bg-red-900/20 border-red-800/50"
+                                    }`}>
                                     <div className="flex justify-between items-start mb-1">
                                         <span className={`text-xs font-bold ${scan.status === "success" ? "text-green-400" : "text-red-400"}`}>
                                             {scan.code}

@@ -37,7 +37,7 @@ const EventManagementLayout = () => {
     const { orgRole, isLoadingOrg } = useOutletContext();
     const tabs = orgRole === "staff"
         ? [
-            { id: "attendees", label: "Khách tham dự / Soát vé", icon: UserCheck, path: `/organizer/events/${id}/attendees` }
+            { id: "scanner", label: "Mở Máy Quét Vé", icon: UserCheck, path: `/organizer/events/${id}/scanner` }
         ]
         : [
             { id: "dashboard", label: "Thống kê", icon: LayoutDashboard, path: `/organizer/events/${id}/dashboard` },
@@ -49,12 +49,12 @@ const EventManagementLayout = () => {
             { id: "attendees", label: "Khách tham dự", icon: UserCheck, path: `/organizer/events/${id}/attendees` },
         ];
 
-    // Redirect staff if they try to access other tabs
+    // Redirect staff to scanner
     useEffect(() => {
-        if (!isLoadingOrg && orgRole === "staff" && !location.pathname.includes("attendees")) {
-            navigate(`/organizer/events/${id}/attendees`, { replace: true });
+        if (!isLoadingOrg && orgRole === "staff") {
+            navigate(`/organizer/events/${id}/scanner`, { replace: true });
         }
-    }, [isLoadingOrg, orgRole, location.pathname, id, navigate]);
+    }, [isLoadingOrg, orgRole, id, navigate]);
 
     // Check if current route is seatmap to remove padding/margins and make it full width if desired,
     // or just let it render naturally. Since Seatmap has its own dark background and h-screen,

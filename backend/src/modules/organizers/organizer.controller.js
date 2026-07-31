@@ -120,7 +120,10 @@ export const getOrgMembers = async (req, res) => {
 
 		let query = { orgId };
 		if (role === "manager") query.role = { $ne: "owner" };
-		const members = await OrganizerMember.find(query).populate("userId", "email full_name phone avatarUrl").sort({ role: 1, joinedAt: -1 });
+		const members = await OrganizerMember.find(query)
+            .populate("userId", "email full_name phone avatarUrl")
+            .sort({ role: 1, joinedAt: -1 })
+            .lean();
 		return res.status(200).json({
 			success: true,
 			data: {
