@@ -506,10 +506,19 @@ export const cancelOrder = async (req, res) => {
         const { orderId } = req.params;
         const userId = req.userId;
 
-        const order = await Order.findById(orderId);
+        let order = await Order.findById(orderId);
+        let isResale = false;
+        
+        if (!order) {
+            order = await ResaleOrder.findById(orderId);
+            if (order) isResale = true;
+        }
+
         if (!order) return res.status(404).json({ success: false, message: "Không tìm thấy đơn hàng" });
 
-        if (order.userId.toString() !== userId) {
+        const ownerId = isResale ? order.buyerId.toString() : order.userId.toString();
+
+        if (ownerId !== userId) {
             return res.status(403).json({ success: false, message: "Không có quyền thực hiện" });
         }
 
@@ -519,6 +528,13 @@ export const cancelOrder = async (req, res) => {
 
         order.status = "cancelled";
         await order.save();
+
+        if (isResale) {
+            // Unlock ticket transfer
+            const { TicketTransfer } = await import("../tickets/ticket.model.js");
+            await TicketTransfer.findByIdAndUpdate(order.ticketTransferId, { lockedUntil: null, status: 'available' });
+            return res.status(200).json({ success: true, message: "Đã huỷ đơn mua vé bán lại và nhả vé thành công" });
+        }
 
         // Hoàn lại mã giảm giá nếu có
         const { PromoCode, Seat } = await import("../events/event.model.js");

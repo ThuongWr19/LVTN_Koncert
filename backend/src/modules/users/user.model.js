@@ -34,7 +34,7 @@ const walletTransactionSchema = new mongoose.Schema(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     amount: { type: Number, required: true },
-    type: { type: String, enum: ["deposit", "withdrawal", "resale_sale"], required: true },
+    type: { type: String, enum: ["deposit", "withdrawal", "resale_sale", "refund"], required: true },
     status: { type: String, enum: ["pending", "success", "failed"], default: "success" },
     description: { type: String },
     referenceId: { type: mongoose.Schema.Types.ObjectId },

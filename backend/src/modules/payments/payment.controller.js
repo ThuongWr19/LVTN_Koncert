@@ -200,16 +200,16 @@ export const sepayWebhook = async (req, res) => {
 
         // Update Organizer's Wallet Balance
         const event = await Event.findById(order.eventId);
-        if (event && event.organizerId) {
+        if (event && event.orgId) {
             const netRevenue = order.finalAmount - (order.platformFee || 0);
             
             await Organization.findByIdAndUpdate(
-                event.organizerId,
+                event.orgId,
                 { $inc: { walletBalance: netRevenue } }
             );
 
             await OrgWalletTransaction.create({
-                orgId: event.organizerId,
+                orgId: event.orgId,
                 amount: netRevenue,
                 type: "ticket_sale",
                 status: "success",

@@ -22,9 +22,9 @@ const createStorage = (folderName) => {
 	});
 };
 
-export const uploadAvatar = multer({ storage: createStorage("avatars"), limits: { fileSize: 10 * 1024 * 1024 } });
-export const uploadOrg = multer({ storage: createStorage("organizations"), limits: { fileSize: 10 * 1024 * 1024 } });
-export const uploadEvent = multer({ storage: createStorage("events"), limits: { fileSize: 10 * 1024 * 1024 } });
-export const uploadVenue = multer({ storage: createStorage("venues"), limits: { fileSize: 10 * 1024 * 1024 } });
-export const uploadArtist = multer({ storage: createStorage("artists"), limits: { fileSize: 10 * 1024 * 1024 } });
-export const uploadCloud = multer({ storage: createStorage("Users"), limits: { fileSize: 10 * 1024 * 1024 } });
+export const uploadAvatar = multer({ storage: createStorage("avatars"), limits: { fileSize: 10 * 1024 * 1024, fieldSize: 50 * 1024 * 1024 } });
+export const uploadOrg = multer({ storage: createStorage("organizations"), limits: { fileSize: 10 * 1024 * 1024, fieldSize: 50 * 1024 * 1024 } });
+export const uploadEvent = multer({ storage: createStorage("events"), limits: { fileSize: 10 * 1024 * 1024, fieldSize: 50 * 1024 * 1024 } });
+export const uploadVenue = multer({ storage: createStorage("venues"), limits: { fileSize: 10 * 1024 * 1024, fieldSize: 50 * 1024 * 1024 } });
+export const uploadArtist = multer({ storage: createStorage("artists"), limits: { fileSize: 10 * 1024 * 1024, fieldSize: 50 * 1024 * 1024 } });
+export const uploadCloud = multer({ storage: createStorage("Users"), limits: { fileSize: 10 * 1024 * 1024, fieldSize: 50 * 1024 * 1024 } });
