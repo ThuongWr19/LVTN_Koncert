@@ -1,0 +1,313 @@
+import React, { useState, useEffect, useRef } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { Html5QrcodeScanner, Html5QrcodeSupportedFormats } from "html5-qrcode";
+import ticketService from "../../services/ticketService";
+import eventService from "../../services/eventService";
+import { toast } from "react-hot-toast";
+import { ArrowLeft, CheckCircle2, XCircle, Users, LayoutDashboard, QrCode } from "lucide-react";
+
+export default function EventScannerPage() {
+    const { id: eventId } = useParams();
+    const navigate = useNavigate();
+    const [event, setEvent] = useState(null);
+    const [gates, setGates] = useState([]);
+    const [selectedGate, setSelectedGate] = useState("");
+    const [isScanning, setIsScanning] = useState(false);
+    
+    const [manualCode, setManualCode] = useState("");
+    
+    const [scanResult, setScanResult] = useState(null);
+    const [scanMessage, setScanMessage] = useState("");
+    const [ticketData, setTicketData] = useState(null);
+    const [recentScans, setRecentScans] = useState([]);
+    
+    const scannerRef = useRef(null);
+
+    useEffect(() => {
+        fetchEventData();
+    }, [eventId]);
+
+    const fetchEventData = async () => {
+        try {
+            const res = await eventService.getEventDetail(eventId);
+            if (res.data.success) {
+                setEvent(res.data.event);
+                setGates(res.data.event.gates || ["Cổng Chính"]);
+            }
+        } catch (error) {
+            toast.error("Không thể tải thông tin sự kiện");
+        }
+    };
+
+    const handleStartScan = () => {
+        if (!selectedGate) {
+            toast.error("Vui lòng chọn cổng kiểm soát");
+            return;
+        }
+        setIsScanning(true);
+    };
+
+    useEffect(() => {
+        if (isScanning && !scannerRef.current) {
+            scannerRef.current = new Html5QrcodeScanner(
+                "qr-reader",
+                { 
+                    fps: 10, 
+                    qrbox: { width: 250, height: 250 },
+                    formatsToSupport: [ Html5QrcodeSupportedFormats.QR_CODE ]
+                },
+                false
+            );
+
+            scannerRef.current.render(onScanSuccess, onScanFailure);
+        }
+
+        return () => {
+            if (scannerRef.current) {
+                scannerRef.current.clear().catch(error => {
+                    console.error("Failed to clear html5QrcodeScanner. ", error);
+                });
+                scannerRef.current = null;
+            }
+        };
+    }, [isScanning]);
+
+    const lastScannedCode = useRef("");
+    const lastScanTime = useRef(0);
+
+    const onScanSuccess = async (decodedText, decodedResult) => {
+        const now = Date.now();
+        if (decodedText === lastScannedCode.current && (now - lastScanTime.current) < 3000) {
+            return;
+        }
+        
+        lastScannedCode.current = decodedText;
+        lastScanTime.current = now;
+        
+        handleCheckin(decodedText);
+    };
+
+    const onScanFailure = (error) => {
+        // Ignore background scanning errors
+    };
+
+    const handleManualSubmit = (e) => {
+        e.preventDefault();
+        if (!manualCode.trim()) return;
+        handleCheckin(manualCode.trim());
+        setManualCode("");
+    };
+
+    const handleCheckin = async (ticketCode) => {
+        try {
+            const res = await ticketService.checkinTicket({
+                ticketCode,
+                eventId,
+                gateId: selectedGate
+            });
+
+            if (res.data.success) {
+                const info = res.data.data;
+                setScanResult("success");
+                setScanMessage("Vé Hợp Lệ");
+                setTicketData(info);
+                
+                setRecentScans(prev => [{
+                    code: ticketCode,
+                    status: "success",
+                    time: new Date(),
+                    info: `${info.buyerName} - ${info.seat}`
+                }, ...prev].slice(0, 10));
+
+                playBeep(true);
+            }
+        } catch (error) {
+            const errorMsg = error.response?.data?.message || "Lỗi soát vé";
+            setScanResult("error");
+            setScanMessage(errorMsg);
+            setTicketData(null);
+            
+            setRecentScans(prev => [{
+                code: ticketCode,
+                status: "error",
+                time: new Date(),
+                info: errorMsg
+            }, ...prev].slice(0, 10));
+
+            playBeep(false);
+        }
+    };
+
+    const playBeep = (isSuccess) => {
+        try {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = ctx.createOscillator();
+            const gainNode = ctx.createGain();
+            
+            osc.connect(gainNode);
+            gainNode.connect(ctx.destination);
+            
+            if (isSuccess) {
+                osc.type = "sine";
+                osc.frequency.setValueAtTime(800, ctx.currentTime);
+                gainNode.gain.setValueAtTime(0.1, ctx.currentTime);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.2);
+            } else {
+                osc.type = "sawtooth";
+                osc.frequency.setValueAtTime(200, ctx.currentTime);
+                gainNode.gain.setValueAtTime(0.2, ctx.currentTime);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.4);
+            }
+        } catch(e) {
+            console.error("Audio beep failed");
+        }
+    };
+
+    if (!event) {
+        return <div className="flex h-screen items-center justify-center">Đang tải...</div>;
+    }
+
+    if (!isScanning) {
+        return (
+            <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-4">
+                <div className="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md text-center">
+                    <div className="mb-6 flex justify-center">
+                        <div className="w-16 h-16 bg-teal-100 text-teal-600 rounded-full flex items-center justify-center">
+                            <QrCode className="w-8 h-8" />
+                        </div>
+                    </div>
+                    <h1 className="font-montserrat text-2xl font-bold text-gray-900 mb-2">{event.name}</h1>
+                    <p className="text-gray-500 mb-8">Hệ thống Soát vé Thông minh</p>
+
+                    <div className="text-left mb-6">
+                        <label className="block text-sm font-medium text-gray-700 mb-2">Chọn cổng soát vé của bạn</label>
+                        <select 
+                            value={selectedGate}
+                            onChange={(e) => setSelectedGate(e.target.value)}
+                            className="w-full border-gray-300 rounded-lg shadow-sm focus:border-teal-500 focus:ring-teal-500 text-gray-900"
+                        >
+                            <option value="">-- Chọn Cổng --</option>
+                            {gates.map((g, idx) => (
+                                <option key={idx} value={g}>{g}</option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <button 
+                        onClick={handleStartScan}
+                        className="w-full bg-teal-600 hover:bg-teal-700 text-white font-semibold py-3 px-4 rounded-xl transition-colors mb-4"
+                    >
+                        Bắt đầu Soát vé
+                    </button>
+                    
+                    <button 
+                        onClick={() => navigate(`/organizer/events/${eventId}/dashboard`)}
+                        className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold py-3 px-4 rounded-xl transition-colors"
+                    >
+                        Trở lại Dashboard
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div className="min-h-screen bg-gray-900 flex flex-col md:flex-row">
+            <div className="flex-1 flex flex-col p-4">
+                <div className="flex items-center justify-between text-white mb-4">
+                    <button onClick={() => setIsScanning(false)} className="p-2 hover:bg-gray-800 rounded-full transition-colors">
+                        <ArrowLeft className="w-6 h-6" />
+                    </button>
+                    <div className="text-center font-montserrat">
+                        <div className="font-bold">{event.name}</div>
+                        <div className="text-sm text-gray-400">Đang trực tại: {selectedGate}</div>
+                    </div>
+                    <div className="w-10"></div>
+                </div>
+
+                <div className={`mb-4 rounded-2xl p-6 text-center transition-colors duration-300 ${
+                    scanResult === "success" ? "bg-green-500 text-white shadow-[0_0_40px_rgba(34,197,94,0.4)]" :
+                    scanResult === "error" ? "bg-red-500 text-white shadow-[0_0_40px_rgba(239,68,68,0.4)]" :
+                    "bg-gray-800 text-gray-400"
+                }`}>
+                    {scanResult === "success" && <CheckCircle2 className="w-16 h-16 mx-auto mb-2" />}
+                    {scanResult === "error" && <XCircle className="w-16 h-16 mx-auto mb-2" />}
+                    
+                    <h2 className="text-3xl font-bold font-montserrat tracking-wide mb-2 uppercase">
+                        {scanResult ? scanMessage : "SẴN SÀNG QUÉT"}
+                    </h2>
+                    
+                    {scanResult === "success" && ticketData && (
+                        <div className="mt-4 bg-white/20 backdrop-blur-sm rounded-xl p-4 text-left inline-block min-w-[250px]">
+                            <div className="text-sm opacity-90 uppercase tracking-wider mb-1">Khách Hàng</div>
+                            <div className="font-bold text-xl mb-3">{ticketData.buyerName}</div>
+                            
+                            <div className="flex gap-4">
+                                <div>
+                                    <div className="text-sm opacity-90 uppercase tracking-wider mb-1">Loại Vé</div>
+                                    <div className="font-bold text-lg">{ticketData.ticketType}</div>
+                                </div>
+                                <div>
+                                    <div className="text-sm opacity-90 uppercase tracking-wider mb-1">Vị Trí</div>
+                                    <div className="font-bold text-lg">{ticketData.seat}</div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+
+                <div className="flex-1 bg-black rounded-2xl overflow-hidden relative border-2 border-gray-800">
+                    <div id="qr-reader" className="w-full h-full" style={{ border: 'none' }}></div>
+                </div>
+
+                <div className="mt-4">
+                    <form onSubmit={handleManualSubmit} className="flex gap-2">
+                        <input
+                            type="text"
+                            placeholder="Nhập mã vé thủ công..."
+                            value={manualCode}
+                            onChange={(e) => setManualCode(e.target.value)}
+                            className="flex-1 bg-gray-800 border-gray-700 text-white rounded-xl focus:ring-teal-500 focus:border-teal-500 p-3"
+                        />
+                        <button type="submit" className="bg-teal-600 hover:bg-teal-700 text-white px-6 py-3 rounded-xl font-medium transition-colors">
+                            Kiểm tra
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <div className="w-full md:w-80 bg-gray-800 border-l border-gray-700 flex flex-col">
+                <div className="p-4 border-b border-gray-700">
+                    <h3 className="text-white font-semibold font-montserrat uppercase tracking-wider flex items-center gap-2">
+                        <LayoutDashboard className="w-5 h-5" /> Lịch sử quét
+                    </h3>
+                </div>
+                <div className="flex-1 overflow-y-auto p-4">
+                    {recentScans.length === 0 ? (
+                        <div className="text-gray-500 text-center text-sm mt-10">Chưa có lượt quét nào.</div>
+                    ) : (
+                        <div className="space-y-3">
+                            {recentScans.map((scan, idx) => (
+                                <div key={idx} className={`p-3 rounded-lg border ${
+                                    scan.status === "success" ? "bg-green-900/20 border-green-800/50" : "bg-red-900/20 border-red-800/50"
+                                }`}>
+                                    <div className="flex justify-between items-start mb-1">
+                                        <span className={`text-xs font-bold ${scan.status === "success" ? "text-green-400" : "text-red-400"}`}>
+                                            {scan.code}
+                                        </span>
+                                        <span className="text-xs text-gray-500">
+                                            {scan.time.toLocaleTimeString()}
+                                        </span>
+                                    </div>
+                                    <div className="text-sm text-gray-300 line-clamp-1">{scan.info}</div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+}

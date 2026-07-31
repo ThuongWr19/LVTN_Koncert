@@ -403,50 +403,112 @@ export const rejectTransfer = async (req, res) => {
 // [POST] /api/tickets/check-in
 export const checkinTicket = async (req, res) => {
     try {
-        const { ticketCode, gateId } = req.body;
+        const { ticketCode, gateId, eventId } = req.body;
         const staffId = req.userId;
 
-        if (!ticketCode) return res.status(400).json({ success: false, message: "Vui lòng cung cấp mã vé." });
+        if (!ticketCode || !eventId) {
+            return res.status(400).json({ success: false, message: "Vui lòng cung cấp mã vé và mã sự kiện." });
+        }
 
-        // Nếu tìm kiếm thủ công, có thể tìm theo họ tên khách ở API khác, nhưng ở API này xử lý mã vé.
         const ticket = await Ticket.findOne({ ticketCode })
             .populate("ticketTypeId", "name")
-            .populate("eventId", "name");
+            .populate("userId", "full_name email")
+            .populate("eventId", "name orgId assignedStaff gates");
 
-        if (!ticket) return res.status(404).json({ success: false, message: "Vé không tồn tại hoặc sai mã." });
+        if (!ticket) {
+            return res.status(404).json({ success: false, message: "Vé không tồn tại hoặc sai mã." });
+        }
 
-        if (ticket.status === "locked")
-            return res.status(403).json({ success: false, message: "Vé này đã bị khóa bởi Ban tổ chức." });
+        if (ticket.eventId._id.toString() !== eventId) {
+            await CheckinLog.create({
+                ticketId: ticket._id,
+                eventId,
+                checkedBy: staffId,
+                gate: gateId || "Unknown",
+                result: "failed",
+                failReason: "Vé không thuộc sự kiện này",
+            });
+            return res.status(400).json({ success: false, message: "Vé không thuộc sự kiện này." });
+        }
+
+        const event = ticket.eventId;
+        
+        // Cần kiểm tra Staff có quyền soát vé tại sự kiện và cổng này không
+        // Nếu assignedStaff rỗng thì bỏ qua (cho phép mọi người). Nếu có, phải kiểm tra
+        if (event.assignedStaff && event.assignedStaff.length > 0) {
+            const isAssigned = event.assignedStaff.some(s => s.staffId.toString() === staffId && s.gate === gateId);
+            const OrganizerMember = mongoose.model('OrganizerMember');
+            const member = await OrganizerMember.findOne({ orgId: event.orgId, userId: staffId });
+            
+            if (!isAssigned && (!member || member.role !== 'owner')) {
+                 return res.status(403).json({ success: false, message: "Bạn không được phân công soát vé tại cổng này." });
+            }
+        }
+
+        if (ticket.status === "locked") {
+             await CheckinLog.create({
+                 ticketId: ticket._id,
+                 eventId,
+                 checkedBy: staffId,
+                 gate: gateId || "Unknown",
+                 result: "failed",
+                 failReason: "Vé đã bị khoá",
+             });
+             return res.status(403).json({ success: false, message: "Vé này đã bị khóa bởi Ban tổ chức." });
+        }
 
         if (ticket.status === "checked_in") {
-            const previousLog = await CheckinLog.findOne({ ticketId: ticket._id }).sort({ createdAt: -1 });
+            const previousLog = await CheckinLog.findOne({ ticketId: ticket._id, result: "success" }).sort({ createdAt: -1 });
+            
+            await CheckinLog.create({
+                 ticketId: ticket._id,
+                 eventId,
+                 checkedBy: staffId,
+                 gate: gateId || "Unknown",
+                 result: "failed",
+                 failReason: "Vé đã được check-in trước đó",
+            });
+            
             return res
                 .status(409)
                 .json({
                     success: false,
                     message: "Vé này đã được check-in trước đó.",
-                    checkedInAt: previousLog ? previousLog.createdAt : null,
+                    checkedInAt: previousLog ? previousLog.checkTime : null,
                 });
         }
 
-        if (ticket.status !== "active")
-            return res.status(400).json({ success: false, message: `Trạng thái vé không hợp lệ (${ticket.status}).` });
+        if (ticket.status !== "active") {
+             await CheckinLog.create({
+                 ticketId: ticket._id,
+                 eventId,
+                 checkedBy: staffId,
+                 gate: gateId || "Unknown",
+                 result: "failed",
+                 failReason: `Trạng thái không hợp lệ (${ticket.status})`,
+             });
+             return res.status(400).json({ success: false, message: `Trạng thái vé không hợp lệ (${ticket.status}).` });
+        }
 
         ticket.status = "checked_in";
+        ticket.checkedInAt = new Date();
+        ticket.checkedInBy = staffId;
+        ticket.checkInGate = gateId;
         await ticket.save();
 
         await CheckinLog.create({
             ticketId: ticket._id,
             eventId: ticket.eventId._id,
-            staffUserId: staffId,
-            gateId: gateId || null,
+            checkedBy: staffId,
+            gate: gateId || "Unknown",
+            result: "success"
         });
 
         await TicketHistory.create({
             ticketId: ticket._id,
             action: "checked_in",
             performedBy: staffId,
-            reason: `Check-in thành công tại cổng ${gateId || "Mặc định"}`,
+            reason: `Check-in thành công tại ${gateId || "cổng mặc định"}`,
         });
 
         return res
@@ -459,6 +521,8 @@ export const checkinTicket = async (req, res) => {
                     seat: ticket.seat,
                     ticketType: ticket.ticketTypeId?.name || "Thường",
                     eventName: ticket.eventId?.name || "Sự kiện",
+                    buyerName: ticket.userId?.full_name || "Unknown",
+                    buyerEmail: ticket.userId?.email || "Unknown"
                 },
             });
     } catch (error) {

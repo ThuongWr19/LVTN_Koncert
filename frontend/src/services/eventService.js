@@ -17,6 +17,8 @@ const eventService = {
 		axiosInstance.put(`/events/${id}`, formData, {
 			headers: { "Content-Type": "multipart/form-data" },
 		}),
+	updateGates: (eventId, gates) => axiosInstance.put(`/events/${eventId}/gates`, { gates }),
+	updateStaffAssignment: (eventId, assignedStaff) => axiosInstance.put(`/events/${eventId}/staff-assignment`, { assignedStaff }),
 	createTicketType: (eventId, data) => axiosInstance.post(`/events/${eventId}/ticket-types`, data),
 	updateTicketType: (eventId, ticketTypeId, data) => axiosInstance.put(`/events/${eventId}/ticket-types/${ticketTypeId}`, data),
 	deleteTicketType: (eventId, ticketTypeId) => axiosInstance.delete(`/events/${eventId}/ticket-types/${ticketTypeId}`),

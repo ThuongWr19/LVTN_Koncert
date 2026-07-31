@@ -70,6 +70,21 @@ export default function EventDashboardPage() {
 
     return (
         <div className="space-y-6 animate-fade-in pb-10 bg-gray-50/30 min-h-screen">
+            {/* Header / Actions */}
+            <div className="flex justify-between items-center bg-white p-5 rounded-xl border border-gray-100">
+                <div>
+                    <h1 className="text-xl font-bold text-gray-900 font-montserrat">Tổng quan Sự kiện</h1>
+                    <p className="text-sm text-gray-500 mt-1">Các chỉ số hiệu suất và doanh thu</p>
+                </div>
+                <button 
+                    onClick={() => navigate(`/organizer/events/${id}/scanner`)}
+                    className="flex items-center gap-2 bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-lg font-medium transition-colors"
+                >
+                    <CheckCircle2 className="w-5 h-5" />
+                    Mở Hệ thống Soát vé
+                </button>
+            </div>
+
             {/* Metrics Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="bg-white p-5 rounded-xl border border-gray-100 flex flex-col justify-between">

@@ -1462,3 +1462,47 @@ export const revokePublishRequest = async (req, res) => {
         return res.status(500).json({ success: false, message: "Lỗi hệ thống khi rút yêu cầu xuất bản", error: error.message });
     }
 };
+
+// [PUT] /api/events/:eventId/gates
+export const updateGates = async (req, res) => {
+    try {
+        const { eventId } = req.params;
+        const { gates } = req.body;
+        
+        if (!Array.isArray(gates)) {
+            return res.status(400).json({ success: false, message: "Danh sách cổng không hợp lệ." });
+        }
+
+        const event = await Event.findById(eventId);
+        if (!event) return res.status(404).json({ success: false, message: "Sự kiện không tồn tại." });
+
+        event.gates = gates;
+        await event.save();
+
+        return res.status(200).json({ success: true, message: "Cập nhật danh sách cổng thành công.", gates: event.gates });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi cập nhật danh sách cổng", error: error.message });
+    }
+};
+
+// [PUT] /api/events/:eventId/staff-assignment
+export const updateStaffAssignment = async (req, res) => {
+    try {
+        const { eventId } = req.params;
+        const { assignedStaff } = req.body;
+        
+        if (!Array.isArray(assignedStaff)) {
+            return res.status(400).json({ success: false, message: "Danh sách phân công không hợp lệ." });
+        }
+
+        const event = await Event.findById(eventId);
+        if (!event) return res.status(404).json({ success: false, message: "Sự kiện không tồn tại." });
+
+        event.assignedStaff = assignedStaff;
+        await event.save();
+
+        return res.status(200).json({ success: true, message: "Cập nhật phân công nhân viên thành công.", assignedStaff: event.assignedStaff });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi cập nhật phân công nhân viên", error: error.message });
+    }
+};

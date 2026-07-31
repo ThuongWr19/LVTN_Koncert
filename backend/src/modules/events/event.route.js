@@ -35,7 +35,9 @@ import {
     getPublicPromoCodes,
     validatePromoCode,
     collectPromoCode,
-    revokePublishRequest
+    revokePublishRequest,
+    updateGates,
+    updateStaffAssignment
 } from "./event.controller.js";
 import { role, checkEventPermission } from "../../middleware/role.js";
 import { uploadEvent } from "../../middleware/upload.middleware.js";
@@ -95,5 +97,10 @@ router.post("/:eventId/seating/mapping", verifyToken, checkEventPermission("mana
 router.get("/:eventId/assignees", verifyToken, checkEventPermission("manager"), getAssignees);
 router.post("/:eventId/assign", verifyToken, checkEventPermission("owner"), assignEvent);
 router.delete("/:eventId/assign/:userId", verifyToken, checkEventPermission("owner"), removeAssignEvent);
+
+// Ticket scanning settings
+
+router.put("/:eventId/gates", verifyToken, checkEventPermission("manager"), updateGates);
+router.put("/:eventId/staff-assignment", verifyToken, checkEventPermission("manager"), updateStaffAssignment);
 
 export default router;
