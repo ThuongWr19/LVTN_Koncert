@@ -21,7 +21,8 @@ export const getPublicSettings = async (req, res) => {
         res.status(200).json({
             success: true,
             data: {
-                ticketHoldTime: settings?.ticketHoldTime || 10
+                ticketHoldTime: settings?.ticketHoldTime || 10,
+                paymentTime: settings?.paymentTime || 15
             }
         });
     } catch (error) {

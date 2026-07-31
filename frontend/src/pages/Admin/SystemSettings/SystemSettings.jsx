@@ -6,6 +6,7 @@ import { adminService } from "../../../services/adminService";
 const SystemSettingsPage = () => {
     const [settings, setSettings] = useState({
         ticketHoldTime: 15,
+        paymentTime: 15,
         minWithdrawal: 500000,
         supportEmail: "support@koncert.vn",
         hotline: "1900 1234",
@@ -21,6 +22,7 @@ const SystemSettingsPage = () => {
                 if (response?.success && response.data) {
                     setSettings({
                         ticketHoldTime: response.data.ticketHoldTime || 15,
+                        paymentTime: response.data.paymentTime || 15,
                         minWithdrawal: response.data.minWithdrawalAmount || 500000,
                         supportEmail: response.data.supportEmail || "support@koncert.vn",
                         hotline: response.data.hotline || "1900 1234",
@@ -54,9 +56,16 @@ const SystemSettingsPage = () => {
             return;
         }
 
+        if (settings.paymentTime < 5 || settings.paymentTime > 30) {
+            toast.error("Thời gian chờ thanh toán phải từ 5 đến 30 phút.");
+            setIsSaving(false);
+            return;
+        }
+
         try {
             const payload = {
                 ticketHoldTime: Number(settings.ticketHoldTime),
+                paymentTime: Number(settings.paymentTime),
                 minWithdrawalAmount: Number(settings.minWithdrawal),
                 supportEmail: settings.supportEmail,
                 hotline: settings.hotline,
@@ -134,7 +143,26 @@ const SystemSettingsPage = () => {
                                         onChange={handleChange}
                                     />
                                     <p className="text-xs text-gray-500">
-                                        Khách hàng có từ 5-30 phút để thanh toán trước khi hệ thống hủy đơn.
+                                        Khách hàng có từ 5-30 phút để chọn ghế và đặt hàng.
+                                    </p>
+                                </div>
+
+                                <div className="space-y-2">
+                                    <label className="flex items-center text-sm font-semibold text-gray-700">
+                                        <Clock className="w-4 h-4 mr-2 text-indigo-500" />
+                                        Thời gian chờ thanh toán (phút)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        name="paymentTime"
+                                        min="5"
+                                        max="30"
+                                        className="w-full border border-gray-200 bg-gray-50 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-[#1F7A54]/20 focus:border-[#1F7A54] transition-all"
+                                        value={settings.paymentTime}
+                                        onChange={handleChange}
+                                    />
+                                    <p className="text-xs text-gray-500">
+                                        Khách hàng có từ 5-30 phút để thanh toán sau khi đặt đơn.
                                     </p>
                                 </div>
                                 

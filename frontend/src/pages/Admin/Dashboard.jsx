@@ -4,6 +4,7 @@ import { PieChart, Pie, Cell, Tooltip as RechartsTooltip, ResponsiveContainer, L
 import { useNavigate } from "react-router-dom";
 
 import { adminService } from "../../services/adminService";
+import artistService from "../../services/artistService";
 import { formatDate } from "../../utils/formatters";
 import { DEFAULT_AVATAR } from "../../utils/constants";
 
@@ -111,6 +112,34 @@ const DashboardPage = () => {
                                 requester: "Đăng ký mới",
                                 date: org.createdAt ? new Date(org.createdAt).toISOString().split("T")[0] : "N/A",
                                 link: "/admin/organizers"
+                            })));
+                        }
+                    } catch (e) { console.warn(e); }
+
+                    try {
+                        const artistRes = await artistService.getArtistRequests({ limit: 3, page: 1, status: "pending" });
+                        if (artistRes?.success && artistRes.data && Array.isArray(artistRes.data.requests)) {
+                            pendingTasks.push(...artistRes.data.requests.filter(art => art.status === 'pending').slice(0,3).map(art => ({
+                                type: "artist",
+                                id: art._id,
+                                name: art.name,
+                                requester: "Nghệ sĩ mới",
+                                date: art.createdAt ? new Date(art.createdAt).toISOString().split("T")[0] : "N/A",
+                                link: "/admin/artists"
+                            })));
+                        }
+                    } catch (e) { console.warn(e); }
+
+                    try {
+                        const withdrawalRes = await adminService.getWithdrawals({ limit: 3, page: 1, status: "pending" });
+                        if (withdrawalRes?.success && withdrawalRes.data && Array.isArray(withdrawalRes.data.withdrawals)) {
+                            pendingTasks.push(...withdrawalRes.data.withdrawals.slice(0, 3).map(w => ({
+                                type: "withdrawal",
+                                id: w._id,
+                                name: `Rút ${new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(w.amount)}`,
+                                requester: w.userId?.fullName || w.userId?.email || "Người dùng",
+                                date: w.createdAt ? new Date(w.createdAt).toISOString().split("T")[0] : "N/A",
+                                link: "/admin/finances"
                             })));
                         }
                     } catch (e) { console.warn(e); }
@@ -374,6 +403,14 @@ const DashboardPage = () => {
                                             {task.type === "event" ? (
                                                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-blue-50 text-blue-700 border border-blue-100">
                                                     Sự kiện
+                                                </span>
+                                            ) : task.type === "artist" ? (
+                                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-orange-50 text-orange-700 border border-orange-100">
+                                                    Nghệ sĩ
+                                                </span>
+                                            ) : task.type === "withdrawal" ? (
+                                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-100">
+                                                    Rút tiền
                                                 </span>
                                             ) : (
                                                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-purple-50 text-purple-700 border border-purple-100">

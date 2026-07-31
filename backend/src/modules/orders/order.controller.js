@@ -307,7 +307,7 @@ export const createOrder = async (req, res) => {
 
             const { SystemSetting } = await import("../admin/admin.model.js");
             const settings = await SystemSetting.findOne({});
-            const ticketHoldTime = settings?.ticketHoldTime || 10;
+            const paymentTime = settings?.paymentTime || 15;
 
             return res
                 .status(201)
@@ -323,7 +323,7 @@ export const createOrder = async (req, res) => {
                         bankAccount,
                         bankName,
                         createdAt: order.createdAt,
-                        ticketHoldTime,
+                        paymentTime,
                     },
                 });
         }
@@ -400,9 +400,9 @@ export const getOrderDetail = async (req, res) => {
 
                 const { SystemSetting } = await import("../admin/admin.model.js");
                 const settings = await SystemSetting.findOne({});
-                const ticketHoldTime = settings?.ticketHoldTime || 10;
+                const paymentTime = settings?.paymentTime || 15;
 
-                paymentInfo = { qrCodeUrl: qrUrl, bankAccount, bankName, ticketHoldTime };
+                paymentInfo = { qrCodeUrl: qrUrl, bankAccount, bankName, paymentTime };
             }
 
             return res
@@ -441,9 +441,9 @@ export const getOrderDetail = async (req, res) => {
 
                 const { SystemSetting } = await import("../admin/admin.model.js");
                 const settings = await SystemSetting.findOne({});
-                const ticketHoldTime = settings?.ticketHoldTime || 15;
+                const paymentTime = settings?.paymentTime || 15;
 
-                paymentInfo = { qrCodeUrl: qrUrl, bankAccount, bankName, ticketHoldTime };
+                paymentInfo = { qrCodeUrl: qrUrl, bankAccount, bankName, paymentTime };
             }
             return res
                 .status(200)

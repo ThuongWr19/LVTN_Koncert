@@ -24,7 +24,7 @@ const CheckoutPage = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [isCreatingOrder, setIsCreatingOrder] = useState(false);
-    const [ticketHoldTime, setTicketHoldTime] = useState(10);
+    const [paymentTime, setPaymentTime] = useState(15);
     const hasFetched = useRef(false);
 
 
@@ -42,7 +42,7 @@ const CheckoutPage = () => {
             if (data.eventId === eventId) {
                 setSeatsExpired(true);
                 toast.error(
-                    `Ói! Ghế của bạn đã hết thời gian giữ (${ticketHoldTime} phút). Vui lòng quay lại chọn ghế.`,
+                    `Đã hết thời gian thanh toán (${paymentTime} phút). Vui lòng quay lại chọn ghế mới.`,
                     { duration: 8000 }
                 );
             }
@@ -52,7 +52,7 @@ const CheckoutPage = () => {
             checkoutSocket.off("force_refresh_seats");
             checkoutSocket.disconnect();
         };
-    }, [eventId, orderId, ticketHoldTime]);
+    }, [eventId, orderId, paymentTime]);
 
     useEffect(() => {
         if (hasFetched.current) return;
@@ -99,7 +99,7 @@ const CheckoutPage = () => {
                 
                 const settingsRes = await publicService.getSettings();
                 if (settingsRes.data.success) {
-                    setTicketHoldTime(settingsRes.data.data.ticketHoldTime || 10);
+                    setPaymentTime(settingsRes.data.data.paymentTime || 15);
                 }
             } catch (error) {
                 console.error(error);
@@ -477,7 +477,7 @@ const CheckoutPage = () => {
                                     </div>
                                     <div className="flex-1">
                                         <p className="font-bold text-red-700 text-sm">Ghế đã hết thời gian giữ!</p>
-                                        <p className="text-red-600 text-xs mt-0.5">Ghế của bạn chỉ được giữ trong {ticketHoldTime} phút. Vui lòng quay lại chọn ghế mới.</p>
+                                        <p className="text-red-600 text-xs mt-0.5">Bạn đã vượt quá {paymentTime} phút chờ thanh toán. Vui lòng quay lại chọn ghế mới.</p>
                                         <button
                                             onClick={() => navigate(`/events/${eventId}/seats`)}
                                             className="mt-2 px-4 py-1.5 bg-red-600 text-white text-xs rounded-lg font-bold hover:bg-red-700 transition-colors"
@@ -526,7 +526,7 @@ const CheckoutPage = () => {
                     bankAccount={orderData.bankAccount}
                     bankName={orderData.bankName}
                     createdAt={orderData.createdAt}
-                    ticketHoldTime={orderData.ticketHoldTime}
+                    paymentTime={orderData.paymentTime}
                 />
             </div>
         </div>

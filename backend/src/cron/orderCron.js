@@ -7,9 +7,9 @@ export const startOrderCronJob = () => {
     setInterval(async () => {
         try {
             const settings = await SystemSetting.findOne({});
-            const ticketHoldTime = settings?.ticketHoldTime || 10;
+            const paymentTime = settings?.paymentTime || 15;
 
-            const expireThreshold = new Date(Date.now() - ticketHoldTime * 60 * 1000);
+            const expireThreshold = new Date(Date.now() - paymentTime * 60 * 1000);
 
             const expiredOrders = await Order.find({ status: "pending", createdAt: { $lt: expireThreshold } });
 

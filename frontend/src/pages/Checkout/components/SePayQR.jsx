@@ -4,16 +4,16 @@ import toast from "react-hot-toast";
 import orderService from "../../../services/orderService";
 import LoadingSpinner from "../../../components/common/LoadingSpinner";
 
-const SePayQR = ({ orderId, amount, paymentCode, qrCodeUrl, bankAccount, bankName, createdAt, ticketHoldTime }) => {
+const SePayQR = ({ orderId, amount, paymentCode, qrCodeUrl, bankAccount, bankName, createdAt, paymentTime }) => {
     const [polling, setPolling] = useState(true);
     const [timeLeft, setTimeLeft] = useState(0);
     const [isExpired, setIsExpired] = useState(false);
     const navigate = useNavigate();
 
     useEffect(() => {
-        if (!createdAt || !ticketHoldTime) return;
+        if (!createdAt || !paymentTime) return;
 
-        const expireTime = new Date(createdAt).getTime() + ticketHoldTime * 60 * 1000;
+        const expireTime = new Date(createdAt).getTime() + paymentTime * 60 * 1000;
 
         const timer = setInterval(() => {
             const now = new Date().getTime();
@@ -32,7 +32,7 @@ const SePayQR = ({ orderId, amount, paymentCode, qrCodeUrl, bankAccount, bankNam
         }, 1000);
 
         return () => clearInterval(timer);
-    }, [createdAt, ticketHoldTime, navigate]);
+    }, [createdAt, paymentTime, navigate]);
 
     useEffect(() => {
         let interval;

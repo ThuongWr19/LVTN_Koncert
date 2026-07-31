@@ -403,6 +403,51 @@ const SeatingChartPage = () => {
     const grandTotal = seatedTotal + standingTotal;
     const totalSelectedTickets = selectedSeats.length + Object.values(standingTickets).reduce((a, b) => a + b, 0);
 
+    const hasOrphanSeats = useMemo(() => {
+        for (const seat of selectedSeats) {
+            const { blockId, row, col } = seat;
+            const r = parseInt(row, 10);
+            const c = parseInt(col, 10);
+            
+            const block = seatingLayout?.blocks?.find(b => b.id === blockId);
+            if (!block) continue;
+            
+            const isAvailable = (checkR, checkC) => {
+                const sData = block.seats[`${checkR}_${checkC}`];
+                if (!sData || sData.status !== 'active' || !sData.zoneId) return false;
+                
+                const isSelected = selectedSeats.some(s => s.blockId === blockId && parseInt(s.row, 10) === checkR && parseInt(s.col, 10) === checkC);
+                if (isSelected) return false;
+
+                const checkSeatId = `${blockId}_${checkR}_${checkC}`;
+                const dbSeat = dbSeats[checkSeatId];
+                if (!dbSeat) return false;
+                
+                const seatStatus = dbSeat.status || "available";
+                if (seatStatus !== 'available') return false; 
+                
+                return true;
+            };
+
+            // Kiểm tra ghế bên trái (c - 1)
+            if (isAvailable(r, c - 1)) {
+                // Nếu bên trái trống, nhưng bên trái nữa (c - 2) không trống => Ghế (c - 1) bị mồ côi
+                if (!isAvailable(r, c - 2)) {
+                    return true;
+                }
+            }
+
+            // Kiểm tra ghế bên phải (c + 1)
+            if (isAvailable(r, c + 1)) {
+                // Nếu bên phải trống, nhưng bên phải nữa (c + 2) không trống => Ghế (c + 1) bị mồ côi
+                if (!isAvailable(r, c + 2)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }, [selectedSeats, seatingLayout, dbSeats]);
+
     if (loading) {
         return (
             <div className="flex h-screen items-center justify-center bg-[#0A0E17]">
@@ -806,9 +851,17 @@ const SeatingChartPage = () => {
                             {grandTotal.toLocaleString()}đ
                         </span>
                     </div>
+
+                    {hasOrphanSeats && (
+                        <div className="mb-4 p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm flex items-start gap-2">
+                            <Info className="w-5 h-5 shrink-0 mt-0.5" />
+                            <p>Không thể để trống 1 ghế đơn độc. Vui lòng chọn liền kề hoặc không để lại ghế trống liền kề</p>
+                        </div>
+                    )}
+
                     <Button
                         onClick={handleCheckout}
-                        disabled={totalSelectedTickets === 0}
+                        disabled={totalSelectedTickets === 0 || hasOrphanSeats}
                         className="w-full h-12 text-lg font-bold bg-[#2EB87E] hover:bg-[#259a69] text-white shadow-[0_0_20px_rgba(46,184,126,0.3)] hover:shadow-[0_0_25px_rgba(46,184,126,0.5)] transition-all disabled:opacity-50 disabled:shadow-none border-0"
                     >
                         Thanh toán ngay

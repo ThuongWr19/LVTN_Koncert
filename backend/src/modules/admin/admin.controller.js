@@ -1319,7 +1319,7 @@ export const updateSettings = async (req, res) => {
     const session = await mongoose.startSession();
     session.startTransaction();
     try {
-        const { ticketHoldTime, maintenanceMode, minWithdrawalAmount, supportEmail, hotline } = req.body;
+        const { ticketHoldTime, paymentTime, maintenanceMode, minWithdrawalAmount, supportEmail, hotline } = req.body;
 
         if (ticketHoldTime !== undefined && (ticketHoldTime < 5 || ticketHoldTime > 30)) {
             await session.abortTransaction();
@@ -1327,6 +1327,14 @@ export const updateSettings = async (req, res) => {
             return res
                 .status(400)
                 .json({ success: false, message: "Thời gian giữ vé chỉ được cài đặt từ 5 đến 30 phút" });
+        }
+
+        if (paymentTime !== undefined && (paymentTime < 5 || paymentTime > 30)) {
+            await session.abortTransaction();
+            session.endSession();
+            return res
+                .status(400)
+                .json({ success: false, message: "Thời gian chờ thanh toán chỉ được cài đặt từ 5 đến 30 phút" });
         }
 
         let settings = await SystemSetting.findOne().session(session);
@@ -1341,6 +1349,7 @@ export const updateSettings = async (req, res) => {
         };
 
         trackChange("ticketHoldTime", ticketHoldTime);
+        trackChange("paymentTime", paymentTime);
         trackChange("maintenanceMode", maintenanceMode);
         trackChange("minWithdrawalAmount", minWithdrawalAmount);
 

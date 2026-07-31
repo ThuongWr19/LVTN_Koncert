@@ -33,6 +33,7 @@ const categorySchema = new mongoose.Schema({ name: { type: String, required: tru
 const systemSettingSchema = new mongoose.Schema(
     {
         ticketHoldTime: { type: Number, default: 10, min: 5, max: 30 },
+        paymentTime: { type: Number, default: 15, min: 5, max: 30 },
         maintenanceMode: { type: Boolean, default: false },
         minWithdrawalAmount: { type: Number, default: 500000 },
         supportEmail: { type: String, default: "support@koncert.com" },

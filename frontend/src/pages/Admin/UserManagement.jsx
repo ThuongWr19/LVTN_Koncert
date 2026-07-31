@@ -76,6 +76,7 @@ const UserManagementPage = () => {
     const [searchTerm, setSearchTerm] = useState("");
     const [roleFilter, setRoleFilter] = useState("All");
     const [statusFilter, setStatusFilter] = useState("All");
+    const [isGmailOnly, setIsGmailOnly] = useState(false);
 
     const [lockModalOpen, setLockModalOpen] = useState(false); 
     const [selectedUser, setSelectedUser] = useState(null); 
@@ -171,14 +172,15 @@ const UserManagementPage = () => {
 
     useEffect(() => {
         setCurrentPage(1);
-    }, [searchTerm, roleFilter, statusFilter]);
+    }, [searchTerm, roleFilter, isGmailOnly ,statusFilter]);
 
     const filteredUsers = users.filter((user) => {
         const matchesSearch = user.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
                               user.email.toLowerCase().includes(searchTerm.toLowerCase());
         const matchesRole = roleFilter === "All" || user.role === roleFilter;
+        const matchesGmail = !isGmailOnly || user.email.toLowerCase().includes("@gmail.com");
         const matchesStatus = statusFilter === "All" || user.status === statusFilter;
-        return matchesSearch && matchesRole && matchesStatus;
+        return matchesSearch && matchesRole && matchesGmail && matchesStatus;
     });
 
     const totalPages = Math.ceil(filteredUsers.length / USERS_PER_PAGE);
@@ -213,6 +215,17 @@ const UserManagementPage = () => {
                 </div>
 
                 <div className="flex gap-4">
+                    <div>
+                        <label className="inline-flex items-center gap-2 cursor-pointer">
+                            <input
+                                type="checkbox"
+                                className="form-checkbox h-4 w-4 text-[#1F7A54] border-gray-300 rounded focus:ring-2 focus:ring-[#1F7A54]"
+                                checked={isGmailOnly}
+                                onChange={(e) => setIsGmailOnly(e.target.checked)}
+                            />
+                            <span className="text-sm text-gray-600">Chỉ tìm kiếm theo email</span>
+                        </label>
+                    </div>
                     <select
                         className="border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-[#1F7A54] bg-white cursor-pointer"
                         value={roleFilter}
