@@ -64,8 +64,8 @@ const EventManagementLayout = () => {
     return (
         <div className="flex flex-col min-h-[calc(100vh-100px)]">
             {/* Header / Tabs */}
-            <div className="bg-white border border-gray-200 mb-6 rounded-2xl shadow-sm overflow-hidden shrink-0">
-                <div className="px-6 py-4 border-b border-gray-100 flex items-center gap-4 bg-gray-50/50">
+            <div className="bg-white border border-gray-200 mb-4 md:mb-6 rounded-2xl shadow-sm overflow-hidden shrink-0">
+                <div className="px-4 md:px-6 py-4 border-b border-gray-100 flex items-center gap-2 md:gap-4 bg-gray-50/50">
                     <button
                         onClick={() => navigate("/organizer/events")}
                         className="w-8 h-8 flex items-center justify-center rounded-full bg-white border border-gray-200 text-gray-600 hover:bg-gray-100 transition-colors shadow-sm"

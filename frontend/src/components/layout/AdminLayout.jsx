@@ -16,6 +16,8 @@ import {
     UserCog,
     UserX,
     Banknote,
+    Menu,
+    X,
 } from "lucide-react";
 import { useDispatch } from "react-redux";
 import { logout } from "../../store/slices/authSlice";
@@ -26,6 +28,7 @@ import { DEFAULT_AVATAR } from "../../utils/constants";
 const AdminLayout = () => {
 
     const [dropdownOpen,setDropdownOpen] = useState(false);
+    const [isSidebarOpen, setIsSidebarOpen] = useState(false);
     const dropdownRef = useRef(null);
     const [unreadCount, setUnreadCount] = useState(0);
     const navigate = useNavigate();
@@ -80,8 +83,14 @@ const AdminLayout = () => {
     const userStr = localStorage.getItem("user");
     const user = userStr ? JSON.parse(userStr) : null;
     return (
-        <div className="flex h-screen bg-[#F8FAFC] text-gray-900 font-sans overflow-hidden">
-            <aside className="w-64 bg-white border-r border-gray-100 flex flex-col justify-between h-full shadow-[4px_0_24px_rgba(0,0,0,0.02)]">
+        <div className="flex h-screen bg-[#F8FAFC] text-gray-900 font-sans overflow-hidden relative">
+            {/* Mobile Sidebar Overlay */}
+            <div 
+                className={`fixed inset-0 bg-black/50 z-40 md:hidden transition-opacity ${isSidebarOpen ? "opacity-100" : "opacity-0 pointer-events-none"}`}
+                onClick={() => setIsSidebarOpen(false)}
+            />
+
+            <aside className={`fixed md:static inset-y-0 left-0 w-64 bg-white border-r border-gray-100 flex flex-col justify-between h-full shadow-[4px_0_24px_rgba(0,0,0,0.02)] z-50 transform transition-transform duration-300 ${isSidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}`}>
                 <div className="flex flex-col h-full overflow-y-auto overflow-x-hidden">
                     <div className="flex items-center justify-between p-6">
                         <Link to="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
@@ -90,11 +99,18 @@ const AdminLayout = () => {
                                 <p className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider">Admin Panel</p>
                             </div>
                         </Link>
+                        <button 
+                            className="md:hidden p-2 text-gray-400 hover:text-gray-600 bg-gray-50 rounded-lg"
+                            onClick={() => setIsSidebarOpen(false)}
+                        >
+                            <X className="w-5 h-5" />
+                        </button>
                     </div>
 
                     <nav className="mt-2 px-3 space-y-1">
                         <NavLink
                             to= "/admin/dashboard"
+                            onClick={() => setIsSidebarOpen(false)}
                             className={({isActive}) => `flex items-center px-4 py-3 rounded-xl text-sm font-semibold transition-all duration-200 group relative ${isActive ? "bg-emerald-50/80 text-emerald-700" : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"}`}
                         >
                             {({ isActive }) => (
@@ -111,6 +127,7 @@ const AdminLayout = () => {
                         </div>
                         <NavLink
                             to= "/admin/users"
+                            onClick={() => setIsSidebarOpen(false)}
                             className={({isActive}) => `flex items-center px-4 py-3 rounded-xl text-sm font-semibold transition-all duration-200 group relative ${isActive ? "bg-emerald-50/80 text-emerald-700" : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"}`}
                         >
                             {({ isActive }) => (
@@ -124,6 +141,7 @@ const AdminLayout = () => {
                         </NavLink>
                         <NavLink
                             to= "/admin/organizers"
+                            onClick={() => setIsSidebarOpen(false)}
                             className={({isActive}) => `flex items-center px-4 py-3 rounded-xl text-sm font-semibold transition-all duration-200 group relative ${isActive ? "bg-emerald-50/80 text-emerald-700" : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"}`}
                         >
                             {({ isActive }) => (
@@ -137,6 +155,7 @@ const AdminLayout = () => {
                         </NavLink>
                         <NavLink
                             to= "/admin/events"
+                            onClick={() => setIsSidebarOpen(false)}
                             className={({isActive}) => `flex items-center px-4 py-3 rounded-xl text-sm font-semibold transition-all duration-200 group relative ${isActive ? "bg-emerald-50/80 text-emerald-700" : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"}`}
                         >
                             {({ isActive }) => (
@@ -150,6 +169,7 @@ const AdminLayout = () => {
                         </NavLink>
                          <NavLink
                             to="/admin/artists"
+                            onClick={() => setIsSidebarOpen(false)}
                             className={({ isActive }) => `flex items-center px-4 py-3 rounded-xl text-sm font-semibold transition-all duration-200 group relative ${isActive ? "bg-emerald-50/80 text-emerald-700" : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"}`}
                         >
                             {({ isActive }) => (
@@ -162,6 +182,7 @@ const AdminLayout = () => {
                         </NavLink>
                         <NavLink
                             to="/admin/venue-category"
+                            onClick={() => setIsSidebarOpen(false)}
                             className={({ isActive }) => `flex items-center px-4 py-3 rounded-xl text-sm font-semibold transition-all duration-200 group relative ${isActive ? "bg-emerald-50/80 text-emerald-700" : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"}`}
                         >
                             {({ isActive }) => (
@@ -179,6 +200,7 @@ const AdminLayout = () => {
                         
                         <NavLink
                             to="/admin/platform-fees"
+                            onClick={() => setIsSidebarOpen(false)}
                             className={({ isActive }) => `flex items-center px-4 py-3 rounded-xl text-sm font-semibold transition-all duration-200 group relative ${isActive ? "bg-emerald-50/80 text-emerald-700" : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"}`}
                         >
                             {({ isActive }) => (
@@ -191,6 +213,7 @@ const AdminLayout = () => {
                         </NavLink>
                         <NavLink
                             to="/admin/audit-logs"
+                            onClick={() => setIsSidebarOpen(false)}
                             className={({ isActive }) => `flex items-center px-4 py-3 rounded-xl text-sm font-semibold transition-all duration-200 group relative ${isActive ? "bg-emerald-50/80 text-emerald-700" : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"}`}
                         >
                             {({ isActive }) => (
@@ -203,6 +226,7 @@ const AdminLayout = () => {
                         </NavLink>
                         <NavLink
                             to="/admin/finance"
+                            onClick={() => setIsSidebarOpen(false)}
                             className={({ isActive }) => `flex items-center px-4 py-3 rounded-xl text-sm font-semibold transition-all duration-200 group relative ${isActive ? "bg-emerald-50/80 text-emerald-700" : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"}`}
                         >
                             {({ isActive }) => (
@@ -215,6 +239,7 @@ const AdminLayout = () => {
                         </NavLink>
                         <NavLink
                             to="/admin/system-settings"
+                            onClick={() => setIsSidebarOpen(false)}
                             className={({ isActive }) => `flex items-center px-4 py-3 rounded-xl text-sm font-semibold transition-all duration-200 group relative ${isActive ? "bg-emerald-50/80 text-emerald-700" : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"}`}
                         >
                             {({ isActive }) => (
@@ -240,7 +265,16 @@ const AdminLayout = () => {
 
             <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
 
-                <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-gray-100 h-16 flex items-center justify-end px-4 sm:px-8 shrink-0 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+                <header className="sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-gray-100 h-16 flex items-center justify-between px-4 sm:px-8 shrink-0 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+                    <div className="flex items-center">
+                        <button 
+                            className="md:hidden p-2 text-gray-500 hover:bg-gray-100 rounded-lg mr-2"
+                            onClick={() => setIsSidebarOpen(true)}
+                        >
+                            <Menu className="w-6 h-6" />
+                        </button>
+                    </div>
+
                     <div className="flex items-center gap-4 sm:gap-6">
                                 <Link to="/account?tab=notifications" className="relative p-2 rounded-full text-gray-400 hover:bg-emerald-50 hover:text-emerald-600 transition-colors group">
                                     <Bell className="w-5 h-5" />

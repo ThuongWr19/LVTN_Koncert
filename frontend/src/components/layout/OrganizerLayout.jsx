@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { NavLink, Outlet, useNavigate, Link } from "react-router-dom";
-import { LayoutDashboard, Calendar, Users, DollarSign, LogOut, User, Settings, Bell } from "lucide-react";
+import { LayoutDashboard, Calendar, Users, DollarSign, LogOut, User, Settings, Bell, Menu, X } from "lucide-react";
 import { useDispatch } from "react-redux";
 import { logout } from "../../store/slices/authSlice";
 import authService from "../../services/authService";
@@ -13,6 +13,7 @@ const OrganizerLayout = () => {
 	const navigate = useNavigate();
 	const dispatch = useDispatch();
 	const [dropdownOpen, setDropdownOpen] = useState(false);
+	const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 	const dropdownRef = useRef(null);
 	const [unreadCount, setUnreadCount] = useState(0);
 	const [orgRole, setOrgRole] = useState(null);
@@ -80,16 +81,32 @@ const OrganizerLayout = () => {
 	const user = userStr ? JSON.parse(userStr) : null;
 
 	return (
-		<div className="flex h-screen bg-gray-50">
-			<aside className="w-64 bg-white border-r border-gray-200 flex flex-col justify-between">
+		<div className="flex h-screen bg-gray-50 relative overflow-hidden">
+			{/* Mobile Sidebar Overlay */}
+			<div 
+				className={`fixed inset-0 bg-black/50 z-40 md:hidden transition-opacity ${isSidebarOpen ? "opacity-100" : "opacity-0 pointer-events-none"}`}
+				onClick={() => setIsSidebarOpen(false)}
+			/>
+
+			{/* Sidebar */}
+			<aside className={`fixed md:static inset-y-0 left-0 w-64 bg-white border-r border-gray-200 flex flex-col justify-between z-50 transform transition-transform duration-300 ${isSidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}`}>
 				<div>
-					<Link to="/" className="block p-6 hover:bg-gray-50 transition-colors">
-						<h1 className="text-xl font-bold text-[#1F7A54]">KONCERT</h1>
-						<p className="text-xs text-gray-500 mt-1">Ban tổ chức</p>
-					</Link>
-					<nav className="mt-4 px-4 space-y-2">
+					<div className="flex items-center justify-between p-6">
+						<Link to="/" className="block hover:bg-gray-50 transition-colors">
+							<h1 className="text-xl font-bold text-[#1F7A54]">KONCERT</h1>
+							<p className="text-xs text-gray-500 mt-1">Ban tổ chức</p>
+						</Link>
+						<button 
+							className="md:hidden p-2 text-gray-400 hover:text-gray-600 bg-gray-50 rounded-lg"
+							onClick={() => setIsSidebarOpen(false)}
+						>
+							<X className="w-5 h-5" />
+						</button>
+					</div>
+					<nav className="mt-2 px-4 space-y-2">
 						<NavLink
 							to="/organizer/dashboard"
+							onClick={() => setIsSidebarOpen(false)}
 							className={({ isActive }) => `flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-colors
                         ${isActive ? "bg-[#1F7A54] text-[#FFF]" : "text-gray-600 hover:bg-gray-50"}`}>
 							<LayoutDashboard className="w-5 h-5 mr-3" />
@@ -98,6 +115,7 @@ const OrganizerLayout = () => {
 
 						<NavLink
 							to="/organizer/events"
+							onClick={() => setIsSidebarOpen(false)}
 							className={({ isActive }) => `flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-colors
                         ${isActive ? "bg-[#1F7A54] text-[#FFF]" : "text-gray-600 hover:bg-gray-50"}`}>
 							<Calendar className="w-5 h-5 mr-3" />
@@ -107,6 +125,7 @@ const OrganizerLayout = () => {
 						{(!isLoadingOrg && (orgRole === "owner" || orgRole === "manager")) && (
 							<NavLink
 								to="/organizer/staff"
+								onClick={() => setIsSidebarOpen(false)}
 								className={({ isActive }) => `flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-colors
 							${isActive ? "bg-[#1F7A54] text-[#FFF]" : "text-gray-600 hover:bg-gray-50"}`}>
 								<Users className="w-5 h-5 mr-3" />
@@ -117,6 +136,7 @@ const OrganizerLayout = () => {
 						{(!isLoadingOrg && orgRole === "owner") && (
 							<NavLink
 								to="/organizer/finance"
+								onClick={() => setIsSidebarOpen(false)}
 								className={({ isActive }) => `flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-colors
 							${isActive ? "bg-[#1F7A54] text-[#FFF]" : "text-gray-600 hover:bg-gray-50"}`}>
 								<DollarSign className="w-5 h-5 mr-3" />
@@ -137,8 +157,17 @@ const OrganizerLayout = () => {
 			</aside>
 
 			<main className="flex-1 flex flex-col overflow-hidden">
-				<header className="bg-white border-b border-gray-200 h-16 flex items-center justify-end px-8">
-					<div className="flex items-center gap-6">
+				<header className="bg-white border-b border-gray-200 h-16 flex items-center justify-between px-4 md:px-8">
+					<div className="flex items-center">
+						<button 
+							className="md:hidden p-2 text-gray-500 hover:bg-gray-100 rounded-lg mr-2"
+							onClick={() => setIsSidebarOpen(true)}
+						>
+							<Menu className="w-6 h-6" />
+						</button>
+					</div>
+					
+					<div className="flex items-center gap-4 md:gap-6">
 						<Link
 							to="/account?tab=notifications"
 							className="relative p-2 rounded-full text-gray-500 hover:bg-gray-100 hover:text-[#1F7A54] transition-colors group"
@@ -210,7 +239,7 @@ const OrganizerLayout = () => {
 					</div>
 				</header>
 
-				<div id="organizer-main-content" className="flex-1 overflow-auto p-6 bg-gray-50">
+				<div id="organizer-main-content" className="flex-1 overflow-auto p-4 md:p-6 bg-gray-50">
 					<Outlet context={{ orgRole, isLoadingOrg }} />
 				</div>
 			</main>

@@ -22,6 +22,7 @@ export default function EventScannerPage() {
     const [scanMessage, setScanMessage] = useState("");
     const [ticketData, setTicketData] = useState(null);
     const [recentScans, setRecentScans] = useState([]);
+    const [showHistory, setShowHistory] = useState(false);
 
     const scannerRef = useRef(null);
 
@@ -196,21 +197,21 @@ export default function EventScannerPage() {
                     <Settings className="w-5 h-5" /> Cài đặt Soát vé
                 </button>
 
-                <div className="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md text-center">
+                <div className="bg-white p-6 md:p-8 rounded-2xl shadow-xl w-full max-w-md text-center">
                     <div className="mb-6 flex justify-center">
-                        <div className="w-16 h-16 bg-teal-100 text-teal-600 rounded-full flex items-center justify-center">
+                        <div className="w-16 h-16 bg-[#2EB87E]/10 text-[#2EB87E] rounded-full flex items-center justify-center">
                             <QrCode className="w-8 h-8" />
                         </div>
                     </div>
-                    <h1 className="font-montserrat text-2xl font-bold text-gray-900 mb-2">{event.name}</h1>
-                    <p className="text-gray-500 mb-8">Hệ thống Soát vé Thông minh</p>
+                    <h1 className="font-montserrat text-xl md:text-2xl font-bold text-gray-900 mb-2">{event.name}</h1>
+                    <p className="text-gray-500 mb-8 text-sm md:text-base">Hệ thống Soát vé Thông minh</p>
 
                     <div className="text-left mb-6">
                         <label className="block text-sm font-medium text-gray-700 mb-2">Chọn cổng soát vé của bạn</label>
                         <select
                             value={selectedGate}
                             onChange={(e) => setSelectedGate(e.target.value)}
-                            className="w-full border-gray-300 rounded-lg shadow-sm focus:border-teal-500 focus:ring-teal-500 text-gray-900"
+                            className="w-full border-gray-300 rounded-lg shadow-sm focus:border-[#2EB87E] focus:ring-[#2EB87E] text-gray-900 p-3"
                         >
                             <option value="">-- Chọn Cổng --</option>
                             {gates.map((g, idx) => (
@@ -221,7 +222,7 @@ export default function EventScannerPage() {
 
                     <button
                         onClick={handleStartScan}
-                        className="w-full bg-teal-600 hover:bg-teal-700 text-white font-semibold py-3 px-4 rounded-xl transition-colors mb-4"
+                        className="w-full bg-[#2EB87E] hover:bg-[#259767] text-white font-bold py-3 px-4 rounded-xl transition-colors mb-4 shadow-lg shadow-[#2EB87E]/20"
                     >
                         Bắt đầu Soát vé
                     </button>
@@ -238,74 +239,89 @@ export default function EventScannerPage() {
     }
 
     return (
-        <div className="min-h-screen bg-gray-900 flex flex-col md:flex-row">
-            <div className="flex-1 flex flex-col p-4">
-                <div className="flex items-center justify-between text-white mb-4">
+        <div className="min-h-screen bg-gray-900 flex flex-col md:flex-row relative overflow-hidden">
+            <div className="flex-1 flex flex-col p-4 relative h-[100dvh]">
+                <div className="flex items-center justify-between text-white mb-4 z-10">
                     <button onClick={() => setIsScanning(false)} className="p-2 hover:bg-gray-800 rounded-full transition-colors">
                         <ArrowLeft className="w-6 h-6" />
                     </button>
-                    <div className="text-center font-montserrat">
-                        <div className="font-bold">{event.name}</div>
-                        <div className="text-sm text-gray-400">Đang trực tại: {selectedGate}</div>
+                    <div className="text-center font-montserrat flex-1">
+                        <div className="font-bold line-clamp-1">{event.name}</div>
+                        <div className="text-xs md:text-sm text-gray-400">Đang trực tại: {selectedGate}</div>
                     </div>
-                    <div className="w-10"></div>
+                    <button onClick={() => setShowHistory(true)} className="p-2 hover:bg-gray-800 rounded-full transition-colors md:hidden">
+                        <LayoutDashboard className="w-6 h-6" />
+                    </button>
+                    <div className="w-10 hidden md:block"></div>
                 </div>
 
-                <div className={`mb-4 rounded-2xl p-6 text-center transition-colors duration-300 ${scanResult === "success" ? "bg-green-500 text-white shadow-[0_0_40px_rgba(34,197,94,0.4)]" :
-                        scanResult === "error" ? "bg-red-500 text-white shadow-[0_0_40px_rgba(239,68,68,0.4)]" :
-                            "bg-gray-800 text-gray-400"
-                    }`}>
-                    {scanResult === "success" && <CheckCircle2 className="w-16 h-16 mx-auto mb-2" />}
-                    {scanResult === "error" && <XCircle className="w-16 h-16 mx-auto mb-2" />}
+                <div className="flex-1 bg-black rounded-2xl overflow-hidden relative border-2 border-gray-800 flex flex-col">
+                    {/* Scanner */}
+                    <div id="qr-reader" className="w-full h-full object-cover" style={{ border: 'none' }}></div>
 
-                    <h2 className="text-3xl font-bold font-montserrat tracking-wide mb-2 uppercase">
-                        {scanResult ? scanMessage : "SẴN SÀNG QUÉT"}
-                    </h2>
+                    {/* Overlay Result Toast */}
+                    {scanResult && (
+                        <div className="absolute inset-0 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm z-20 animate-fade-in">
+                            <div className={`w-full max-w-sm rounded-2xl p-6 text-center shadow-2xl transition-all transform scale-100 ${
+                                scanResult === "success" ? "bg-green-500 text-white shadow-[0_0_40px_rgba(34,197,94,0.4)]" :
+                                "bg-red-500 text-white shadow-[0_0_40px_rgba(239,68,68,0.4)]"
+                            }`}>
+                                {scanResult === "success" && <CheckCircle2 className="w-16 h-16 mx-auto mb-2" />}
+                                {scanResult === "error" && <XCircle className="w-16 h-16 mx-auto mb-2" />}
 
-                    {scanResult === "success" && ticketData && (
-                        <div className="mt-4 bg-white/20 backdrop-blur-sm rounded-xl p-4 text-left inline-block min-w-[250px]">
-                            <div className="text-sm opacity-90 uppercase tracking-wider mb-1">Khách Hàng</div>
-                            <div className="font-bold text-xl mb-3">{ticketData.buyerName}</div>
+                                <h2 className="text-2xl font-bold font-montserrat tracking-wide mb-2 uppercase">
+                                    {scanMessage}
+                                </h2>
 
-                            <div className="flex gap-4">
-                                <div>
-                                    <div className="text-sm opacity-90 uppercase tracking-wider mb-1">Loại Vé</div>
-                                    <div className="font-bold text-lg">{ticketData.ticketType}</div>
-                                </div>
-                                <div>
-                                    <div className="text-sm opacity-90 uppercase tracking-wider mb-1">Vị Trí</div>
-                                    <div className="font-bold text-lg">{ticketData.seat}</div>
-                                </div>
+                                {scanResult === "success" && ticketData && (
+                                    <div className="mt-4 bg-white/20 backdrop-blur-md rounded-xl p-4 text-left">
+                                        <div className="text-xs opacity-90 uppercase tracking-wider mb-1">Khách Hàng</div>
+                                        <div className="font-bold text-lg md:text-xl mb-3">{ticketData.buyerName}</div>
+
+                                        <div className="flex gap-4">
+                                            <div>
+                                                <div className="text-xs opacity-90 uppercase tracking-wider mb-1">Loại Vé</div>
+                                                <div className="font-bold text-base md:text-lg">{ticketData.ticketType}</div>
+                                            </div>
+                                            <div>
+                                                <div className="text-xs opacity-90 uppercase tracking-wider mb-1">Vị Trí</div>
+                                                <div className="font-bold text-base md:text-lg">{ticketData.seat}</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                         </div>
                     )}
                 </div>
 
-                <div className="flex-1 bg-black rounded-2xl overflow-hidden relative border-2 border-gray-800">
-                    <div id="qr-reader" className="w-full h-full" style={{ border: 'none' }}></div>
-                </div>
-
-                <div className="mt-4">
+                <div className="mt-4 pb-4 md:pb-0 z-10">
                     <form onSubmit={handleManualSubmit} className="flex gap-2">
                         <input
                             type="text"
                             placeholder="Nhập mã vé thủ công..."
                             value={manualCode}
                             onChange={(e) => setManualCode(e.target.value)}
-                            className="flex-1 bg-gray-800 border-gray-700 text-white rounded-xl focus:ring-teal-500 focus:border-teal-500 p-3"
+                            className="flex-1 bg-gray-800 border-gray-700 text-white rounded-xl focus:ring-[#2EB87E] focus:border-[#2EB87E] p-3 md:p-4 text-sm md:text-base"
                         />
-                        <button type="submit" className="bg-teal-600 hover:bg-teal-700 text-white px-6 py-3 rounded-xl font-medium transition-colors">
+                        <button type="submit" className="bg-[#2EB87E] hover:bg-[#259767] text-white px-4 md:px-6 py-3 md:py-4 rounded-xl font-bold transition-colors whitespace-nowrap">
                             Kiểm tra
                         </button>
                     </form>
                 </div>
             </div>
 
-            <div className="w-full md:w-80 bg-gray-800 border-l border-gray-700 flex flex-col">
-                <div className="p-4 border-b border-gray-700">
+            {/* Desktop Sidebar / Mobile Bottom Sheet for History */}
+            <div className={`fixed inset-0 bg-black/60 z-30 transition-opacity md:hidden ${showHistory ? "opacity-100" : "opacity-0 pointer-events-none"}`} onClick={() => setShowHistory(false)}></div>
+            
+            <div className={`fixed md:static inset-y-0 right-0 w-full md:w-80 bg-gray-800 md:border-l border-gray-700 flex flex-col z-40 transform transition-transform duration-300 md:translate-x-0 ${showHistory ? "translate-x-0" : "translate-x-full"}`}>
+                <div className="p-4 border-b border-gray-700 flex justify-between items-center bg-gray-900 md:bg-gray-800 pt-8 md:pt-4">
                     <h3 className="text-white font-semibold font-montserrat uppercase tracking-wider flex items-center gap-2">
                         <LayoutDashboard className="w-5 h-5" /> Lịch sử quét
                     </h3>
+                    <button onClick={() => setShowHistory(false)} className="md:hidden p-2 text-gray-400 hover:text-white rounded-full bg-gray-800">
+                        <XCircle className="w-6 h-6" />
+                    </button>
                 </div>
                 <div className="flex-1 overflow-y-auto p-4">
                     {recentScans.length === 0 ? (
@@ -313,8 +329,7 @@ export default function EventScannerPage() {
                     ) : (
                         <div className="space-y-3">
                             {recentScans.map((scan, idx) => (
-                                <div key={idx} className={`p-3 rounded-lg border ${scan.status === "success" ? "bg-green-900/20 border-green-800/50" : "bg-red-900/20 border-red-800/50"
-                                    }`}>
+                                <div key={idx} className={`p-3 rounded-lg border ${scan.status === "success" ? "bg-green-900/20 border-green-800/50" : "bg-red-900/20 border-red-800/50"}`}>
                                     <div className="flex justify-between items-start mb-1">
                                         <span className={`text-xs font-bold ${scan.status === "success" ? "text-green-400" : "text-red-400"}`}>
                                             {scan.code}

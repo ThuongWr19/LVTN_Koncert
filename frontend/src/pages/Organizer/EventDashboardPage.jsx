@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useOutletContext } from "react-router-dom";
 import { 
     Ticket, 
     DollarSign, 
@@ -26,6 +26,7 @@ import eventService from "../../services/eventService";
 export default function EventDashboardPage() {
     const { id } = useParams();
     const navigate = useNavigate();
+    const { orgRole } = useOutletContext() || {};
     const [stats, setStats] = useState(null);
     const [loading, setLoading] = useState(true);
 
@@ -43,8 +44,9 @@ export default function EventDashboardPage() {
             }
         };
 
-        if (id) fetchDashboardData();
-    }, [id]);
+        if (id && orgRole !== "staff") fetchDashboardData();
+        else setLoading(false);
+    }, [id, orgRole]);
 
     if (loading) {
         return (
@@ -139,7 +141,7 @@ export default function EventDashboardPage() {
                 <div className="lg:col-span-2 bg-white p-6 rounded-xl border border-gray-100 flex flex-col">
                     <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-wider mb-6">Tốc độ bán vé (30 ngày)</h3>
                     <div className="h-72 w-full min-w-0">
-                        <ResponsiveContainer width="100%" height="100%">
+                        <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
                             <AreaChart data={salesVelocity} margin={{ top: 5, right: 0, left: -20, bottom: 0 }}>
                                 <defs>
                                     <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
@@ -185,7 +187,7 @@ export default function EventDashboardPage() {
                     <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-wider mb-6">Phân bổ hạng vé</h3>
                     <div className="flex-1 w-full min-w-0 min-h-[250px]">
                         {ticketClassDistribution.length > 0 ? (
-                            <ResponsiveContainer width="100%" height="100%">
+                            <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
                                 <BarChart layout="vertical" data={ticketClassDistribution} margin={{ top: 0, right: 0, left: 20, bottom: 0 }}>
                                     <XAxis type="number" hide />
                                     <YAxis type="category" dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#4b5563', fontSize: 12 }} />

@@ -14,6 +14,8 @@ import {
     BookUser,
     ScrollText,
     Wallet,
+    Menu,
+    X
 } from "lucide-react";
 import toaster from "react-hot-toast";
 import authService from "../../services/authService";
@@ -26,6 +28,7 @@ const Navbar = () => {
     const navigate = useNavigate();
     const location = useLocation();
     const [dropdownOpen, setDropdownOpen] = useState(false);
+    const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const dropdownRef = useRef(null);
     const [unreadCount, setUnreadCount] = useState(0);
     const [searchParams] = useSearchParams();
@@ -102,13 +105,14 @@ const Navbar = () => {
     };
 
     return (
-        <nav className="sticky top-0 z-50 w-full bg-[#0a1913]/95 backdrop-blur-xl border-b border-white/5 font-sans transition-all duration-300 shadow-sm">
+        <>
+            <nav className="sticky top-0 z-50 w-full bg-[#0a1913]/95 backdrop-blur-xl border-b border-white/5 font-sans transition-all duration-300 shadow-sm">
             <div className="max-w-7xl mx-auto px-4 md:px-8 h-20 flex items-center justify-between gap-6">
                 <Link
                     to="/"
                     className="text-2xl font-black tracking-widest text-white shrink-0 flex items-center gap-3 group"
                 >
-                    <span className="hidden sm:block group-hover:text-emerald-100 transition-colors">KONCERT</span>
+                    <span className="group-hover:text-emerald-100 transition-colors">KONCERT</span>
                 </Link>
 
                 <form onSubmit={handleSearch} className="flex-1 max-w-xl hidden md:flex items-center group relative">
@@ -275,9 +279,92 @@ const Navbar = () => {
                             )}
                         </>
                     )}
+                    
+                    <button
+                        onClick={() => setIsMobileMenuOpen(true)}
+                        className="md:hidden p-2 text-gray-300 hover:text-white rounded-lg transition-colors"
+                    >
+                        <Menu className="w-6 h-6" />
+                    </button>
                 </div>
             </div>
         </nav>
+
+            {/* Mobile Menu Drawer */}
+            <div 
+                className={`fixed inset-0 bg-black/60 z-[60] transition-opacity md:hidden ${isMobileMenuOpen ? "opacity-100" : "opacity-0 pointer-events-none"}`}
+                onClick={() => setIsMobileMenuOpen(false)}
+            />
+            
+            <div className={`fixed inset-y-0 right-0 w-[85vw] max-w-sm bg-[#0a1913] border-l border-white/10 z-[70] transform transition-transform duration-300 md:hidden flex flex-col ${isMobileMenuOpen ? "translate-x-0" : "translate-x-full"}`}>
+                <div className="flex items-center justify-between p-4 border-b border-white/10">
+                    <Link to="/" onClick={() => setIsMobileMenuOpen(false)} className="text-xl font-black tracking-widest text-white">
+                        KONCERT
+                    </Link>
+                    <button 
+                        onClick={() => setIsMobileMenuOpen(false)}
+                        className="p-2 text-gray-400 hover:text-white rounded-full bg-white/5"
+                    >
+                        <X className="w-5 h-5" />
+                    </button>
+                </div>
+                
+                <div className="p-4 flex-1 overflow-y-auto">
+                    <form onSubmit={(e) => { setIsMobileMenuOpen(false); handleSearch(e); }} className="relative mb-6">
+                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <Search className="w-4 h-4 text-gray-400" />
+                        </div>
+                        <input
+                            type="text"
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            placeholder="Tìm kiếm sự kiện..."
+                            className="w-full bg-white/5 border border-white/10 focus:bg-white/10 focus:border-emerald-500/50 rounded-xl py-3 pl-10 pr-4 outline-none text-sm text-white placeholder-gray-400 transition-all"
+                        />
+                    </form>
+                    
+                    {isAuthenticated && (
+                        <div className="space-y-3 mb-6">
+                            <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Tính năng</p>
+                            <Link
+                                to="/resale"
+                                onClick={() => setIsMobileMenuOpen(false)}
+                                className="flex items-center px-4 py-3 bg-white/5 rounded-xl text-white font-medium hover:bg-white/10 transition-colors"
+                            >
+                                Sàn chuyển nhượng
+                            </Link>
+                            {user?.role !== "organizer" && user?.role !== "admin" && (
+                                <button
+                                    onClick={() => { setIsMobileMenuOpen(false); navigate("/become"); }}
+                                    className="w-full flex items-center justify-center px-4 py-3 bg-emerald-500/20 text-emerald-400 rounded-xl font-medium hover:bg-emerald-500/30 transition-colors border border-emerald-500/30"
+                                >
+                                    Đăng ký làm Ban Tổ Chức
+                                </button>
+                            )}
+                        </div>
+                    )}
+                    
+                    {!isAuthenticated && (
+                        <div className="flex flex-col gap-3 mt-6">
+                            <Link
+                                to="/signin"
+                                onClick={() => setIsMobileMenuOpen(false)}
+                                className="w-full flex items-center justify-center px-4 py-3 bg-white/5 text-white rounded-xl font-medium hover:bg-white/10 transition-colors"
+                            >
+                                Đăng nhập
+                            </Link>
+                            <Link
+                                to="/signup"
+                                onClick={() => setIsMobileMenuOpen(false)}
+                                className="w-full flex items-center justify-center px-4 py-3 bg-emerald-500 text-white rounded-xl font-medium hover:bg-emerald-600 transition-colors"
+                            >
+                                Đăng ký
+                            </Link>
+                        </div>
+                    )}
+                </div>
+            </div>
+        </>
     );
 };
 

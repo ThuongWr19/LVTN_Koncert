@@ -111,7 +111,7 @@ export default function EventScannerSettings({ event, onClose, onSaved }) {
                         </div>
                         <div className="flex flex-wrap gap-2">
                             {gates.map((g, idx) => (
-                                <div key={idx} className="bg-teal-50 text-teal-700 border border-teal-100 rounded-full px-3 py-1 text-sm font-medium flex items-center gap-2">
+                                <div key={idx} className="bg-[#2EB87E]/10 text-[#2EB87E] border border-[#2EB87E]/20 rounded-full px-3 py-1 text-sm font-medium flex items-center gap-2">
                                     {g}
                                     <button onClick={() => handleRemoveGate(idx)} className="hover:text-red-500">
                                         <X className="w-3 h-3" />
@@ -128,7 +128,7 @@ export default function EventScannerSettings({ event, onClose, onSaved }) {
                             <button 
                                 onClick={handleAddStaffAssignment}
                                 disabled={gates.length === 0}
-                                className="text-sm text-teal-600 hover:text-teal-700 font-medium flex items-center gap-1 disabled:opacity-50"
+                                className="text-sm text-[#2EB87E] hover:text-[#259767] font-medium flex items-center gap-1 disabled:opacity-50"
                             >
                                 <Plus className="w-4 h-4" /> Thêm phân công
                             </button>
@@ -136,39 +136,41 @@ export default function EventScannerSettings({ event, onClose, onSaved }) {
                         
                         <div className="space-y-3">
                             {assignedStaff.map((assignment, idx) => (
-                                <div key={idx} className="flex gap-3 items-center bg-gray-50 p-3 rounded-lg border border-gray-100">
+                                <div key={idx} className="flex flex-col md:flex-row gap-3 items-center bg-gray-50 p-3 rounded-lg border border-gray-100">
                                     <select 
                                         value={assignment.staffId}
                                         onChange={(e) => handleUpdateStaffAssignment(idx, 'staffId', e.target.value)}
-                                        className="flex-1 border-gray-300 rounded-lg text-sm"
+                                        className="w-full md:flex-1 border-gray-300 rounded-lg text-sm"
                                     >
                                         <option value="">-- Chọn nhân viên --</option>
-                                        {members.map(m => (
-                                            <option key={m.userId} value={m.userId}>
-                                                {m.fullName || 'N/A'} ({m.email || 'N/A'})
+                                        {members.map((m, mIdx) => (
+                                            <option key={m.userId || m._id || mIdx} value={m.userId || m._id}>
+                                                {m.fullName || m.user?.full_name || 'N/A'} ({m.email || m.user?.email || 'N/A'})
                                             </option>
                                         ))}
                                     </select>
                                     
-                                    <span className="text-gray-400">tại</span>
+                                    <span className="text-gray-400 hidden md:block">tại</span>
                                     
-                                    <select 
-                                        value={assignment.gate}
-                                        onChange={(e) => handleUpdateStaffAssignment(idx, 'gate', e.target.value)}
-                                        className="w-1/3 border-gray-300 rounded-lg text-sm"
-                                    >
-                                        <option value="">-- Cổng --</option>
-                                        {gates.map((g, gIdx) => (
-                                            <option key={gIdx} value={g}>{g}</option>
-                                        ))}
-                                    </select>
-                                    
-                                    <button 
-                                        onClick={() => handleRemoveStaffAssignment(idx)}
-                                        className="text-red-400 hover:text-red-600 p-2"
-                                    >
-                                        <Trash2 className="w-5 h-5" />
-                                    </button>
+                                    <div className="flex w-full md:w-auto gap-2 items-center">
+                                        <select 
+                                            value={assignment.gate}
+                                            onChange={(e) => handleUpdateStaffAssignment(idx, 'gate', e.target.value)}
+                                            className="flex-1 md:w-40 border-gray-300 rounded-lg text-sm"
+                                        >
+                                            <option value="">-- Cổng --</option>
+                                            {gates.map((g, gIdx) => (
+                                                <option key={gIdx} value={g}>{g}</option>
+                                            ))}
+                                        </select>
+                                        
+                                        <button 
+                                            onClick={() => handleRemoveStaffAssignment(idx)}
+                                            className="text-red-400 hover:text-red-600 p-2 bg-red-50 md:bg-transparent rounded-lg"
+                                        >
+                                            <Trash2 className="w-5 h-5" />
+                                        </button>
+                                    </div>
                                 </div>
                             ))}
                             {assignedStaff.length === 0 && (
@@ -190,7 +192,7 @@ export default function EventScannerSettings({ event, onClose, onSaved }) {
                     <button 
                         onClick={handleSave}
                         disabled={loading}
-                        className="bg-teal-600 hover:bg-teal-700 text-white px-6 py-2 rounded-lg font-medium flex items-center gap-2 transition-colors disabled:opacity-50"
+                        className="bg-[#2EB87E] hover:bg-[#259767] text-white px-6 py-2 rounded-lg font-medium flex items-center gap-2 transition-colors disabled:opacity-50"
                     >
                         <Save className="w-4 h-4" /> {loading ? "Đang lưu..." : "Lưu Phân Công"}
                     </button>

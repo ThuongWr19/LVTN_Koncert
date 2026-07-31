@@ -18,6 +18,7 @@ const SearchPage = () => {
     const [past, setPast] = useState(searchParams.get("past") || "");
     const [featured, setFeatured] = useState(searchParams.get("featured") || "");
     const [page, setPage] = useState(parseInt(searchParams.get("page") || "1", 10));
+    const [isFilterOpen, setIsFilterOpen] = useState(false);
 
     const [events, setEvents] = useState([]);
     const [artists, setArtists] = useState([]);
@@ -151,28 +152,37 @@ const SearchPage = () => {
                     <h1 className="text-3xl md:text-4xl font-black text-gray-900 text-center mb-8 tracking-tight">
                         Khám phá Thế giới Sự kiện
                     </h1>
-                    <form onSubmit={handleSearch} className="relative shadow-xl shadow-[#1F7A54]/10 rounded-2xl mb-8 group">
-                        <input
-                            type="text"
-                            placeholder="Tìm kiếm sự kiện, nghệ sĩ, ban tổ chức..."
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                            className="w-full pl-14 pr-12 py-4 bg-white border border-gray-100 rounded-2xl text-base md:text-lg focus:ring-4 focus:ring-[#1F7A54]/10 focus:border-[#1F7A54] transition-all outline-none font-medium placeholder:text-gray-400"
-                        />
-                        <Search className="absolute left-5 top-1/2 -translate-y-1/2 w-6 h-6 text-gray-400 group-focus-within:text-[#1F7A54] transition-colors" />
-                        
-                        {searchTerm && (
-                            <button 
-                                type="button" 
-                                onClick={() => setSearchTerm("")}
-                                className="absolute right-4 top-1/2 -translate-y-1/2 p-1 text-gray-300 hover:text-gray-500 hover:bg-gray-100 rounded-full transition-all"
-                            >
-                                <X className="w-5 h-5" />
-                            </button>
-                        )}
-                    </form>
+                    <div className="flex items-center gap-2 mb-8">
+                        <form onSubmit={handleSearch} className="relative flex-1 shadow-xl shadow-[#1F7A54]/10 rounded-2xl group">
+                            <input
+                                type="text"
+                                placeholder="Tìm kiếm sự kiện, nghệ sĩ, ban tổ chức..."
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                className="w-full pl-14 pr-12 py-4 bg-white border border-gray-100 rounded-2xl text-base md:text-lg focus:ring-4 focus:ring-[#1F7A54]/10 focus:border-[#1F7A54] transition-all outline-none font-medium placeholder:text-gray-400"
+                            />
+                            <Search className="absolute left-5 top-1/2 -translate-y-1/2 w-6 h-6 text-gray-400 group-focus-within:text-[#1F7A54] transition-colors" />
+                            
+                            {searchTerm && (
+                                <button 
+                                    type="button" 
+                                    onClick={() => setSearchTerm("")}
+                                    className="absolute right-4 top-1/2 -translate-y-1/2 p-1 text-gray-300 hover:text-gray-500 hover:bg-gray-100 rounded-full transition-all"
+                                >
+                                    <X className="w-5 h-5" />
+                                </button>
+                            )}
+                        </form>
+                        <button 
+                            className="md:hidden flex items-center justify-center p-4 bg-white border border-gray-100 rounded-2xl shadow-xl shadow-[#1F7A54]/10 text-gray-500 hover:text-[#1F7A54] transition-colors"
+                            onClick={() => setIsFilterOpen(true)}
+                        >
+                            <Filter className="w-6 h-6" />
+                        </button>
+                    </div>
 
-                    <div className="flex flex-wrap items-center justify-center gap-3">
+                    {/* Desktop Filters */}
+                    <div className="hidden md:flex flex-wrap items-center justify-center gap-3">
                         <div className="relative flex items-center bg-white border border-gray-200 rounded-xl px-2 hover:border-[#1F7A54] hover:shadow-sm transition-all">
                             <div className="pl-2 pr-1 text-gray-400">
                                 <LayoutGrid className="w-4 h-4" />
@@ -251,6 +261,118 @@ const SearchPage = () => {
                             <Sparkles className="w-4 h-4" /> Nổi bật
                         </label>
                     </div>
+                </div>
+            </div>
+
+            {/* Mobile Filters Drawer */}
+            <div 
+                className={`fixed inset-0 bg-black/60 z-[60] transition-opacity md:hidden ${isFilterOpen ? "opacity-100" : "opacity-0 pointer-events-none"}`}
+                onClick={() => setIsFilterOpen(false)}
+            />
+            
+            <div className={`fixed inset-y-0 right-0 w-[85vw] max-w-sm bg-white border-l border-gray-200 z-[70] transform transition-transform duration-300 md:hidden flex flex-col ${isFilterOpen ? "translate-x-0" : "translate-x-full"}`}>
+                <div className="flex items-center justify-between p-4 border-b border-gray-100">
+                    <span className="text-lg font-black text-gray-900">Bộ lọc</span>
+                    <button 
+                        onClick={() => setIsFilterOpen(false)}
+                        className="p-2 text-gray-400 hover:text-gray-600 bg-gray-50 rounded-full"
+                    >
+                        <X className="w-5 h-5" />
+                    </button>
+                </div>
+                
+                <div className="p-4 flex-1 overflow-y-auto space-y-6">
+                    <div>
+                        <label className="block text-sm font-bold text-gray-700 mb-2">Thể loại</label>
+                        <div className="relative flex items-center bg-white border border-gray-200 rounded-xl px-2">
+                            <div className="pl-2 pr-1 text-gray-400"><LayoutGrid className="w-4 h-4" /></div>
+                            <select
+                                value={categoryId}
+                                onChange={(e) => { setCategoryId(e.target.value); setPage(1); }}
+                                className="w-full bg-transparent py-3 pr-6 text-sm font-bold text-gray-700 outline-none appearance-none"
+                            >
+                                <option value="">Tất cả thể loại</option>
+                                {categories.map((cat) => (
+                                    <option key={cat._id} value={cat._id}>{cat.name}</option>
+                                ))}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label className="block text-sm font-bold text-gray-700 mb-2">Địa điểm</label>
+                        <div className="relative flex items-center bg-white border border-gray-200 rounded-xl px-2">
+                            <div className="pl-2 pr-1 text-gray-400"><MapPin className="w-4 h-4" /></div>
+                            <select
+                                value={venueId}
+                                onChange={(e) => { setVenueId(e.target.value); setPage(1); }}
+                                className="w-full bg-transparent py-3 pr-6 text-sm font-bold text-gray-700 outline-none appearance-none"
+                            >
+                                <option value="">Tất cả địa điểm</option>
+                                {venues.map((v) => (
+                                    <option key={v._id} value={v._id}>{v.name}</option>
+                                ))}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label className="block text-sm font-bold text-gray-700 mb-3">Thời gian & Trạng thái</label>
+                        <div className="space-y-3">
+                            <label className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl border cursor-pointer transition-all text-sm font-bold ${upcomming === "true" ? "bg-[#1F7A54] border-[#1F7A54] text-white" : "bg-gray-50 border-gray-200 text-gray-600"}`}>
+                                <input
+                                    type="checkbox"
+                                    checked={upcomming === "true"}
+                                    onChange={(e) => { 
+                                        setUpcomming(e.target.checked ? "true" : ""); 
+                                        if (e.target.checked) setPast(""); 
+                                        setPage(1); 
+                                    }}
+                                    className="hidden"
+                                />
+                                <Calendar className="w-5 h-5" /> Sắp diễn ra
+                            </label>
+
+                            <label className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl border cursor-pointer transition-all text-sm font-bold ${past === "true" ? "bg-purple-600 border-purple-600 text-white" : "bg-gray-50 border-gray-200 text-gray-600"}`}>
+                                <input
+                                    type="checkbox"
+                                    checked={past === "true"}
+                                    onChange={(e) => { 
+                                        setPast(e.target.checked ? "true" : ""); 
+                                        if (e.target.checked) setUpcomming(""); 
+                                        setPage(1); 
+                                    }}
+                                    className="hidden"
+                                />
+                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg> Đã kết thúc
+                            </label>
+
+                            <label className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl border cursor-pointer transition-all text-sm font-bold ${featured === "true" ? "bg-orange-500 border-orange-500 text-white" : "bg-gray-50 border-gray-200 text-gray-600"}`}>
+                                <input
+                                    type="checkbox"
+                                    checked={featured === "true"}
+                                    onChange={(e) => { setFeatured(e.target.checked ? "true" : ""); setPage(1); }}
+                                    className="hidden"
+                                />
+                                <Sparkles className="w-5 h-5" /> Nổi bật
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                
+                <div className="p-4 border-t border-gray-100 flex gap-3">
+                    <button 
+                        onClick={clearFilters}
+                        className="flex-1 py-3 bg-gray-100 text-gray-700 rounded-xl font-bold hover:bg-gray-200 transition-colors"
+                    >
+                        Xóa lọc
+                    </button>
+                    <button 
+                        onClick={() => setIsFilterOpen(false)}
+                        className="flex-1 py-3 bg-[#1F7A54] text-white rounded-xl font-bold hover:bg-[#186143] transition-colors"
+                    >
+                        Áp dụng
+                    </button>
                 </div>
             </div>
 

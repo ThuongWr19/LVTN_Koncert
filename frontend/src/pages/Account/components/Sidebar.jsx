@@ -62,7 +62,7 @@ const Sidebar = ({ activeTabId, onTabChange }) => {
 		},
 	];
 	return (
-		<nav className="w-screen flex flex-row flex-wrap justify-center lg:justify-start lg:flex-col p-2 gap-2 max-h-fit lg:w-72 border-3 border-gray-300 rounded-2xl m-5 sticky top-20 z-49 bg-white">
+		<nav className="w-[calc(100vw-2.5rem)] lg:w-72 flex flex-row lg:flex-col overflow-x-auto lg:overflow-visible p-2 gap-2 max-h-fit border border-gray-200 shadow-sm rounded-2xl mx-5 mt-5 lg:mx-5 lg:mt-5 sticky top-20 z-40 bg-white hide-scrollbar">
 			{tabList.map((tab) => {
 				const Icon = tab.icon;
 				const isActiveTab = activeTabId === tab.id;
@@ -70,7 +70,7 @@ const Sidebar = ({ activeTabId, onTabChange }) => {
 					<button
 						key={tab.id}
 						onClick={() => onTabChange(tab.id)}
-						className={`relative text-sm flex items-center gap-4 p-3 hover:bg-emerald-600 hover:-translate-y-1 rounded-xl transition-all duration-200 ${isActiveTab ? "bg-emerald-700 text-white" : ""}`}>
+						className={`relative text-sm flex items-center shrink-0 gap-3 px-4 py-3 hover:bg-emerald-50 hover:text-emerald-700 rounded-xl transition-all duration-200 font-semibold ${isActiveTab ? "bg-emerald-600 text-white hover:bg-emerald-700 hover:text-white" : "text-gray-600"}`}>
 						<div className="relative">
 							<Icon className="w-5 h-5" />
 							{tab.id === "notifications" && unreadCount > 0 && (
