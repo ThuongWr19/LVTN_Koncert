@@ -16,13 +16,15 @@ const paymentSchema = new mongoose.Schema(
 
 const withdrawalRequestSchema = new mongoose.Schema(
     {
-        userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+        userId: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+        orgId: { type: mongoose.Schema.Types.ObjectId, ref: "Organization", sparse: true },
         amount: { type: Number, required: true },
         bankName: { type: String, required: true },
         accountNumber: { type: String, required: true },
         accountName: { type: String, required: true },
         status: { type: String, enum: ["pending", "approved", "rejected"], default: "pending" },
         adminNote: { type: String },
+        proofImageUrl: { type: String },
     },
     { timestamps: true }
 );

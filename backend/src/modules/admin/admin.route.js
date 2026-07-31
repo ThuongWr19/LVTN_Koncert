@@ -36,6 +36,7 @@ import {
     getFinanceStats,
 } from "./admin.controller.js";
 import { verifyToken, isAdmin } from "../../middleware/middleware.js";
+import { uploadCloud } from "../../middleware/upload.middleware.js";
 
 const router = express.Router();
 
@@ -81,7 +82,7 @@ router.delete("/platform/fees/:id", deletePlatformFee);
 // Finance Routes
 router.get("/finances/stats", getFinanceStats);
 router.get("/finances/withdrawals", getWithdrawals);
-router.put("/finances/withdrawals/:id/approve", approveWithdrawal);
+router.put("/finances/withdrawals/:id/approve", uploadCloud.single("proofImage"), approveWithdrawal);
 router.put("/finances/withdrawals/:id/reject", rejectWithdrawal);
 
 export default router;

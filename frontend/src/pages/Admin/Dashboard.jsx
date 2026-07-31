@@ -15,9 +15,11 @@ const StatCard = ({ title, value, icon: Icon, trend, trendUp, onClick, colorClas
         <div className={`absolute -right-6 -top-6 w-24 h-24 rounded-full opacity-10 transition-transform duration-500 group-hover:scale-150 ${bgClass}`} />
         <div className="relative z-10">
             <div className="flex items-center justify-between mb-4">
-                <div className={`p-3 rounded-xl ${bgClass} ${colorClass}`}>
-                    <Icon strokeWidth={2.5} size={22} />
-                </div>
+                {Icon && (
+                    <div className={`p-3 rounded-xl ${bgClass} ${colorClass}`}>
+                        <Icon strokeWidth={2.5} size={22} />
+                    </div>
+                )}
                 {trend && (
                     <div className={`flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full ${trendUp ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-600'}`}>
                         {trendUp ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
@@ -105,8 +107,8 @@ const DashboardPage = () => {
 
                     try {
                         const orgRes = await adminService.getOrganizerRequests();
-                        if (orgRes?.success && orgRes.data) {
-                            pendingTasks.push(...orgRes.data.filter(org => org.status === 'pending').slice(0,3).map(org => ({
+                        if (orgRes?.success && orgRes.data && Array.isArray(orgRes.data.requests)) {
+                            pendingTasks.push(...orgRes.data.requests.filter(org => org.status === 'pending').slice(0,3).map(org => ({
                                 type: "organizer",
                                 id: org._id,
                                 name: org.orgName,
@@ -164,7 +166,6 @@ const DashboardPage = () => {
                 <StatCard
                     title="Tổng Giao Dịch (GMV)"
                     value={new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(stats.revenueInfo.gmv)}
-                    icon={Activity}
                     colorClass="text-blue-600"
                     bgClass="bg-blue-50"
                     isLoading={isLoading}
@@ -172,7 +173,6 @@ const DashboardPage = () => {
                 <StatCard
                     title="Doanh Thu Thuần Của Sàn"
                     value={new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(stats.revenueInfo.net)}
-                    icon={DollarSign}
                     colorClass="text-emerald-600"
                     bgClass="bg-emerald-50"
                     isLoading={isLoading}
@@ -180,7 +180,6 @@ const DashboardPage = () => {
                 <StatCard
                     title="Tiền Chờ Đối Soát (Giải ngân)"
                     value={new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(stats.revenueInfo.payout)}
-                    icon={Clock}
                     colorClass="text-amber-600"
                     bgClass="bg-amber-50"
                     isLoading={isLoading}
@@ -191,7 +190,6 @@ const DashboardPage = () => {
                 <StatCard
                     title="Tổng Người Dùng"
                     value={stats.users.total}
-                    icon={Users}
                     colorClass="text-blue-600"
                     bgClass="bg-blue-50"
                     isLoading={isLoading}
@@ -199,7 +197,6 @@ const DashboardPage = () => {
                 <StatCard
                     title="Sự Kiện Chờ Duyệt"
                     value={stats.events.pending}
-                    icon={Clock}
                     colorClass="text-amber-600"
                     bgClass="bg-amber-50"
                     isLoading={isLoading}
@@ -208,7 +205,6 @@ const DashboardPage = () => {
                 <StatCard
                     title="Sự Kiện Đang Diễn Ra"
                     value={stats.events.active}
-                    icon={CheckSquare}
                     colorClass="text-emerald-600"
                     bgClass="bg-emerald-50"
                     isLoading={isLoading}
@@ -217,7 +213,6 @@ const DashboardPage = () => {
                 <StatCard
                     title="Yêu Cầu Làm BTC"
                     value={stats.organizerRequests}
-                    icon={FileText}
                     colorClass="text-purple-600"
                     bgClass="bg-purple-50"
                     isLoading={isLoading}

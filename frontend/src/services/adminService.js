@@ -151,8 +151,10 @@ export const adminService = {
         return response.data;
     },
 
-    approveWithdrawal: async (id) => {
-        const response = await axiosInstance.put(`/admin/finances/withdrawals/${id}/approve`);
+    approveWithdrawal: async (id, data) => {
+        const response = await axiosInstance.put(`/admin/finances/withdrawals/${id}/approve`, data, {
+            headers: { "Content-Type": "multipart/form-data" },
+        });
         return response.data;
     },
 

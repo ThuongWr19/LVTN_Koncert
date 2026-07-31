@@ -47,7 +47,7 @@ router.get("/", verifyToken, role(["owner", "manager", "staff"]), getOrgEvents);
 router.post("/upload-image", verifyToken, role(["owner", "manager"]), uploadEvent.single("image"), uploadDescriptionImage);
 router.post("/", verifyToken, role(["owner", "manager"]), uploadEvent.fields([{ name: "image", maxCount: 1 }, { name: "seatmapImage", maxCount: 1 }]), createEvent);
 
-router.get("/:eventId", verifyToken, checkEventPermission("manager"), getEventDetail);
+router.get("/:eventId", verifyToken, checkEventPermission("staff"), getEventDetail);
 router.put("/:eventId", verifyToken, checkEventPermission("manager"), uploadEvent.fields([{ name: "image", maxCount: 1 }, { name: "seatmapImage", maxCount: 1 }]), updateEvent);
 
 router.post("/:eventId/ticket-types", verifyToken, checkEventPermission("manager"), createTicketType);

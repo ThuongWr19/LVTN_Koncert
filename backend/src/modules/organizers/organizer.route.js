@@ -1,5 +1,6 @@
 import express from "express";
 import { becomOrganizer, getMyOrgInfo, updateMyOrganization, configBankAccount, getOrgMembers, inviteStaff, revokeStaff, changeStaffRole, acceptInvite, rejectInvite, leaveOrganization, getAssignedEvents, assignEventsToStaff, getOrganizerDashboardStats } from "./organizer.controller.js";
+import { getWalletInfo, createWithdrawalRequest, updateBankInfo, getWithdrawalRequests } from "./wallet.controller.js";
 import { role } from "../../middleware/role.js";
 import { uploadOrg } from "../../middleware/upload.middleware.js";
 import { verifyToken } from "../../middleware/middleware.js";
@@ -13,6 +14,12 @@ router.get("/dashboard/stats", verifyToken, role(["owner", "manager", "staff"]),
 router.get("/my-org", verifyToken, role(["owner", "manager", "staff"]), getMyOrgInfo);
 router.put("/my-org", verifyToken, role(["owner"]), uploadOrg.single("logo"), updateMyOrganization);
 router.put("/my-org/bank-account", verifyToken, role(["owner"]), configBankAccount);
+
+// Wallet routes
+router.get("/my-org/wallet", verifyToken, role(["owner"]), getWalletInfo);
+router.post("/my-org/wallet/withdraw", verifyToken, role(["owner"]), createWithdrawalRequest);
+router.put("/my-org/wallet/bank-info", verifyToken, role(["owner"]), updateBankInfo);
+router.get("/my-org/wallet/withdrawals", verifyToken, role(["owner"]), getWithdrawalRequests);
 
 router.get("/my-org/members", verifyToken, role(["owner", "manager"]), getOrgMembers);
 router.post("/my-org/members", verifyToken, role(["owner", "manager"]), inviteStaff);

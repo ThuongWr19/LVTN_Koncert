@@ -12,8 +12,21 @@ const organizationSchema = new mongoose.Schema(
         logoUrl: { type: String },
         bankAccountInfo: { accountNumber: String, bankName: String, accountHolder: String, encrypted: Boolean },
         status: { type: String, enum: ["pending", "approved", "rejected", "locked"], default: "pending" },
+        walletBalance: { type: Number, default: 0 },
     },
     { timestamps: true },
+);
+
+const orgWalletTransactionSchema = new mongoose.Schema(
+    {
+        orgId: { type: mongoose.Schema.Types.ObjectId, ref: "Organization", required: true },
+        amount: { type: Number, required: true },
+        type: { type: String, enum: ["ticket_sale", "withdrawal", "refund"], required: true },
+        status: { type: String, enum: ["pending", "success", "failed"], required: true },
+        referenceId: { type: mongoose.Schema.Types.ObjectId, required: true },
+        description: { type: String },
+    },
+    { timestamps: true }
 );
 
 const organizerMemberSchema = new mongoose.Schema({
@@ -65,6 +78,7 @@ const followOrganizationSchema = new mongoose.Schema(
 followOrganizationSchema.index({ userId: 1, orgId: 1 }, { unique: true });
 
 export const Organization = mongoose.model("Organization", organizationSchema);
+export const OrgWalletTransaction = mongoose.model("OrgWalletTransaction", orgWalletTransactionSchema);
 export const FollowOrganization = mongoose.model("FollowOrganization", followOrganizationSchema);
 export const OrganizerMember = mongoose.model("OrganizerMember", organizerMemberSchema);
 export const OrganizerRequest = mongoose.model("OrganizerRequest", organizerRequestSchema);

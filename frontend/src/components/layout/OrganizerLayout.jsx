@@ -5,6 +5,7 @@ import { useDispatch } from "react-redux";
 import { logout } from "../../store/slices/authSlice";
 import authService from "../../services/authService";
 import notificationService from "../../services/notificationService";
+import organizerService from "../../services/organizerService";
 import toaster from "react-hot-toast";
 import { DEFAULT_AVATAR } from "../../utils/constants";
 
@@ -14,9 +15,25 @@ const OrganizerLayout = () => {
 	const [dropdownOpen, setDropdownOpen] = useState(false);
 	const dropdownRef = useRef(null);
 	const [unreadCount, setUnreadCount] = useState(0);
+	const [orgRole, setOrgRole] = useState(null);
+	const [isLoadingOrg, setIsLoadingOrg] = useState(true);
 
 	useEffect(() => {
 		let isMounted = true;
+		
+		const fetchOrgInfo = async () => {
+			try {
+				const response = await organizerService.getMyOrgInfo();
+				if (isMounted && response.data.success) {
+					setOrgRole(response.data.data.role);
+				}
+			} catch (error) {
+				console.error("Error fetching org info:", error);
+			} finally {
+				if (isMounted) setIsLoadingOrg(false);
+			}
+		};
+
 		const fetchUnreadCount = async () => {
 			try {
 				const response = await notificationService.getNotifications({ limit: 1, unreadOnly: true });
@@ -27,6 +44,8 @@ const OrganizerLayout = () => {
 				console.error("Error fetching notifications:", error);
 			}
 		};
+
+		fetchOrgInfo();
 		fetchUnreadCount();
 		const interval = setInterval(() => { if (isMounted) fetchUnreadCount(); }, 30000);
 
@@ -85,21 +104,25 @@ const OrganizerLayout = () => {
 							Sự kiện
 						</NavLink>
 
-						<NavLink
-							to="/organizer/staff"
-							className={({ isActive }) => `flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-colors
-                        ${isActive ? "bg-[#1F7A54] text-[#FFF]" : "text-gray-600 hover:bg-gray-50"}`}>
-							<Users className="w-5 h-5 mr-3" />
-							Nhân sự
-						</NavLink>
+						{(!isLoadingOrg && (orgRole === "owner" || orgRole === "manager")) && (
+							<NavLink
+								to="/organizer/staff"
+								className={({ isActive }) => `flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-colors
+							${isActive ? "bg-[#1F7A54] text-[#FFF]" : "text-gray-600 hover:bg-gray-50"}`}>
+								<Users className="w-5 h-5 mr-3" />
+								Nhân sự
+							</NavLink>
+						)}
 
-						<NavLink
-							to="/organizer/finance"
-							className={({ isActive }) => `flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-colors
-                        ${isActive ? "bg-[#1F7A54] text-[#FFF]" : "text-gray-600 hover:bg-gray-50"}`}>
-							<DollarSign className="w-5 h-5 mr-3" />
-							Tài chính
-						</NavLink>
+						{(!isLoadingOrg && orgRole === "owner") && (
+							<NavLink
+								to="/organizer/finance"
+								className={({ isActive }) => `flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-colors
+							${isActive ? "bg-[#1F7A54] text-[#FFF]" : "text-gray-600 hover:bg-gray-50"}`}>
+								<DollarSign className="w-5 h-5 mr-3" />
+								Tài chính
+							</NavLink>
+						)}
 					</nav>
 				</div>
 
@@ -188,7 +211,7 @@ const OrganizerLayout = () => {
 				</header>
 
 				<div id="organizer-main-content" className="flex-1 overflow-auto p-6 bg-gray-50">
-					<Outlet />
+					<Outlet context={{ orgRole, isLoadingOrg }} />
 				</div>
 			</main>
 		</div>

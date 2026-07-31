@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { NavLink, Outlet, useNavigate, useParams, useLocation } from "react-router-dom";
+import { NavLink, Outlet, useNavigate, useParams, useLocation, useOutletContext } from "react-router-dom";
 import { ArrowLeft, LayoutDashboard, Ticket, Map, Tag, Users, UserCheck, Edit2 } from "lucide-react";
 import eventService from "../../services/eventService";
 
@@ -34,15 +34,27 @@ const EventManagementLayout = () => {
         if (id) fetchEvent();
     }, [id]);
 
-    const tabs = [
-        { id: "dashboard", label: "Thống kê", icon: LayoutDashboard, path: `/organizer/events/${id}/dashboard` },
-        { id: "edit", label: "Chỉnh sửa", icon: Edit2, path: `/organizer/events/${id}/edit` },
-        { id: "tickets", label: "Quản lý vé", icon: Ticket, path: `/organizer/events/${id}/tickets` },
-        { id: "seatmap", label: "Sơ đồ ghế", icon: Map, path: `/organizer/events/${id}/seatmap` },
-        { id: "promo-codes", label: "Mã giảm giá", icon: Tag, path: `/organizer/events/${id}/promo-codes` },
-        { id: "guest-list", label: "Khách mời", icon: Users, path: `/organizer/events/${id}/guest-list` },
-        { id: "attendees", label: "Khách tham dự", icon: UserCheck, path: `/organizer/events/${id}/attendees` },
-    ];
+    const { orgRole, isLoadingOrg } = useOutletContext();
+    const tabs = orgRole === "staff"
+        ? [
+            { id: "attendees", label: "Khách tham dự / Soát vé", icon: UserCheck, path: `/organizer/events/${id}/attendees` }
+        ]
+        : [
+            { id: "dashboard", label: "Thống kê", icon: LayoutDashboard, path: `/organizer/events/${id}/dashboard` },
+            { id: "edit", label: "Chỉnh sửa", icon: Edit2, path: `/organizer/events/${id}/edit` },
+            { id: "tickets", label: "Quản lý vé", icon: Ticket, path: `/organizer/events/${id}/tickets` },
+            { id: "seatmap", label: "Sơ đồ ghế", icon: Map, path: `/organizer/events/${id}/seatmap` },
+            { id: "promo-codes", label: "Mã giảm giá", icon: Tag, path: `/organizer/events/${id}/promo-codes` },
+            { id: "guest-list", label: "Khách mời", icon: Users, path: `/organizer/events/${id}/guest-list` },
+            { id: "attendees", label: "Khách tham dự", icon: UserCheck, path: `/organizer/events/${id}/attendees` },
+        ];
+
+    // Redirect staff if they try to access other tabs
+    useEffect(() => {
+        if (!isLoadingOrg && orgRole === "staff" && !location.pathname.includes("attendees")) {
+            navigate(`/organizer/events/${id}/attendees`, { replace: true });
+        }
+    }, [isLoadingOrg, orgRole, location.pathname, id, navigate]);
 
     // Check if current route is seatmap to remove padding/margins and make it full width if desired,
     // or just let it render naturally. Since Seatmap has its own dark background and h-screen,

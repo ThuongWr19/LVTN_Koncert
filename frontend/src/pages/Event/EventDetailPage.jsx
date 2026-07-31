@@ -73,11 +73,13 @@ const EventDetailPage = () => {
 
     const venueName = event.venue?.name || event.venueId?.name || "Chưa cập nhật";
     const venueAddress = event.venue?.address || event.venueId?.address || "Chưa có địa chỉ";
-    const isEventAvailable = ticketTypes.some((ticket) => ticket.quantity > 0);
-    const minPrice = ticketTypes.length > 0 ? Math.min(...ticketTypes.map((t) => t.price)) : 0;
-    const maxPrice = ticketTypes.length > 0 ? Math.max(...ticketTypes.map((t) => t.price)) : 0;
     const startDate = new Date(event.startDate);
     const endDate = new Date(event.endDate);
+    const now = new Date();
+    const isBeforeEvent = startDate > now;
+    const isEventAvailable = ticketTypes.some((ticket) => ticket.quantity > 0) && isBeforeEvent;
+    const minPrice = ticketTypes.length > 0 ? Math.min(...ticketTypes.map((t) => t.price)) : 0;
+    const maxPrice = ticketTypes.length > 0 ? Math.max(...ticketTypes.map((t) => t.price)) : 0;
 
     return (
         <div className="min-h-screen flex flex-col bg-[#F8FAFC] font-sans selection:bg-[#1F7A54] selection:text-white">
@@ -209,22 +211,28 @@ const EventDetailPage = () => {
                             )}
                         </div>
 
-                        <div className="w-full mt-8">
-                            <button
-                                onClick={handleGoToSeatingChart}
-                                disabled={!isEventAvailable}
-                                className="w-full bg-[#1F7A54] text-white py-4 rounded-2xl font-black text-lg shadow-[0_8px_30px_rgb(31,122,84,0.3)] hover:shadow-[0_8px_30px_rgb(31,122,84,0.5)] hover:bg-[#155A3E] hover:-translate-y-1 transition-all duration-300 disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none flex items-center justify-center gap-3"
-                            >
-                                <Ticket className="w-6 h-6" />
-                                {!isEventAvailable ? "Đã Hết Vé" : "Mua Vé Ngay"}
-                            </button>
-                            <div className="mt-8 flex justify-center opacity-40">
-                                <Barcode className="w-56 h-14 text-gray-900 stroke-1" />
+                        {isBeforeEvent ? (
+                            <div className="w-full mt-8">
+                                <button
+                                    onClick={handleGoToSeatingChart}
+                                    disabled={!isEventAvailable}
+                                    className="w-full bg-[#1F7A54] text-white py-4 rounded-2xl font-black text-lg shadow-[0_8px_30px_rgb(31,122,84,0.3)] hover:shadow-[0_8px_30px_rgb(31,122,84,0.5)] hover:bg-[#155A3E] hover:-translate-y-1 transition-all duration-300 disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none flex items-center justify-center gap-3"
+                                >
+                                    <Ticket className="w-6 h-6" />
+                                    {!isEventAvailable ? "Đã Hết Vé" : "Mua Vé Ngay"}
+                                </button>
+                                <div className="mt-8 flex justify-center opacity-40">
+                                    <Barcode className="w-56 h-14 text-gray-900 stroke-1" />
+                                </div>
+                                <p className="text-center text-[10px] text-gray-400 font-mono mt-2 uppercase tracking-widest">
+                                    {event._id.slice(-10)} • ADMIT ONE
+                                </p>
                             </div>
-                            <p className="text-center text-[10px] text-gray-400 font-mono mt-2 uppercase tracking-widest">
-                                {event._id.slice(-10)} • ADMIT ONE
-                            </p>
-                        </div>
+                        ) : (
+                            <div className="w-full mt-8 p-4 bg-gray-50 border border-gray-200 rounded-2xl text-center">
+                                <p className="text-gray-500 font-medium">Sự kiện đã hoặc đang diễn ra. Đã đóng tính năng mua vé.</p>
+                            </div>
+                        )}
                         
                         {/* Promo Codes Block */}
                         {publicPromoCodes.length > 0 && (

@@ -3,8 +3,9 @@ import { Order, ResaleOrder } from "../orders/order.model.js";
 import { Payment } from "./payment.model.js";
 import { OrderItem } from "../orders/orderItem.model.js";
 import { Ticket, TicketTransfer, TicketHistory } from "../tickets/ticket.model.js";
-import { TicketType } from "../events/event.model.js";
+import { TicketType, Event } from "../events/event.model.js";
 import { User, WalletTransaction } from "../users/user.model.js";
+import { Organization, OrgWalletTransaction } from "../organizers/organizer.model.js";
 import { AuditLog } from "../admin/admin.model.js";
 import QRCode from "qrcode";
 
@@ -196,6 +197,27 @@ export const sepayWebhook = async (req, res) => {
         });
     } else {
         await generateTicketsForOrder(order);
+
+        // Update Organizer's Wallet Balance
+        const event = await Event.findById(order.eventId);
+        if (event && event.organizerId) {
+            const netRevenue = order.finalAmount - (order.platformFee || 0);
+            
+            await Organization.findByIdAndUpdate(
+                event.organizerId,
+                { $inc: { walletBalance: netRevenue } }
+            );
+
+            await OrgWalletTransaction.create({
+                orgId: event.organizerId,
+                amount: netRevenue,
+                type: "ticket_sale",
+                status: "success",
+                description: `Doanh thu bán vé từ đơn hàng ${order.paymentCode || order._id}`,
+                referenceId: order._id,
+            });
+        }
+
         await AuditLog.create({
             actor_id: order.userId,
             action: "buy_ticket",

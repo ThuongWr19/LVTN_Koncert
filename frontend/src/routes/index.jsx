@@ -95,7 +95,7 @@ export default function AppRoutes() {
                     <Route path="audit-logs" element={<AuditLogsPage />} />
                     <Route path="platform-fees" element={<PlatformFeesPage />} />
                     <Route path="finance" element={<FinanceManagement />} />
-                    <Route path="seatmap/:venueId" element={<SeatmapDesigner />} />
+                    <Route path="venues/:venueId/seatmap" element={<SeatmapDesigner />} />
                 </Route>
             </Route>
 

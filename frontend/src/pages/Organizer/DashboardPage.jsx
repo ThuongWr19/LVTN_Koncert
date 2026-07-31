@@ -23,15 +23,21 @@ import {
     Bar
 } from "recharts";
 import { formatCurrency, formatDate } from "../../utils/formatters";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useOutletContext } from "react-router-dom";
 import organizerService from "../../services/organizerService";
 
 export default function DashboardPage() {
+    const { orgRole, isLoadingOrg } = useOutletContext();
     const [stats, setStats] = useState(null);
     const [loading, setLoading] = useState(true);
     const navigate = useNavigate();
 
     useEffect(() => {
+        if (!isLoadingOrg && orgRole === "staff") {
+            navigate("/organizer/events", { replace: true });
+            return;
+        }
+
         const fetchDashboardData = async () => {
             try {
                 const response = await organizerService.getDashboardStats();
@@ -45,8 +51,10 @@ export default function DashboardPage() {
             }
         };
 
-        fetchDashboardData();
-    }, []);
+        if (!isLoadingOrg && (orgRole === "owner" || orgRole === "manager")) {
+            fetchDashboardData();
+        }
+    }, [isLoadingOrg, orgRole, navigate]);
 
     if (loading) {
         return (
@@ -93,7 +101,6 @@ export default function DashboardPage() {
 
                 <div className="bg-white p-5 rounded-xl border border-gray-100 flex flex-col justify-between">
                     <div className="flex items-center gap-2 text-gray-500 mb-3">
-                        <CreditCard className="w-4 h-4" />
                         <span className="text-xs font-medium uppercase tracking-wider">Tổng thu (Gross)</span>
                     </div>
                     <p className="text-2xl font-semibold text-gray-900">
@@ -103,7 +110,6 @@ export default function DashboardPage() {
 
                 <div className="bg-white p-5 rounded-xl border border-gray-100 flex flex-col justify-between">
                     <div className="flex items-center gap-2 text-gray-500 mb-3">
-                        <Ticket className="w-4 h-4" />
                         <span className="text-xs font-medium uppercase tracking-wider">Vé đã bán</span>
                     </div>
                     <p className="text-2xl font-semibold text-gray-900">
@@ -113,7 +119,6 @@ export default function DashboardPage() {
 
                 <div className="bg-white p-5 rounded-xl border border-gray-100 flex flex-col justify-between">
                     <div className="flex items-center gap-2 text-gray-500 mb-3">
-                        <CheckCircle2 className="w-4 h-4" />
                         <span className="text-xs font-medium uppercase tracking-wider">Tỷ lệ Check-in</span>
                     </div>
                     <div className="flex items-end gap-2">
@@ -126,7 +131,6 @@ export default function DashboardPage() {
 
                 <div className="bg-white p-5 rounded-xl border border-gray-100 flex flex-col justify-between">
                     <div className="flex items-center gap-2 text-gray-500 mb-3">
-                        <Activity className="w-4 h-4" />
                         <span className="text-xs font-medium uppercase tracking-wider">SK Hoạt động</span>
                     </div>
                     <p className="text-2xl font-semibold text-gray-900">

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useSelector } from "react-redux";
-import { Search, UserPlus, Edit, Trash2, Mail, ShieldCheck, ChevronLeft, ChevronRight, CalendarPlus } from "lucide-react";
+import { useOutletContext } from "react-router-dom";
+import { Search, UserPlus, Edit, Trash2, Mail, ShieldCheck, ChevronLeft, ChevronRight, CalendarPlus, AlertCircle } from "lucide-react";
 import toast from "react-hot-toast";
 import organizerService from "../../services/organizerService";
 import eventService from "../../services/eventService";
@@ -9,8 +10,10 @@ import Input from "../../components/common/Input";
 import Modal from "../../components/common/Modal";
 import ConfirmModal from "../../components/common/ConfirmModal";
 import Select from "../../components/common/Select";
+import LoadingSpinner from "../../components/common/LoadingSpinner";
 
 const StaffPage = () => {
+	const { orgRole, isLoadingOrg } = useOutletContext();
 	const { user } = useSelector((state) => state.auth);
 	const [members, setMembers] = useState([]);
 	const [loading, setLoading] = useState(true);
@@ -59,9 +62,11 @@ const StaffPage = () => {
 	};
 
 	useEffect(() => {
-		Promise.resolve().then(() => fetchMembers());
-		fetchOrgEvents();
-	}, []);
+		if (!isLoadingOrg && (orgRole === "owner" || orgRole === "manager")) {
+			Promise.resolve().then(() => fetchMembers());
+			fetchOrgEvents();
+		}
+	}, [isLoadingOrg, orgRole]);
 
 	const handleInvite = async (e) => {
 		e.preventDefault();
@@ -163,6 +168,18 @@ const StaffPage = () => {
 	const currentMembers = filteredMembers.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
 	const currentUserRole = members.find(m => m.userId === (user?.userId || user?._id))?.role || "staff";
+
+	if (isLoadingOrg) return <LoadingSpinner />;
+
+	if (orgRole !== "owner" && orgRole !== "manager") {
+		return (
+			<div className="flex flex-col items-center justify-center h-full space-y-4 bg-gray-50">
+				<AlertCircle className="w-16 h-16 text-red-500" />
+				<h2 className="text-2xl font-bold text-gray-800">Không có quyền truy cập</h2>
+				<p className="text-gray-500">Chỉ Chủ sở hữu (Owner) hoặc Quản lý (Manager) mới được phép truy cập trang Quản lý Nhân sự.</p>
+			</div>
+		);
+	}
 
 	return (
 		<div className="p-6 max-w-7xl mx-auto">

@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import { User } from "../users/user.model.js";
-import { Organization, OrganizerMember, OrganizerRequest } from "../organizers/organizer.model.js";
+import { Organization, OrganizerMember, OrganizerRequest, OrgWalletTransaction } from "../organizers/organizer.model.js";
 import { AuditLog, Venue, SystemSetting, Category, PlatformFee } from "./admin.model.js";
 import {
     sendOrganizerApprovalEmail,
@@ -21,7 +21,7 @@ import { WalletTransaction } from "../users/user.model.js";
 export const getUserDetails = async (req, res) => {
     try {
         const { userId } = req.params;
-        
+
         const user = await User.findById(userId).select("-password_hash");
         if (!user) {
             return res.status(404).json({ success: false, message: "Người dùng không tồn tại" });
@@ -44,10 +44,10 @@ export const getUserDetails = async (req, res) => {
                 if (org) {
                     const events = await Event.find({ orgId: org._id });
                     stats.totalEvents = events.length;
-                    
+
                     const eventIds = events.map(e => e._id);
                     const completedOrders = await Order.find({ eventId: { $in: eventIds }, status: "completed" });
-                    
+
                     if (completedOrders.length > 0) {
                         const orderIds = completedOrders.map(o => o._id);
                         const itemsAgg = await mongoose.model("OrderItem").aggregate([
@@ -61,7 +61,7 @@ export const getUserDetails = async (req, res) => {
             }
         } else if (user.role === "customer") {
             const purchasesAgg = await Order.find({ userId: new mongoose.Types.ObjectId(userId), status: "completed" });
-            
+
             if (purchasesAgg.length > 0) {
                 const purchaseOrderIds = purchasesAgg.map(o => o._id);
                 const pItemsAgg = await mongoose.model("OrderItem").aggregate([
@@ -71,7 +71,7 @@ export const getUserDetails = async (req, res) => {
                 stats.totalTicketsBought = pItemsAgg.length > 0 ? pItemsAgg[0].totalTickets : 0;
                 stats.totalSpent = purchasesAgg.reduce((sum, o) => sum + (o.finalAmount || 0), 0);
             }
-            
+
             const completedTransfers = await mongoose.model("TicketTransfer").find({ fromUserId: userId, transferType: "resale", status: "completed" });
             if (completedTransfers.length > 0) {
                 const transferIds = completedTransfers.map(t => t._id);
@@ -100,7 +100,7 @@ export const getUserDetails = async (req, res) => {
         });
     } catch (error) {
         console.error("Error fetching user details:", error);
-        return res.status(500).json({  success: false, message: "Lỗi server:", error: error.message });
+        return res.status(500).json({ success: false, message: "Lỗi server:", error: error.message });
     }
 };
 
@@ -209,7 +209,7 @@ export const getDashboardStats = async (req, res) => {
         const totalGmv = (orderAgg[0]?.gmv || 0) + (resaleAgg[0]?.gmv || 0);
         const totalNetRevenue = (orderAgg[0]?.fee || 0) + (resaleAgg[0]?.fee || 0);
         const pendingPayout = totalGmv - totalNetRevenue;
-        
+
         const last6Months = [];
         for (let i = 5; i >= 0; i--) {
             const d = new Date();
@@ -601,16 +601,16 @@ export const toggleLockOrganization = async (req, res) => {
             },
             lock
                 ? {
-                      $set: {
-                          status: "locked",
-                          lockedBy: req.user.userId,
-                          lockedReason: `Tổ chức bị khóa: ${reason || "Vi phạm chính sách hệ thống"}`,
-                      },
-                  }
+                    $set: {
+                        status: "locked",
+                        lockedBy: req.user.userId,
+                        lockedReason: `Tổ chức bị khóa: ${reason || "Vi phạm chính sách hệ thống"}`,
+                    },
+                }
                 : {
-                      $set: { status: "published" },
-                      $unset: { lockedBy: "", lockedReason: "" },
-                  },
+                    $set: { status: "published" },
+                    $unset: { lockedBy: "", lockedReason: "" },
+                },
             { session }
         );
         const affectedEventsCount = updateResult.modifiedCount;
@@ -784,12 +784,12 @@ export const approveEvent = async (req, res) => {
             try {
                 const eventArtists = await EventArtist.find({ eventId: event._id });
                 const artistIds = eventArtists.map((ea) => ea.artistId);
-                
+
                 if (artistIds.length > 0) {
                     const follows = await FollowArtist.find({ artistId: { $in: artistIds } });
                     const uniqueUserIds = [...new Set(follows.map((f) => f.userId.toString()))];
 
-                    const notifyPromises = uniqueUserIds.map((userId) => 
+                    const notifyPromises = uniqueUserIds.map((userId) =>
                         createNotification(
                             userId,
                             "Sự kiện mới từ nghệ sĩ bạn yêu thích!",
@@ -801,7 +801,7 @@ export const approveEvent = async (req, res) => {
                     await Promise.all(notifyPromises);
 
                     const followers = await User.find({ _id: { $in: uniqueUserIds } }).select("email full_name");
-                    const emailPromises = followers.map((user) => 
+                    const emailPromises = followers.map((user) =>
                         sendFollowerNewEventEmail(user.email, user.full_name, event.name, event._id)
                     );
                     await Promise.allSettled(emailPromises);
@@ -1062,174 +1062,13 @@ export const toggleEventFeatured = async (req, res) => {
             .status(200)
             .json({ success: true, message: `Đã ${isFeatured ? "đánh dấu" : "bỏ đánh dấu"} sự kiện nổi bật` });
     } catch (error) {
-         res.status(500).json({ success: false, message: "Lỗi Server" });
+        res.status(500).json({ success: false, message: "Lỗi Server" });
     }
 };
 
 // ================= FINANCES =================
 
-// [GET] /api/admin/finances/withdrawals
-export const getWithdrawals = async (req, res) => {
-    try {
-        const { status, page = 1, limit = 10, search } = req.query;
-        let query = {};
 
-        if (status && status !== "all") {
-            query.status = status;
-        }
-
-        const skip = (page - 1) * limit;
-
-        // Tạm thời chưa tìm kiếm theo tên user được vì user là bảng liên kết, 
-        // ở mức đơn giản ta lấy tất cả và lọc ở Frontend hoặc viết query nâng cao. 
-        // Ở đây lấy tất cả.
-        const withdrawals = await WithdrawalRequest.find(query)
-            .populate("userId", "full_name email role")
-            .sort({ createdAt: -1 })
-            .skip(skip)
-            .limit(Number(limit));
-
-        const total = await WithdrawalRequest.countDocuments(query);
-
-        res.status(200).json({
-            success: true,
-            data: {
-                withdrawals,
-                totalPages: Math.ceil(total / limit),
-                currentPage: Number(page),
-                total
-            }
-        });
-    } catch (error) {
-        console.error("Lỗi lấy danh sách rút tiền:", error);
-        res.status(500).json({ success: false, message: "Lỗi Server" });
-    }
-};
-
-// [PUT] /api/admin/finances/withdrawals/:id/approve
-export const approveWithdrawal = async (req, res) => {
-    const session = await mongoose.startSession();
-    session.startTransaction();
-    try {
-        const { id } = req.params;
-        const withdrawal = await WithdrawalRequest.findById(id).session(session);
-
-        if (!withdrawal) {
-            await session.abortTransaction();
-            return res.status(404).json({ success: false, message: "Không tìm thấy yêu cầu rút tiền" });
-        }
-
-        if (withdrawal.status !== "pending") {
-            await session.abortTransaction();
-            return res.status(400).json({ success: false, message: "Yêu cầu này đã được xử lý" });
-        }
-
-        withdrawal.status = "approved";
-        await withdrawal.save({ session });
-
-        await WalletTransaction.updateMany(
-            { referenceId: id },
-            { $set: { status: "success" } }
-        ).session(session);
-
-        await AuditLog.create([{
-            actor_id: req.user.userId,
-            action: "approve_withdrawal",
-            target_id: id,
-            target_type: "WithdrawalRequest",
-            reason: "Duyệt yêu cầu rút tiền"
-        }], { session });
-
-        await session.commitTransaction();
-        res.status(200).json({ success: true, message: "Duyệt yêu cầu rút tiền thành công" });
-    } catch (error) {
-        await session.abortTransaction();
-        console.error("Lỗi duyệt yêu cầu rút tiền:", error);
-        res.status(500).json({ success: false, message: "Lỗi Server" });
-    } finally {
-        session.endSession();
-    }
-};
-
-// [PUT] /api/admin/finances/withdrawals/:id/reject
-export const rejectWithdrawal = async (req, res) => {
-    const session = await mongoose.startSession();
-    session.startTransaction();
-    try {
-        const { id } = req.params;
-        const { adminNote } = req.body;
-        const withdrawal = await WithdrawalRequest.findById(id).session(session);
-
-        if (!withdrawal) {
-            await session.abortTransaction();
-            return res.status(404).json({ success: false, message: "Không tìm thấy yêu cầu rút tiền" });
-        }
-
-        if (withdrawal.status !== "pending") {
-            await session.abortTransaction();
-            return res.status(400).json({ success: false, message: "Yêu cầu này đã được xử lý" });
-        }
-
-        withdrawal.status = "rejected";
-        withdrawal.adminNote = adminNote || "Bị từ chối bởi Admin";
-        await withdrawal.save({ session });
-
-        await WalletTransaction.updateMany(
-            { referenceId: id },
-            { $set: { status: "failed" } }
-        ).session(session);
-
-        // Hoàn tiền lại cho User
-        const user = await User.findById(withdrawal.userId).session(session);
-        if (user) {
-            user.walletBalance += withdrawal.amount;
-            await user.save({ session });
-        }
-
-        await AuditLog.create([{
-            actor_id: req.user.userId,
-            action: "reject_withdrawal",
-            target_id: id,
-            target_type: "WithdrawalRequest",
-            reason: `Từ chối rút tiền: ${withdrawal.adminNote}`
-        }], { session });
-
-        await session.commitTransaction();
-        res.status(200).json({ success: true, message: "Đã từ chối yêu cầu rút tiền và hoàn tiền cho người dùng" });
-    } catch (error) {
-        await session.abortTransaction();
-        console.error("Lỗi từ chối yêu cầu rút tiền:", error);
-        res.status(500).json({ success: false, message: "Lỗi Server" });
-    } finally {
-        session.endSession();
-    }
-};
-
-// [GET] /api/admin/finances/stats
-export const getFinanceStats = async (req, res) => {
-    try {
-        const pendingWithdrawals = await WithdrawalRequest.aggregate([
-            { $match: { status: "pending" } },
-            { $group: { _id: null, totalAmount: { $sum: "$amount" }, count: { $sum: 1 } } }
-        ]);
-
-        const approvedWithdrawals = await WithdrawalRequest.aggregate([
-            { $match: { status: "approved" } },
-            { $group: { _id: null, totalAmount: { $sum: "$amount" }, count: { $sum: 1 } } }
-        ]);
-
-        res.status(200).json({
-            success: true,
-            data: {
-                pending: pendingWithdrawals[0] || { totalAmount: 0, count: 0 },
-                approved: approvedWithdrawals[0] || { totalAmount: 0, count: 0 }
-            }
-        });
-    } catch (error) {
-        console.error("Lỗi lấy thống kê tài chính:", error);
-        res.status(500).json({ success: false, message: "Lỗi Server" });
-    }
-};
 
 // [GET] /api/admin/categories
 export const getCategories = async (req, res) => {
@@ -1687,5 +1526,237 @@ export const deletePlatformFee = async (req, res) => {
         if (session.inTransaction()) await session.abortTransaction();
         session.endSession();
         return res.status(500).json({ success: false, message: "Lỗi server:", error: error.message });
+    }
+};
+
+// [GET] /api/admin/finances/stats
+export const getFinanceStats = async (req, res) => {
+    try {
+        const orderAgg = await Order.aggregate([
+            { $match: { status: "completed" } },
+            { $group: { _id: null, gmv: { $sum: "$finalAmount" }, fee: { $sum: "$platformFee" } } }
+        ]);
+        const resaleAgg = await ResaleOrder.aggregate([
+            { $match: { status: "completed" } },
+            { $group: { _id: null, gmv: { $sum: "$amount" }, fee: { $sum: "$platformFee" } } }
+        ]);
+
+        const totalGmv = (orderAgg[0]?.gmv || 0) + (resaleAgg[0]?.gmv || 0);
+        const totalNetRevenue = (orderAgg[0]?.fee || 0) + (resaleAgg[0]?.fee || 0);
+
+        const pendingWithdrawals = await WithdrawalRequest.aggregate([
+            { $match: { status: "pending" } },
+            { $group: { _id: null, total: { $sum: "$amount" }, count: { $sum: 1 } } }
+        ]);
+
+        const approvedWithdrawals = await WithdrawalRequest.aggregate([
+            { $match: { status: "approved" } },
+            { $group: { _id: null, total: { $sum: "$amount" }, count: { $sum: 1 } } }
+        ]);
+
+        return res.status(200).json({
+            success: true,
+            data: {
+                totalGmv,
+                totalNetRevenue,
+                pending: {
+                    totalAmount: pendingWithdrawals[0]?.total || 0,
+                    count: pendingWithdrawals[0]?.count || 0
+                },
+                approved: {
+                    totalAmount: approvedWithdrawals[0]?.total || 0,
+                    count: approvedWithdrawals[0]?.count || 0
+                }
+            }
+        });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi máy chủ", error: error.message });
+    }
+};
+
+// [GET] /api/admin/finances/withdrawals
+export const getWithdrawals = async (req, res) => {
+    try {
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 10;
+        const status = req.query.status || "all";
+
+        const query = {};
+        if (status !== "all") query.status = status;
+
+        const withdrawals = await WithdrawalRequest.find(query)
+            .populate("userId", "fullname email")
+            .populate("orgId", "name email")
+            .sort({ createdAt: -1 })
+            .skip((page - 1) * limit)
+            .limit(limit);
+
+        const total = await WithdrawalRequest.countDocuments(query);
+
+        return res.status(200).json({
+            success: true,
+            data: {
+                withdrawals,
+                pagination: {
+                    page,
+                    limit,
+                    totalPages: Math.ceil(total / limit),
+                    total
+                }
+            }
+        });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi máy chủ", error: error.message });
+    }
+};
+
+// [PUT] /api/admin/finances/withdrawals/:id/approve
+export const approveWithdrawal = async (req, res) => {
+    const session = await mongoose.startSession();
+    session.startTransaction();
+    try {
+        const { id } = req.params;
+        const { adminNote } = req.body;
+        const proofImageUrl = req.file?.path;
+
+        if (!proofImageUrl) {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(400).json({ success: false, message: "Vui lòng tải lên ảnh chụp biên lai chuyển khoản thành công" });
+        }
+
+        const withdrawal = await WithdrawalRequest.findById(id).session(session);
+        if (!withdrawal) {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(404).json({ success: false, message: "Không tìm thấy yêu cầu rút tiền" });
+        }
+        if (withdrawal.status !== "pending") {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(400).json({ success: false, message: "Yêu cầu đã được xử lý trước đó" });
+        }
+
+        withdrawal.status = "approved";
+        withdrawal.adminNote = adminNote;
+        withdrawal.proofImageUrl = proofImageUrl;
+        await withdrawal.save({ session });
+
+        // Update OrgWalletTransaction or WalletTransaction to success
+        if (withdrawal.orgId) {
+            await OrgWalletTransaction.findOneAndUpdate(
+                { referenceId: withdrawal._id, type: "withdrawal" },
+                { status: "success", description: "Lệnh rút tiền đã được duyệt và chuyển khoản" },
+                { session }
+            );
+        } else if (withdrawal.userId) {
+            await WalletTransaction.findOneAndUpdate(
+                { referenceId: withdrawal._id, type: "withdrawal" },
+                { status: "success", description: "Lệnh rút tiền đã được duyệt và chuyển khoản" },
+                { session }
+            );
+        }
+
+        await AuditLog.create([{
+            actor_id: req.user.userId,
+            action: "approve_withdrawal",
+            target_type: "WithdrawalRequest",
+            target_id: withdrawal._id,
+            severity: "info",
+            reason: adminNote || "Đã chuyển khoản thành công"
+        }], { session });
+
+        await session.commitTransaction();
+        session.endSession();
+
+        return res.status(200).json({ success: true, message: "Đã duyệt và lưu biên lai chuyển khoản" });
+    } catch (error) {
+        await session.abortTransaction();
+        session.endSession();
+        return res.status(500).json({ success: false, message: "Lỗi máy chủ", error: error.message });
+    }
+};
+
+// [PUT] /api/admin/finances/withdrawals/:id/reject
+export const rejectWithdrawal = async (req, res) => {
+    const session = await mongoose.startSession();
+    session.startTransaction();
+    try {
+        const { id } = req.params;
+        const { adminNote } = req.body;
+
+        if (!adminNote) {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(400).json({ success: false, message: "Vui lòng nhập lý do từ chối" });
+        }
+
+        const withdrawal = await WithdrawalRequest.findById(id).session(session);
+        if (!withdrawal) {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(404).json({ success: false, message: "Không tìm thấy yêu cầu rút tiền" });
+        }
+        if (withdrawal.status !== "pending") {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(400).json({ success: false, message: "Yêu cầu đã được xử lý trước đó" });
+        }
+
+        withdrawal.status = "rejected";
+        withdrawal.adminNote = adminNote;
+        await withdrawal.save({ session });
+
+        // Refund money back to the wallet
+        if (withdrawal.orgId) {
+            await Organization.findByIdAndUpdate(withdrawal.orgId, { $inc: { walletBalance: withdrawal.amount } }, { session });
+            await OrgWalletTransaction.findOneAndUpdate(
+                { referenceId: withdrawal._id, type: "withdrawal" },
+                { status: "failed", description: `Bị từ chối: ${adminNote}` },
+                { session }
+            );
+            // Create a refund transaction
+            await OrgWalletTransaction.create([{
+                orgId: withdrawal.orgId,
+                amount: withdrawal.amount,
+                type: "refund",
+                status: "success",
+                referenceId: withdrawal._id,
+                description: "Hoàn tiền do lệnh rút bị từ chối"
+            }], { session });
+        } else if (withdrawal.userId) {
+            await User.findByIdAndUpdate(withdrawal.userId, { $inc: { walletBalance: withdrawal.amount } }, { session });
+            await WalletTransaction.findOneAndUpdate(
+                { referenceId: withdrawal._id, type: "withdrawal" },
+                { status: "failed", description: `Bị từ chối: ${adminNote}` },
+                { session }
+            );
+            await WalletTransaction.create([{
+                userId: withdrawal.userId,
+                amount: withdrawal.amount,
+                type: "refund",
+                status: "success",
+                referenceId: withdrawal._id,
+                description: "Hoàn tiền do lệnh rút bị từ chối"
+            }], { session });
+        }
+
+        await AuditLog.create([{
+            actor_id: req.user.userId,
+            action: "reject_withdrawal",
+            target_type: "WithdrawalRequest",
+            target_id: withdrawal._id,
+            severity: "warning",
+            reason: adminNote
+        }], { session });
+
+        await session.commitTransaction();
+        session.endSession();
+
+        return res.status(200).json({ success: true, message: "Đã từ chối lệnh rút tiền và hoàn tiền vào ví" });
+    } catch (error) {
+        await session.abortTransaction();
+        session.endSession();
+        return res.status(500).json({ success: false, message: "Lỗi máy chủ", error: error.message });
     }
 };

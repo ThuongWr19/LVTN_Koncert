@@ -22,6 +22,12 @@ const organizerService = {
     leaveOrganization: () => axiosInstance.delete("/organizers/my-org/leave"),
     getAssignedEvents: (userId) => axiosInstance.get(`/organizers/my-org/members/${userId}/events`),
     assignEventsToStaff: (userId, eventIds) => axiosInstance.put(`/organizers/my-org/members/${userId}/events`, { eventIds }),
+
+    // Wallet
+    getWalletInfo: (params) => axiosInstance.get("/organizers/my-org/wallet", { params }),
+    createWithdrawalRequest: (data) => axiosInstance.post("/organizers/my-org/wallet/withdraw", data),
+    updateBankInfo: (data) => axiosInstance.put("/organizers/my-org/wallet/bank-info", data),
+    getWithdrawalRequests: (params) => axiosInstance.get("/organizers/my-org/wallet/withdrawals", { params }),
 };
 
 export default organizerService;

@@ -17,6 +17,11 @@ const FinanceManagement = () => {
     const [activeTab, setActiveTab] = useState("pending");
     const [pagination, setPagination] = useState({ page: 1, limit: 10, totalPages: 1, total: 0 });
     
+    // Modal state for approve
+    const [showApproveModal, setShowApproveModal] = useState(false);
+    const [proofFile, setProofFile] = useState(null);
+    const [approveNote, setApproveNote] = useState("");
+
     // Modal state for rejection
     const [showRejectModal, setShowRejectModal] = useState(false);
     const [selectedRequest, setSelectedRequest] = useState(null);
@@ -71,18 +76,37 @@ const FinanceManagement = () => {
         setPagination(prev => ({ ...prev, page: 1 })); // reset page
     };
 
-    const handleApprove = async (id) => {
-        if (!window.confirm("Bạn đã chuyển khoản thành công cho người dùng này? Thao tác này sẽ duyệt yêu cầu.")) return;
+    const handleApproveClick = (req) => {
+        setSelectedRequest(req);
+        setProofFile(null);
+        setApproveNote("");
+        setShowApproveModal(true);
+    };
+
+    const confirmApprove = async () => {
+        if (!proofFile) {
+            return toast.warning("Vui lòng tải lên ảnh chụp biên lai chuyển khoản");
+        }
+        
         try {
             setIsProcessing(true);
-            const res = await adminService.approveWithdrawal(id);
+            toast.loading("Đang xử lý...", { id: "approveProcess" });
+            
+            const formData = new FormData();
+            formData.append("proofImage", proofFile);
+            if (approveNote) {
+                formData.append("adminNote", approveNote);
+            }
+
+            const res = await adminService.approveWithdrawal(selectedRequest._id, formData);
             if (res.success) {
-                toast.success("Duyệt yêu cầu thành công!");
+                toast.success("Duyệt yêu cầu thành công!", { id: "approveProcess" });
+                setShowApproveModal(false);
                 fetchWithdrawals(pagination.page, activeTab);
                 fetchStats();
             }
         } catch (error) {
-            toast.error(error.response?.data?.message || "Lỗi duyệt yêu cầu");
+            toast.error(error.response?.data?.message || "Lỗi duyệt yêu cầu", { id: "approveProcess" });
         } finally {
             setIsProcessing(false);
         }
@@ -101,15 +125,16 @@ const FinanceManagement = () => {
         }
         try {
             setIsProcessing(true);
+            toast.loading("Đang xử lý...", { id: "rejectProcess" });
             const res = await adminService.rejectWithdrawal(selectedRequest._id, rejectReason);
             if (res.success) {
-                toast.success("Đã từ chối và hoàn tiền thành công!");
+                toast.success("Đã từ chối và hoàn tiền thành công!", { id: "rejectProcess" });
                 setShowRejectModal(false);
                 fetchWithdrawals(pagination.page, activeTab);
                 fetchStats();
             }
         } catch (error) {
-            toast.error(error.response?.data?.message || "Lỗi từ chối yêu cầu");
+            toast.error(error.response?.data?.message || "Lỗi từ chối yêu cầu", { id: "rejectProcess" });
         } finally {
             setIsProcessing(false);
         }
@@ -150,9 +175,7 @@ const FinanceManagement = () => {
             {/* Stats Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 <div className="bg-white rounded-2xl p-6 border border-amber-100 shadow-sm shadow-amber-500/5 relative overflow-hidden">
-                    <div className="absolute top-0 right-0 p-4 opacity-10">
-                        <Clock className="w-24 h-24 text-amber-500" />
-                    </div>
+
                     <div className="relative z-10">
                         <h3 className="text-sm font-semibold text-amber-600 uppercase tracking-wider mb-2">Đang chờ duyệt</h3>
                         {statsLoading ? <div className="h-8 w-32 bg-gray-200 animate-pulse rounded"></div> : (
@@ -165,9 +188,7 @@ const FinanceManagement = () => {
                 </div>
                 
                 <div className="bg-white rounded-2xl p-6 border border-emerald-100 shadow-sm shadow-emerald-500/5 relative overflow-hidden">
-                    <div className="absolute top-0 right-0 p-4 opacity-10">
-                        <CheckCircle className="w-24 h-24 text-emerald-500" />
-                    </div>
+
                     <div className="relative z-10">
                         <h3 className="text-sm font-semibold text-emerald-600 uppercase tracking-wider mb-2">Đã thanh toán</h3>
                         {statsLoading ? <div className="h-8 w-32 bg-gray-200 animate-pulse rounded"></div> : (
@@ -186,7 +207,7 @@ const FinanceManagement = () => {
                     <p className="text-sm text-[#1F7A54]/80 leading-relaxed">
                         1. Kiểm tra yêu cầu rút tiền mới.<br/>
                         2. Sử dụng App ngân hàng để chuyển khoản thủ công cho tài khoản thụ hưởng tương ứng.<br/>
-                        3. Sau khi chuyển khoản thành công, nhấn "Duyệt" để hoàn tất quy trình.
+                        3. Sau khi chuyển khoản thành công, nhấn "Duyệt" và tải lên hóa đơn để hoàn tất quy trình.
                     </p>
                 </div>
             </div>
@@ -254,10 +275,17 @@ const FinanceManagement = () => {
                                         </td>
                                         <td className="px-6 py-4">
                                             <div className="flex flex-col">
-                                                <span className="font-semibold text-gray-900">{req.userId?.full_name || "N/A"}</span>
-                                                <span className="text-xs text-gray-500">{req.userId?.email}</span>
-                                                {req.userId?.role === "organizer" && (
+                                                <span className="font-semibold text-gray-900">
+                                                    {req.orgId?.name || req.userId?.full_name || "N/A"}
+                                                </span>
+                                                <span className="text-xs text-gray-500">
+                                                    {req.orgId?.email || req.userId?.email}
+                                                </span>
+                                                {req.orgId && (
                                                     <span className="mt-1 inline-flex w-fit items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-50 text-blue-600">Ban tổ chức</span>
+                                                )}
+                                                {!req.orgId && req.userId && (
+                                                    <span className="mt-1 inline-flex w-fit items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-gray-100 text-gray-600">Người dùng</span>
                                                 )}
                                             </div>
                                         </td>
@@ -276,13 +304,18 @@ const FinanceManagement = () => {
                                         </td>
                                         <td className="px-6 py-4 text-center">
                                             {renderStatusBadge(req.status)}
+                                            {req.status === "approved" && req.proofImageUrl && (
+                                                <a href={req.proofImageUrl} target="_blank" rel="noreferrer" className="block mt-2 text-xs text-blue-600 hover:underline">
+                                                    Xem biên lai
+                                                </a>
+                                            )}
                                         </td>
                                         <td className="px-6 py-4 text-right">
                                             {req.status === "pending" && (
                                                 <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                                                     <button 
                                                         disabled={isProcessing}
-                                                        onClick={() => handleApprove(req._id)}
+                                                        onClick={() => handleApproveClick(req)}
                                                         className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors"
                                                     >
                                                         Duyệt
@@ -316,47 +349,114 @@ const FinanceManagement = () => {
                 )}
             </div>
 
-            {/* Modal Từ chối */}
-            {showRejectModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/50 backdrop-blur-sm animate-fade-in">
-                    <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden" onClick={(e) => e.stopPropagation()}>
-                        <div className="p-6 border-b border-gray-100 flex items-center justify-between">
-                            <h3 className="text-lg font-bold text-gray-900">Từ chối rút tiền</h3>
-                            <button onClick={() => setShowRejectModal(false)} className="text-gray-400 hover:text-gray-600">
+            {/* Modal Duyệt */}
+            {showApproveModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in">
+                    <div className="bg-white rounded-2xl w-full max-w-md overflow-hidden shadow-2xl animate-scale-in">
+                        <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                            <h3 className="text-lg font-bold text-gray-900">Duyệt lệnh rút tiền</h3>
+                            <button 
+                                onClick={() => setShowApproveModal(false)}
+                                className="text-gray-400 hover:text-gray-600 transition-colors"
+                            >
                                 <XCircle className="w-6 h-6" />
                             </button>
                         </div>
                         <div className="p-6 space-y-4">
-                            <div className="bg-amber-50 p-4 rounded-xl border border-amber-100 flex gap-3">
-                                <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
-                                <div className="text-sm text-amber-800">
-                                    <p className="font-semibold mb-1">Lưu ý quan trọng</p>
-                                    Khi từ chối, số tiền <strong>{formatCurrency(selectedRequest?.amount)}</strong> sẽ được <strong>hoàn trả tự động</strong> vào số dư ví của tài khoản người dùng trên hệ thống.
-                                </div>
+                            <div className="bg-emerald-50 text-emerald-800 p-3 rounded-lg text-sm flex gap-2">
+                                <AlertCircle className="w-5 h-5 flex-shrink-0" />
+                                <p>Vui lòng chuyển khoản số tiền <strong>{formatCurrency(selectedRequest?.amount)}</strong> đến tài khoản của người dùng trước khi duyệt.</p>
                             </div>
+                            
                             <div>
-                                <label className="block text-sm font-semibold text-gray-700 mb-2">Lý do từ chối (bắt buộc)</label>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Ảnh biên lai (Bắt buộc) *</label>
+                                <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-lg">
+                                    <div className="space-y-1 text-center">
+                                        <svg className="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48" aria-hidden="true">
+                                            <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                                        </svg>
+                                        <div className="flex text-sm text-gray-600 justify-center">
+                                            <label htmlFor="file-upload" className="relative cursor-pointer bg-white rounded-md font-medium text-[#1F7A54] hover:text-[#186042] focus-within:outline-none">
+                                                <span>Tải ảnh lên</span>
+                                                <input id="file-upload" name="file-upload" type="file" className="sr-only" accept="image/*" onChange={(e) => setProofFile(e.target.files[0])} />
+                                            </label>
+                                        </div>
+                                        <p className="text-xs text-gray-500">PNG, JPG, GIF up to 10MB</p>
+                                    </div>
+                                </div>
+                                {proofFile && <p className="mt-2 text-sm text-green-600 font-medium break-all">Đã chọn: {proofFile.name}</p>}
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Ghi chú (Tuỳ chọn)</label>
                                 <textarea 
-                                    className="w-full border border-gray-200 rounded-xl p-3 focus:ring-2 focus:ring-red-500/20 focus:border-red-500 outline-none transition-all resize-none h-24 text-sm"
-                                    placeholder="Ví dụ: Sai thông tin tài khoản ngân hàng..."
-                                    value={rejectReason}
-                                    onChange={(e) => setRejectReason(e.target.value)}
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1F7A54] outline-none resize-none"
+                                    rows="2"
+                                    placeholder="Nội dung chuyển khoản..."
+                                    value={approveNote}
+                                    onChange={(e) => setApproveNote(e.target.value)}
                                 ></textarea>
                             </div>
                         </div>
-                        <div className="p-4 bg-gray-50 flex justify-end gap-3 border-t border-gray-100">
+                        <div className="px-6 py-4 bg-gray-50 flex justify-end gap-3 rounded-b-2xl">
+                            <button 
+                                onClick={() => setShowApproveModal(false)}
+                                className="px-4 py-2 text-gray-600 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors font-medium"
+                            >
+                                Hủy
+                            </button>
+                            <button 
+                                onClick={confirmApprove}
+                                disabled={isProcessing}
+                                className="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors font-medium disabled:opacity-50"
+                            >
+                                {isProcessing ? "Đang xử lý..." : "Xác nhận đã chuyển khoản"}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Modal Từ chối */}
+            {showRejectModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in">
+                    <div className="bg-white rounded-2xl w-full max-w-md overflow-hidden shadow-2xl animate-scale-in">
+                        <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                            <h3 className="text-lg font-bold text-gray-900">Từ chối lệnh rút tiền</h3>
                             <button 
                                 onClick={() => setShowRejectModal(false)}
-                                className="px-4 py-2 font-medium text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+                                className="text-gray-400 hover:text-gray-600 transition-colors"
+                            >
+                                <XCircle className="w-6 h-6" />
+                            </button>
+                        </div>
+                        <div className="p-6">
+                            <div className="bg-red-50 text-red-800 p-3 rounded-lg text-sm mb-4">
+                                Tiền sẽ được tự động hoàn lại vào ví của người dùng sau khi bạn từ chối.
+                            </div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">Lý do từ chối *</label>
+                            <textarea 
+                                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none resize-none transition-shadow"
+                                rows="3"
+                                placeholder="Ví dụ: Thông tin tài khoản không hợp lệ..."
+                                value={rejectReason}
+                                onChange={(e) => setRejectReason(e.target.value)}
+                                autoFocus
+                            ></textarea>
+                        </div>
+                        <div className="px-6 py-4 bg-gray-50 flex justify-end gap-3 rounded-b-2xl">
+                            <button 
+                                onClick={() => setShowRejectModal(false)}
+                                className="px-4 py-2 text-gray-600 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors font-medium"
                             >
                                 Hủy
                             </button>
                             <button 
                                 onClick={confirmReject}
-                                disabled={isProcessing || !rejectReason.trim()}
-                                className="px-4 py-2 font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors shadow-sm disabled:opacity-50"
+                                disabled={isProcessing}
+                                className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium disabled:opacity-50"
                             >
-                                Xác nhận Từ chối
+                                {isProcessing ? "Đang xử lý..." : "Xác nhận từ chối"}
                             </button>
                         </div>
                     </div>

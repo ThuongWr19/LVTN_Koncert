@@ -64,6 +64,7 @@ export const getMyOrgInfo = async (req, res) => {
 				logoUrl: organization.logoUrl,
 				status: organization.status,
 				bankAccount: organization.bankAccountInfo,
+				role: req.organizer.role,
 			},
 		});
 	} catch (error) {
