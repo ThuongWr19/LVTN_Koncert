@@ -284,7 +284,7 @@ export const createOrder = async (req, res) => {
                         rowString += isOccupied ? "1" : "0";
                     }
 
-                    if (rowString.includes("101")) {
+                    if (rowString.includes("101") || rowString.startsWith("01") || rowString.endsWith("10")) {
                         throw new Error(
                             `Vị trí ghế bạn chọn tạo ra 1 ghế trống lẻ loi. Vui lòng không để trống 1 ghế.`,
                         );

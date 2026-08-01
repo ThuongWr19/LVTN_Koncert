@@ -386,43 +386,40 @@ const SeatingChartPage = () => {
     const totalSelectedTickets = selectedSeats.length + Object.values(standingTickets).reduce((a, b) => a + b, 0);
 
     const hasOrphanSeats = useMemo(() => {
+        const affectedRows = {};
         for (const seat of selectedSeats) {
-            const { blockId, row, col } = seat;
-            const r = parseInt(row, 10);
-            const c = parseInt(col, 10);
+            affectedRows[`${seat.blockId}_${seat.row}`] = true;
+        }
+
+        for (const key of Object.keys(affectedRows)) {
+            const [blockId, rowStr] = key.split("_");
+            const r = parseInt(rowStr, 10);
 
             const block = seatingLayout?.blocks?.find((b) => b.id === blockId);
             if (!block) continue;
 
-            const isAvailable = (checkR, checkC) => {
-                const sData = block.seats[`${checkR}_${checkC}`];
-                if (!sData || sData.status !== "active" || !sData.zoneId) return false;
+            let rowString = "";
+            for (let c = 0; c < block.cols; c++) {
+                const seatData = block.seats[`${r}_${c}`];
+                if (!seatData || seatData.status !== "active" || !seatData.zoneId) {
+                    continue;
+                }
 
-                const isSelected = selectedSeats.some(
-                    (s) => s.blockId === blockId && parseInt(s.row, 10) === checkR && parseInt(s.col, 10) === checkC,
-                );
-                if (isSelected) return false;
+                const checkSeatId = `${blockId}_${r}_${c}`;
+                const isSelected = selectedSeats.some((s) => s.seatId === checkSeatId);
 
-                const checkSeatId = `${blockId}_${checkR}_${checkC}`;
                 const dbSeat = dbSeats[checkSeatId];
-                if (!dbSeat) return false;
+                const isOccupiedDb = dbSeat && dbSeat.status !== "available";
 
-                const seatStatus = dbSeat.status || "available";
-                if (seatStatus !== "available") return false;
-
-                return true;
-            };
-
-            if (isAvailable(r, c - 1)) {
-                if (!isAvailable(r, c - 2)) {
-                    return true;
+                if (isSelected || isOccupiedDb) {
+                    rowString += "1";
+                } else {
+                    rowString += "0";
                 }
             }
 
-            if (isAvailable(r, c + 1)) {
-                if (!isAvailable(r, c + 2)) {
-                    return true;
-                }
+            if (rowString.includes("101") || rowString.startsWith("01") || rowString.endsWith("10")) {
+                return true;
             }
         }
         return false;

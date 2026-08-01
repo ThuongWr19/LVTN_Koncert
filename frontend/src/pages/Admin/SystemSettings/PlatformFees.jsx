@@ -8,9 +8,9 @@ import ConfirmModal from "../../../components/common/ConfirmModal";
 const PlatformFeesPage = () => {
     const [rules, setRules] = useState([]);
 
-    const [feeType, setFeeType] = useState("PERCENTAGE"); // PERCENTAGE or FIXED
+    const [feeType, setFeeType] = useState("PERCENTAGE"); 
     const [feeValue, setFeeValue] = useState("");
-    const [applyTo, setApplyTo] = useState("ALL"); // ALL, ORGANIZER, EVENT
+    const [applyTo, setApplyTo] = useState("ALL"); 
     const [targetId, setTargetId] = useState("");
     const [confirmDelete, setConfirmDelete] = useState({ isOpen: false, id: null });
     const [isModalOpen, setIsModalOpen] = useState(false);
