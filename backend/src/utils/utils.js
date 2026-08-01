@@ -617,3 +617,81 @@ export const sendEventCancellationStatusEmail = async (to, full_name, eventName,
 		console.error("Lỗi gửi mail cancellation status sự kiện:", error);
 	}
 };
+
+export const sendOrderConfirmationEmail = async (email, order, tickets, event) => {
+	try {
+		const attachments = tickets.map((ticket) => {
+			const base64Data = ticket.qrCodeUrl.replace(/^data:image\/\w+;base64,/, "");
+			return {
+				filename: `ticket-${ticket.ticketCode}.png`,
+				content: base64Data,
+				encoding: "base64",
+				cid: `qr-${ticket.ticketCode}`
+			};
+		});
+
+		const formattedDate = new Date(order.createdAt).toLocaleString("vi-VN");
+		const totalAmount = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(order.totalAmount);
+		
+		let ticketsHtml = "";
+		tickets.forEach((ticket) => {
+			ticketsHtml += `
+				<div style="border: 1px dashed #ccc; padding: 15px; margin-bottom: 15px; border-radius: 8px; background-color: #f9fafb;">
+					<table style="width: 100%;">
+						<tr>
+							<td style="width: 70%;">
+								<h4 style="margin: 0 0 10px 0; color: #1F7A54;">Mã vé: ${ticket.ticketCode}</h4>
+								<p style="margin: 5px 0;"><strong>Vị trí:</strong> ${ticket.seat || "Tự do"}</p>
+								<p style="margin: 5px 0;"><strong>Giá vé:</strong> ${new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(ticket.purchasePrice)}</p>
+							</td>
+							<td style="width: 30%; text-align: right;">
+								<img src="cid:qr-${ticket.ticketCode}" alt="QR Code" style="width: 100px; height: 100px; border-radius: 4px;" />
+							</td>
+						</tr>
+					</table>
+				</div>
+			`;
+		});
+
+		const html = `
+			<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
+				<h2 style="color: #1F7A54; text-align: center;">Xác nhận đặt vé thành công!</h2>
+				<p>Xin chào,</p>
+				<p>Cảm ơn bạn đã đặt vé qua <strong>Koncert</strong>. Dưới đây là thông tin đơn hàng và vé điện tử của bạn:</p>
+				
+				<div style="background-color: #f3f4f6; padding: 15px; border-radius: 8px; margin: 20px 0;">
+					<h3 style="margin-top: 0; color: #374151;">Hóa đơn điện tử</h3>
+					<table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+						<tr><td style="padding: 5px 0;"><strong>Sự kiện:</strong></td><td style="text-align: right;">${event.title}</td></tr>
+						<tr><td style="padding: 5px 0;"><strong>Mã đơn hàng:</strong></td><td style="text-align: right;">${order._id}</td></tr>
+						<tr><td style="padding: 5px 0;"><strong>Ngày đặt:</strong></td><td style="text-align: right;">${formattedDate}</td></tr>
+						<tr><td style="padding: 5px 0;"><strong>Số lượng vé:</strong></td><td style="text-align: right;">${tickets.length}</td></tr>
+						<tr><td style="padding: 5px 0;"><strong>Phương thức:</strong></td><td style="text-align: right;">${order.paymentMethod}</td></tr>
+						<tr><td colspan="2"><hr style="border: 0; border-top: 1px solid #ddd; margin: 10px 0;" /></td></tr>
+						<tr>
+							<td style="padding: 5px 0; font-size: 16px;"><strong>Tổng thanh toán:</strong></td>
+							<td style="text-align: right; font-size: 16px; color: #1F7A54;"><strong>${totalAmount}</strong></td>
+						</tr>
+					</table>
+				</div>
+
+				<h3 style="color: #374151; border-bottom: 2px solid #1F7A54; padding-bottom: 5px; display: inline-block;">Vé điện tử của bạn</h3>
+				${ticketsHtml}
+
+				<p style="margin-top: 20px;">Vui lòng xuất trình mã QR tại sự kiện để được kiểm soát viên quét vé vào cổng.</p>
+				<hr style="margin-top: 30px; border: 0; border-top: 1px solid #eee;" />
+				<p style="color: #666; font-size: 12px; text-align: center;">Koncert - Nền tảng kiến tạo sự kiện trực tuyến</p>
+			</div>
+		`;
+
+		await transporter.sendMail({
+			from: `"Koncert" <${process.env.EMAIL_USER}>`,
+			to: email,
+			subject: `[Koncert] Xác nhận đơn hàng & Vé điện tử - ${event.title}`,
+			html,
+			attachments,
+		});
+	} catch (error) {
+		console.error("Lỗi gửi mail xác nhận vé:", error);
+	}
+};

@@ -9,6 +9,7 @@ import { Organization, OrgWalletTransaction } from "../organizers/organizer.mode
 import { AuditLog } from "../admin/admin.model.js";
 import { Notification } from "../notifications/notification.model.js";
 import QRCode from "qrcode";
+import { sendOrderConfirmationEmail } from "../../utils/utils.js";
 
 const SECRET_KEY = process.env.SEPAY_WEBHOOK_SECRET;
 
@@ -84,6 +85,17 @@ const generateTicketsForOrder = async (order) => {
 
     if (global.io) {
         global.io.emit("force_refresh_seats", { eventId: order.eventId });
+    }
+
+    try {
+        const user = await User.findById(order.userId);
+        const event = await Event.findById(order.eventId);
+        const tickets = await Ticket.find({ orderItemId: { $in: order.items.map(i => i._id) } });
+        if (user && event && tickets.length > 0) {
+            await sendOrderConfirmationEmail(user.email, order, tickets, event);
+        }
+    } catch (err) {
+        console.error("Lỗi gửi email xác nhận:", err);
     }
 };
 
