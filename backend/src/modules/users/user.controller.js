@@ -263,7 +263,7 @@ export const addEventReview = async (req, res) => {
 		if (!event) {
 			return res.status(404).json({ success: false, message: "Sự kiện không tồn tại." });
 		}
-		
+
 		const now = new Date();
 		if (new Date(event.endDate) > now && event.status !== "completed") {
 			return res.status(400).json({ success: false, message: "Chỉ có thể đánh giá sau khi sự kiện đã kết thúc." });
@@ -294,16 +294,16 @@ export const getMyEventReview = async (req, res) => {
 	try {
 		const { eventId } = req.params;
 		const userId = req.user.userId;
-		
+
 
 		const existingReview = await Review.findOne({ eventId, userId });
-		
+
 		const event = await Event.findById(eventId);
 		const now = new Date();
 		const isCompleted = event && (new Date(event.endDate) <= now || event.status === "completed");
-		
+
 		const hasTicket = await Ticket.findOne({ eventId, userId, status: { $in: ["active", "checked_in"] } });
-		
+
 		let canReview = true;
 		let reason = "";
 		if (!isCompleted) {
@@ -313,7 +313,7 @@ export const getMyEventReview = async (req, res) => {
 			canReview = false;
 			reason = "Bạn cần mua vé (và chưa chuyển nhượng cho người khác) để có thể đánh giá sự kiện này.";
 		}
-		
+
 		return res.status(200).json({ success: true, data: existingReview, canReview, reason });
 	} catch (error) {
 		return res.status(500).json({ success: false, message: error.message });
@@ -375,7 +375,7 @@ export const requestWithdrawal = async (req, res) => {
 			return res.status(400).json({ success: false, message: "Số dư ví không đủ" });
 		}
 
-		
+
 		user.walletBalance -= amount;
 		await user.save();
 
