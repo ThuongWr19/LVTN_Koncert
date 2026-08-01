@@ -1,3 +1,5 @@
+import defaultAvatarImg from '../assets/images/user-avatar.png';
+
 export const USER_ROLES = {
     CUSTOMER: "customer",
     ORGANIZER: "organizer",
@@ -29,6 +31,6 @@ export const ORGANIZATION_STATUS = {
     LOCKED: "locked",
 };
 
-export const DEFAULT_AVATAR = "/src/assets/images/user-avatar.png";
+export const DEFAULT_AVATAR = defaultAvatarImg;
 export const DEFAULT_EVENT_BANNER = "/src/assets/images/default-banner.jpg";
 export const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
