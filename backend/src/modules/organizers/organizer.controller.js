@@ -61,6 +61,9 @@ export const getMyOrgInfo = async (req, res) => {
 				name: organization.name,
 				taxCode: organization.taxCode,
 				address: organization.address,
+				email: organization.email,
+				phone: organization.phone,
+				description: organization.description,
 				logoUrl: organization.logoUrl,
 				status: organization.status,
 				bankAccount: organization.bankAccountInfo,
@@ -76,12 +79,16 @@ export const getMyOrgInfo = async (req, res) => {
 export const updateMyOrganization = async (req, res) => {
 	try {
 		const { orgId } = req.organizer;
-		const { name, address } = req.body;
+		const { name, address, email, phone, description, taxCode } = req.body;
 		const org = await Organization.findById(orgId);
 		if (!org) return res.status(400).json({ success: false, message: "Tổ chức không tồn tại." });
 
-		if (name) org.name = name;
-		if (address) org.address = address;
+		if (name !== undefined) org.name = name;
+		if (address !== undefined) org.address = address;
+		if (email !== undefined) org.email = email;
+		if (phone !== undefined) org.phone = phone;
+		if (description !== undefined) org.description = description;
+		if (taxCode !== undefined) org.taxCode = taxCode;
 
 		if (req.file) {
 			const cloudinaryUrl = req.file.path || req.file.secure_url || req.file.url;

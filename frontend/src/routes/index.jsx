@@ -27,6 +27,7 @@ import OrgDashboardPage from "../pages/Organizer/DashboardPage";
 import EventsPage from "../pages/Organizer/EventsPage";
 import StaffPage from "../pages/Organizer/StaffPage";
 import FinancePage from "../pages/Organizer/FinancePage";
+import OrganizerProfilePage from "../pages/Organizer/OrganizerProfilePage.jsx";
 import NotFound from "../pages/NotFound/NotFound";
 import EventFormPage from "../pages/Organizer/EventFormPage.jsx";
 import EventTicketsPage from "../pages/Organizer/EventTicketsPage.jsx";
@@ -119,6 +120,7 @@ export default function AppRoutes() {
                     </Route>
                     <Route path="staff" element={<StaffPage />} />
                     <Route path="finance" element={<FinancePage />} />
+                    <Route path="profile" element={<OrganizerProfilePage />} />
                 </Route>
             </Route>
 
