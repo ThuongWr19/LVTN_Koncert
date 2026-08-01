@@ -21,8 +21,36 @@ export default function EventScannerPage() {
     const [scanResult, setScanResult] = useState(null);
     const [scanMessage, setScanMessage] = useState("");
     const [ticketData, setTicketData] = useState(null);
-    const [recentScans, setRecentScans] = useState([]);
+    const [recentScans, setRecentScans] = useState(() => {
+        try {
+            const saved = localStorage.getItem(`event_scanner_history_${eventId}`);
+            if (saved) {
+                const parsed = JSON.parse(saved);
+                return parsed.map(item => ({
+                    ...item,
+                    time: new Date(item.time)
+                }));
+            }
+        } catch (error) {
+            console.error("Lỗi đọc lịch sử quét:", error);
+        }
+        return [];
+    });
     const [showHistory, setShowHistory] = useState(false);
+
+    useEffect(() => {
+        try {
+            localStorage.setItem(`event_scanner_history_${eventId}`, JSON.stringify(recentScans));
+        } catch (error) {
+            console.error("Lỗi lưu lịch sử quét:", error);
+        }
+    }, [recentScans, eventId]);
+
+    const closeScanResult = () => {
+        setScanResult(null);
+        setScanMessage("");
+        setTicketData(null);
+    };
 
     const scannerRef = useRef(null);
 
@@ -258,13 +286,26 @@ export default function EventScannerPage() {
                     <div id="qr-reader" className="w-full h-full object-cover" style={{ border: 'none' }}></div>
 
                     {scanResult && (
-                        <div className="absolute inset-0 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm z-20 animate-fade-in">
-                            <div className={`w-full max-w-sm rounded-2xl p-6 text-center shadow-2xl transition-all transform scale-100 ${
-                                scanResult === "success" ? "bg-green-500 text-white shadow-[0_0_40px_rgba(34,197,94,0.4)]" :
-                                "bg-red-500 text-white shadow-[0_0_40px_rgba(239,68,68,0.4)]"
-                            }`}>
-                                {scanResult === "success" && <CheckCircle2 className="w-16 h-16 mx-auto mb-2" />}
-                                {scanResult === "error" && <XCircle className="w-16 h-16 mx-auto mb-2" />}
+                        <div 
+                            className="absolute inset-0 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm z-20 animate-fade-in"
+                            onClick={closeScanResult}
+                        >
+                            <div 
+                                className={`w-full max-w-sm rounded-2xl p-6 text-center shadow-2xl transition-all transform scale-100 relative ${
+                                    scanResult === "success" ? "bg-green-500 text-white shadow-[0_0_40px_rgba(34,197,94,0.4)]" :
+                                    "bg-red-500 text-white shadow-[0_0_40px_rgba(239,68,68,0.4)]"
+                                }`}
+                                onClick={(e) => e.stopPropagation()}
+                            >
+                                <button 
+                                    onClick={closeScanResult}
+                                    className="absolute top-4 right-4 bg-black/20 hover:bg-black/40 rounded-full p-1 transition-colors"
+                                >
+                                    <XCircle className="w-6 h-6 text-white" />
+                                </button>
+                                
+                                {scanResult === "success" && <CheckCircle2 className="w-16 h-16 mx-auto mb-2 mt-4" />}
+                                {scanResult === "error" && <XCircle className="w-16 h-16 mx-auto mb-2 mt-4" />}
 
                                 <h2 className="text-2xl font-bold font-montserrat tracking-wide mb-2 uppercase">
                                     {scanMessage}
@@ -287,6 +328,13 @@ export default function EventScannerPage() {
                                         </div>
                                     </div>
                                 )}
+
+                                <button
+                                    onClick={closeScanResult}
+                                    className="mt-6 w-full bg-black/20 hover:bg-black/40 text-white font-bold py-3 px-4 rounded-xl transition-colors"
+                                >
+                                    Tiếp tục quét
+                                </button>
                             </div>
                         </div>
                     )}
