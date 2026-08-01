@@ -28,6 +28,8 @@ const orderSchema = new mongoose.Schema(
     { timestamps: true },
 );
 
+orderSchema.index({ status: 1, createdAt: 1 });
+
 orderSchema.pre("save", async function () {
     if (this.paymentMethod === "sepay" && !this.paymentCode) {
         const timestamp = Date.now();
@@ -69,6 +71,8 @@ resaleOrderSchema.pre("save", async function () {
         this.paymentCode = `REKNC${this._id.toString().slice(-6).toUpperCase()}${timestamp}${random}`;
     }
 });
+
+resaleOrderSchema.index({ status: 1, createdAt: 1 });
 
 export const Order = mongoose.model("Order", orderSchema);
 export const ResaleOrder = mongoose.model("ResaleOrder", resaleOrderSchema);

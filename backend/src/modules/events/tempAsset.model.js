@@ -18,4 +18,6 @@ const tempAssetSchema = new mongoose.Schema(
     { timestamps: true }
 );
 
+tempAssetSchema.index({ createdAt: 1 });
+
 export const TempAsset = mongoose.model("TempAsset", tempAssetSchema);

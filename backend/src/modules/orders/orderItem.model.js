@@ -10,4 +10,6 @@ const orderItemSchema = new mongoose.Schema({
     createdAt: { type: Date, default: Date.now },
 });
 
+orderItemSchema.index({ orderId: 1 });
+
 export const OrderItem = mongoose.model("OrderItem", orderItemSchema);

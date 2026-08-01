@@ -76,6 +76,8 @@ const ticketTransferSchema = new mongoose.Schema({
 });
 
 ticketTransferSchema.index({ status: 1, createdAt: 1 });
+ticketTransferSchema.index({ status: 1, lockedUntil: 1, transferType: 1 });
+ticketTransferSchema.index({ status: 1, expiresAt: 1, transferType: 1 });
 
 const ticketHistorySchema = new mongoose.Schema({
     ticketId: {

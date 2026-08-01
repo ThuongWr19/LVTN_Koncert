@@ -101,6 +101,8 @@ const seatSchema = new mongoose.Schema({
     heldExpiresAt: Date,
 });
 
+seatSchema.index({ status: 1, heldExpiresAt: 1 });
+
 const guestListSchema = new mongoose.Schema({
     eventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event", required: true },
     ticketTypeId: { type: mongoose.Schema.Types.ObjectId, ref: "TicketType", required: true },
