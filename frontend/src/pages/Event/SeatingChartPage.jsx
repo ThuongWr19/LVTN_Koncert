@@ -278,7 +278,7 @@ const SeatingChartPage = () => {
     const handleSeatClick = (seatId, blockId, r, c) => {
         if (!isAuthenticated) {
             toast.error("Vui lòng đăng nhập để chọn ghế!");
-            navigate("/login", { state: { from: location.pathname } });
+            navigate("/signin", { state: { from: location.pathname } });
             return;
         }
 
