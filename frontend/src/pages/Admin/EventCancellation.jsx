@@ -40,10 +40,12 @@ const EventCancellationPage = () => {
         fetchRequests();
     }, []);
 
-    const filteredRequests = requests.filter(req => 
-        req.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-        req.orgId?.name?.toLowerCase().includes(searchTerm.toLowerCase())
-    );
+    const filteredRequests = requests.filter(req => {
+        const eventName = req.eventId?.name || "";
+        const orgName = req.eventId?.orgId?.name || "";
+        return eventName.toLowerCase().includes(searchTerm.toLowerCase()) || 
+               orgName.toLowerCase().includes(searchTerm.toLowerCase());
+    });
 
     const paginatedRequests = filteredRequests.slice(
         (currentPage - 1) * ITEMS_PER_PAGE,
@@ -82,7 +84,7 @@ const EventCancellationPage = () => {
         
         try {
             setActionLoading(true);
-            const res = await adminService.rejectEventCancellation(selectedEvent._id, rejectReason);
+            const res = await adminService.rejectEventCancellation(selectedEvent.eventId?._id, rejectReason);
             if (res.success) {
                 toast.success("Đã từ chối yêu cầu hủy sự kiện");
                 setRejectModalOpen(false);
@@ -153,20 +155,20 @@ const EventCancellationPage = () => {
                                     </td>
                                 </tr>
                             ) : (
-                                paginatedRequests.map((event) => (
-                                    <tr key={event._id} className="border-b border-gray-100 last:border-0 hover:bg-gray-50 transition-colors">
+                               paginatedRequests.map((request) => (
+                                    <tr key={request._id} className="border-b border-gray-100 last:border-0 hover:bg-gray-50 transition-colors">
                                         <td className="px-6 py-4">
                                             <div className="flex items-center">
-                                                <img src={event.imageUrl || "https://via.placeholder.com/150"} alt={event.name} className="w-12 h-12 rounded-lg object-cover mr-3" />
-                                                <div className="font-medium text-gray-800">{event.name}</div>
+                                                <img src={request.eventId?.imageUrl || "https://via.placeholder.com/150"} alt={request.eventId?.name} className="w-12 h-12 rounded-lg object-cover mr-3" />
+                                                <div className="font-medium text-gray-800">{request.eventId?.name}</div>
                                             </div>
                                         </td>
-                                        <td className="px-6 py-4 text-gray-600">{event.orgId?.name}</td>
-                                        <td className="px-6 py-4 text-gray-600">{formatDate(event.updatedAt)}</td>
+                                        <td className="px-6 py-4 text-gray-600">{request.eventId?.orgId?.name}</td>
+                                        <td className="px-6 py-4 text-gray-600">{formatDate(request.createdAt)}</td>
                                         <td className="px-6 py-4 text-right space-x-2">
                                             <button
                                                 onClick={() => {
-                                                    setSelectedEvent(event);
+                                                    setSelectedEvent(request);
                                                     setDetailModalOpen(true);
                                                 }}
                                                 className="inline-flex items-center p-1.5 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors"
@@ -174,12 +176,12 @@ const EventCancellationPage = () => {
                                                 <Eye className="w-4 h-4" />
                                             </button>
                                             <button
-                                                onClick={() => handleApprove(event._id)}
+                                                onClick={() => handleApprove(request.eventId?._id)}
                                                 className="inline-flex items-center px-3 py-1.5 bg-[#1F7A54] text-white rounded-lg text-xs font-medium hover:bg-[#155d3e] transition-colors">
                                                 Duyệt
                                             </button>
                                             <button
-                                                onClick={() => handleRejectClick(event)}
+                                                onClick={() => handleRejectClick(request)}
                                                 className="inline-flex items-center px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-xs font-medium hover:bg-red-100 transition-colors border border-red-200">
                                                 Từ chối
                                             </button>
@@ -203,17 +205,17 @@ const EventCancellationPage = () => {
                 {selectedEvent && (
                     <div className="space-y-4">
                         <div className="flex items-start gap-4 border-b border-gray-100 pb-4">
-                            <img src={selectedEvent.imageUrl || "https://via.placeholder.com/150"} alt={selectedEvent.name} className="w-20 h-20 rounded-lg object-cover" />
+                            <img src={selectedEvent.eventId?.imageUrl || "https://via.placeholder.com/150"} alt={selectedEvent.eventId?.name} className="w-20 h-20 rounded-lg object-cover" />
                             <div>
-                                <h4 className="font-bold text-gray-900">{selectedEvent.name}</h4>
-                                <p className="text-sm text-gray-600 mt-1">Ban tổ chức: {selectedEvent.orgId?.name}</p>
-                                <p className="text-sm text-gray-600">Số dư Escrow: {selectedEvent.escrowBalance?.toLocaleString()} đ</p>
+                                <h4 className="font-bold text-gray-900">{selectedEvent.eventId?.name}</h4>
+                                <p className="text-sm text-gray-600 mt-1">Ban tổ chức: {selectedEvent.eventId?.orgId?.name}</p>
+                                <p className="text-sm text-gray-600">Số dư Escrow: {selectedEvent.eventId?.escrowBalance?.toLocaleString()} đ</p>
                             </div>
                         </div>
                         <div>
                             <p className="text-sm font-medium text-gray-700 mb-2">Lý do hủy từ BTC:</p>
                             <div className="bg-gray-50 p-3 rounded-lg border border-gray-200 text-sm text-gray-800 whitespace-pre-wrap">
-                                {selectedEvent.cancelledReason || "Không có lý do chi tiết"}
+                                {selectedEvent.reason || "Không có lý do chi tiết"}
                             </div>
                         </div>
                         <div className="bg-amber-50 p-3 rounded-lg border border-amber-200 mt-4">
@@ -237,7 +239,7 @@ const EventCancellationPage = () => {
                                 Từ chối
                             </button>
                             <button
-                                onClick={() => handleApprove(selectedEvent._id)}
+                                onClick={() => handleApprove(selectedEvent.eventId?._id)}
                                 disabled={actionLoading}
                                 className="px-4 py-2 bg-[#1F7A54] text-white rounded-lg text-sm font-medium hover:bg-[#155d3e]"
                             >

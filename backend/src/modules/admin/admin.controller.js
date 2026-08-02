@@ -1672,7 +1672,7 @@ export const getEventCancellationRequests = async (req, res) => {
         const requests = await EventCancellationRequest.find(query)
             .populate({
                 path: "eventId",
-                select: "name orgId escrowBalance startDate",
+                select: "name orgId escrowBalance startDate imageUrl",
                 populate: { path: "orgId", select: "name taxCode" }
             })
             .populate("requestedBy", "full_name email")

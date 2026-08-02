@@ -3,7 +3,7 @@ import { Event } from "../modules/events/event.model.js";
 import { EventCancellationRequest } from "../modules/events/eventCancellationRequest.model.js";
 import { Ticket, TicketTransfer } from "../modules/tickets/ticket.model.js";
 import { User, WalletTransaction } from "../modules/users/user.model.js";
-import { sendEventCancellationStatusEmail } from "../../utils/utils.js"; // This might not exist, but we can try
+import { sendEventCancellationStatusEmail } from "../utils/utils.js";
 
 class SimpleQueue {
     constructor() {
