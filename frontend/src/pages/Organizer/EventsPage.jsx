@@ -20,7 +20,9 @@ import { useNavigate, useOutletContext } from "react-router-dom";
 import eventService from "../../services/eventService";
 import Button from "../../components/common/Button";
 import ConfirmModal from "../../components/common/ConfirmModal";
+import Modal from "../../components/common/Modal";
 import { formatDate } from "../../utils/formatters";
+import { AlertCircle } from "lucide-react";
 
 const TABS = [
     { id: "all", label: "Tất cả" },
@@ -54,6 +56,7 @@ const EventsPage = () => {
     const [confirmPublish, setConfirmPublish] = useState({ isOpen: false, eventId: null });
     const [confirmRevoke, setConfirmRevoke] = useState({ isOpen: false, eventId: null });
     const [confirmDelete, setConfirmDelete] = useState({ isOpen: false, eventId: null });
+    const [cancelModal, setCancelModal] = useState({ isOpen: false, eventId: null, reason: "" });
 
     const fetchEvents = async () => {
         try {
@@ -115,6 +118,21 @@ const EventsPage = () => {
             toast.error(error.response?.data?.message || "Không thể xoá sự kiện");
         } finally {
             setConfirmDelete({ isOpen: false, eventId: null });
+        }
+    };
+
+    const handleCancelEvent = async () => {
+        if (!cancelModal.eventId || !cancelModal.reason.trim()) return;
+        try {
+            const response = await eventService.cancelEvent(cancelModal.eventId, cancelModal.reason);
+            if (response.data.success) {
+                toast.success("Đã gửi yêu cầu hủy sự kiện thành công!");
+                fetchEvents();
+            }
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Không thể gửi yêu cầu hủy");
+        } finally {
+            setCancelModal({ isOpen: false, eventId: null, reason: "" });
         }
     };
 
@@ -287,6 +305,15 @@ const EventsPage = () => {
                                                     </button>
                                                 </>
                                             )}
+                                            {event.status === "published" && (
+                                                <button
+                                                    onClick={() => setCancelModal({ isOpen: true, eventId: event._id, reason: "" })}
+                                                    className="px-3 py-2 border border-red-200 rounded-lg text-sm font-medium text-red-700 bg-red-50 hover:bg-red-100 transition-colors"
+                                                    title="Yêu cầu hủy sự kiện"
+                                                >
+                                                    Hủy sự kiện
+                                                </button>
+                                            )}
                                             {event.status === "pending" && (
                                                 <button
                                                     onClick={() => setConfirmRevoke({ isOpen: true, eventId: event._id })}
@@ -365,6 +392,44 @@ const EventsPage = () => {
                 message="Bạn có chắc chắn muốn xoá vĩnh viễn sự kiện bản nháp này không? Dữ liệu không thể khôi phục."
                 confirmText="Xóa sự kiện"
             />
+
+            <Modal
+                isOpen={cancelModal.isOpen}
+                onClose={() => setCancelModal({ isOpen: false, eventId: null, reason: "" })}
+                title="Yêu cầu hủy sự kiện"
+                icon={AlertCircle}
+                iconColor="text-red-500"
+                footer={
+                    <>
+                        <Button variant="outline" onClick={() => setCancelModal({ isOpen: false, eventId: null, reason: "" })}>Hủy</Button>
+                        <Button 
+                            onClick={handleCancelEvent} 
+                            disabled={!cancelModal.reason.trim()} 
+                            className="bg-red-500 hover:bg-red-600 border-red-500 text-white"
+                        >
+                            Gửi yêu cầu
+                        </Button>
+                    </>
+                }
+            >
+                <div className="space-y-4">
+                    <p className="text-gray-600 text-sm">
+                        Khi sự kiện bị hủy, toàn bộ tiền vé sẽ được hệ thống lên lịch hoàn trả cho khách hàng (không bao gồm phí). Quyết định này không thể hoàn tác sau khi Admin duyệt.
+                    </p>
+                    <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                            Lý do hủy sự kiện <span className="text-red-500">*</span>
+                        </label>
+                        <textarea
+                            value={cancelModal.reason}
+                            onChange={(e) => setCancelModal(prev => ({ ...prev, reason: e.target.value }))}
+                            className="w-full border border-gray-300 rounded-lg p-3 text-sm focus:outline-none focus:border-red-500"
+                            rows="3"
+                            placeholder="Vui lòng nhập lý do cụ thể..."
+                        ></textarea>
+                    </div>
+                </div>
+            </Modal>
         </div>
     );
 };

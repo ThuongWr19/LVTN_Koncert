@@ -77,7 +77,8 @@ const EventDetailPage = () => {
     const endDate = new Date(event.endDate);
     const now = new Date();
     const isBeforeEvent = startDate > now;
-    const isEventAvailable = ticketTypes.some((ticket) => ticket.quantity > 0) && isBeforeEvent;
+    const isCancelled = event.status === "cancelled" || event.status === "cancelled_pending_refund";
+    const isEventAvailable = ticketTypes.some((ticket) => ticket.quantity > 0) && isBeforeEvent && !isCancelled;
     const minPrice = ticketTypes.length > 0 ? Math.min(...ticketTypes.map((t) => t.price)) : 0;
     const maxPrice = ticketTypes.length > 0 ? Math.max(...ticketTypes.map((t) => t.price)) : 0;
 
@@ -159,6 +160,16 @@ const EventDetailPage = () => {
                                     </div>
                                 </div>
                             </div>
+                            
+                            {isCancelled && (
+                                <div className="mt-6 bg-red-500/20 border border-red-500/50 backdrop-blur-md rounded-2xl p-4 flex items-start gap-3">
+                                    <AlertCircle className="w-6 h-6 text-red-400 shrink-0" />
+                                    <div>
+                                        <h4 className="font-bold text-red-100 uppercase tracking-wider text-sm mb-1">Sự kiện đã bị hủy</h4>
+                                        <p className="text-sm text-red-200">Sự kiện này đã bị hủy. Những vé đã mua sẽ được hoàn tiền tự động theo quy định của hệ thống.</p>
+                                    </div>
+                                </div>
+                            )}
                         </div>
                     </div>
 
@@ -211,7 +222,12 @@ const EventDetailPage = () => {
                             )}
                         </div>
 
-                        {isBeforeEvent ? (
+                        {isCancelled ? (
+                            <div className="w-full mt-8 p-4 bg-red-50 border border-red-200 rounded-2xl text-center">
+                                <p className="text-red-600 font-bold mb-1">Sự kiện đã bị hủy</p>
+                                <p className="text-red-500 text-xs">Vui lòng kiểm tra "My Tickets" để xem trạng thái hoàn tiền.</p>
+                            </div>
+                        ) : isBeforeEvent ? (
                             <div className="w-full mt-8">
                                 <button
                                     onClick={handleGoToSeatingChart}

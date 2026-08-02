@@ -791,7 +791,15 @@ export const getEventDashboard = async (req, res) => {
             .json({
                 success: true,
                 data: {
-                    metrics: { grossRevenue, netRevenue, totalTicketsIssued, totalTicketsSold, checkedInTicketsCount },
+                    metrics: { 
+                        grossRevenue, 
+                        netRevenue, 
+                        totalTicketsIssued, 
+                        totalTicketsSold, 
+                        checkedInTicketsCount,
+                        escrowBalance: event.escrowBalance,
+                        status: event.status
+                    },
                     ticketClassDistribution,
                     salesVelocity,
                     recentOrders,
@@ -1017,7 +1025,13 @@ export const cancelEventByBTC = async (req, res) => {
         if (!reason) return res.status(400).json({ success: false, message: "Vui lòng nhập lý do hủy." });
 
         const event = req.event;
-        if (event.status === "cancelled" || event.status === "pending_cancellation") {
+        
+        // Kiểm tra xem thời gian bắt đầu sự kiện đã qua chưa
+        if (new Date() >= new Date(event.startDate)) {
+             return res.status(400).json({ success: false, message: "Sự kiện đã bắt đầu hoặc kết thúc, không thể yêu cầu hủy." });
+        }
+
+        if (event.status === "cancelled" || event.status === "pending_cancellation" || event.status === "cancelled_pending_refund") {
             return res.status(400).json({ success: false, message: "Sự kiện đã bị hủy hoặc đang chờ duyệt hủy." });
         }
 
@@ -1027,14 +1041,27 @@ export const cancelEventByBTC = async (req, res) => {
         });
 
         if (ticketsSold > 0) {
+            // Sự kiện đã bán vé, phải gửi yêu cầu lên Admin
             event.status = "pending_cancellation";
-        } else {
-            event.status = "cancelled";
-        }
+            event.cancellationReason = reason;
+            event.updatedAt = Date.now();
+            await event.save();
 
-        event.cancellationReason = reason;
-        event.updatedAt = Date.now();
-        await event.save();
+            const { EventCancellationRequest } = await import("./eventCancellationRequest.model.js");
+            
+            await EventCancellationRequest.create({
+                eventId: event._id,
+                requestedBy: req.userId,
+                reason: reason,
+                status: "pending"
+            });
+        } else {
+            // Chưa bán được vé nào, có thể tự động Hủy luôn
+            event.status = "cancelled";
+            event.cancellationReason = reason;
+            event.updatedAt = Date.now();
+            await event.save();
+        }
 
         await AuditLog.create({
             actor_id: req.userId,
@@ -1046,10 +1073,43 @@ export const cancelEventByBTC = async (req, res) => {
         });
 
         const message =
-            ticketsSold > 0 ? "Đã gửi yêu cầu hủy sự kiện tới Quản trị viên." : "Đã hủy sự kiện thành công.";
+            ticketsSold > 0 ? "Sự kiện đã bán vé. Yêu cầu hủy đang chờ Ban quản trị phê duyệt." : "Đã hủy sự kiện thành công vì chưa có vé nào được bán.";
         return res.status(200).json({ success: true, message });
     } catch (error) {
         return res.status(500).json({ success: false, message: "Lỗi đóng sự kiện.", error: error.message });
+    }
+};
+
+//[POST] /events/:eventId/dispute
+export const createDispute = async (req, res) => {
+    try {
+        const { eventId } = req.params;
+        const { reason } = req.body;
+        
+        if (!reason) return res.status(400).json({ success: false, message: "Vui lòng nhập lý do khiếu nại." });
+
+        const ticket = await Ticket.findOne({ eventId, userId: req.userId, status: "active" });
+        if (!ticket) {
+            return res.status(403).json({ success: false, message: "Bạn phải sở hữu vé hợp lệ của sự kiện này mới được khiếu nại." });
+        }
+
+        const { Dispute } = await import("../disputes/dispute.model.js");
+        
+        const existingDispute = await Dispute.findOne({ eventId, userId: req.userId });
+        if (existingDispute) {
+            return res.status(400).json({ success: false, message: "Bạn đã gửi khiếu nại cho sự kiện này rồi." });
+        }
+
+        await Dispute.create({
+            eventId,
+            userId: req.userId,
+            reason,
+            status: "open"
+        });
+
+        return res.status(201).json({ success: true, message: "Đã gửi khiếu nại thành công." });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi tạo khiếu nại.", error: error.message });
     }
 };
 

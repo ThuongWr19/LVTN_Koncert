@@ -55,6 +55,11 @@ const TicketsContent = () => {
 
     const [isRevokeModalOpen, setIsRevokeModalOpen] = useState(false);
 
+    const [isDisputeModalOpen, setIsDisputeModalOpen] = useState(false);
+    const [disputeEventId, setDisputeEventId] = useState(null);
+    const [disputeReason, setDisputeReason] = useState("");
+    const [isSubmittingDispute, setIsSubmittingDispute] = useState(false);
+
     const fetchTicketsDataOnly = useCallback(async () => {
         try {
             const params = {
@@ -187,6 +192,28 @@ const TicketsContent = () => {
         setIsRevokeModalOpen(true);
     };
 
+    const openDisputeModal = (eventId) => {
+        setDisputeEventId(eventId);
+        setDisputeReason("");
+        setIsDisputeModalOpen(true);
+    };
+
+    const handleCreateDispute = async () => {
+        if (!disputeReason.trim()) return toast.error("Vui lòng nhập lý do khiếu nại");
+        try {
+            setIsSubmittingDispute(true);
+            const res = await ticketService.createDispute(disputeEventId, disputeReason);
+            if (res.data?.success || res.success) {
+                toast.success("Đã gửi khiếu nại thành công. Admin sẽ xem xét và phản hồi.");
+                setIsDisputeModalOpen(false);
+            }
+        } catch (err) {
+            toast.error(err.response?.data?.message || "Lỗi khi gửi khiếu nại");
+        } finally {
+            setIsSubmittingDispute(false);
+        }
+    };
+
     const closeModals = () => {
         const hasGiftDraft = isGiftModalOpen && giftEmail.trim() !== "";
 
@@ -310,7 +337,7 @@ const TicketsContent = () => {
     const hasNoTickets = Object.keys(groupedTickets).length === 0;
 
     return (
-        
+
         <div className="w-full relative">
             <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
@@ -398,20 +425,28 @@ const TicketsContent = () => {
                         const time = dateTimeStr !== "N/A" ? dateTimeStr.split(" ")[1] : "";
                         return (
                             <div key={eventName} className="space-y-4 border-l-4 border-[#1F7A54] pl-4">
-                                <div className="mb-2">
-                                    <h3 className="text-base font-bold text-gray-900 uppercase tracking-tight">
-                                        {eventName}
-                                    </h3>
-                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500 mt-0.5">
-                                        <span className="flex items-center gap-1">
-                                            <MapPin className="w-3.5 h-3.5" />
-                                            {group.eventInfo?.venue}
-                                        </span>
-                                        <span className="flex items-center gap-1">
-                                            <CalendarDays className="w-3.5 h-3.5" />
-                                            {day} lúc {time}
-                                        </span>
+                                <div className="mb-2 flex flex-col md:flex-row md:items-center justify-between gap-2">
+                                    <div>
+                                        <h3 className="text-base font-bold text-gray-900 uppercase tracking-tight">
+                                            {eventName}
+                                        </h3>
+                                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500 mt-0.5">
+                                            <span className="flex items-center gap-1">
+                                                <MapPin className="w-3.5 h-3.5" />
+                                                {group.eventInfo?.venue}
+                                            </span>
+                                            <span className="flex items-center gap-1">
+                                                <CalendarDays className="w-3.5 h-3.5" />
+                                                {day} lúc {time}
+                                            </span>
+                                        </div>
                                     </div>
+                                    <button
+                                        onClick={() => openDisputeModal(group.eventInfo?._id)}
+                                        className="text-xs font-bold px-3 py-1.5 bg-red-50 text-red-600 border border-red-100 hover:bg-red-100 rounded-lg transition-colors w-fit"
+                                    >
+                                        Khiếu nại sự kiện
+                                    </button>
                                 </div>
                                 {viewMode === "card" && (
                                     <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-3 gap-5">
@@ -470,10 +505,10 @@ const TicketsContent = () => {
                                                                 {ticket.status === "active"
                                                                     ? "Hợp lệ"
                                                                     : ticket.status === "transferred"
-                                                                      ? "Đang tặng"
-                                                                      : ticket.status === "listed"
-                                                                        ? "Đang đăng bán"
-                                                                        : "Đã dùng"}
+                                                                        ? "Đang tặng"
+                                                                        : ticket.status === "listed"
+                                                                            ? "Đang đăng bán"
+                                                                            : "Đã dùng"}
                                                             </span>
                                                         </div>
 
@@ -558,10 +593,10 @@ const TicketsContent = () => {
                                                                     {ticket.status === "active"
                                                                         ? "Hợp lệ"
                                                                         : ticket.status === "transferred"
-                                                                          ? "Đang tặng"
-                                                                          : ticket.status === "listed"
-                                                                            ? "Đang đăng bán"
-                                                                            : "Đã dùng"}
+                                                                            ? "Đang tặng"
+                                                                            : ticket.status === "listed"
+                                                                                ? "Đang đăng bán"
+                                                                                : "Đã dùng"}
                                                                 </span>
                                                             </td>
                                                             <td className="px-6 py-4 text-right">
@@ -593,13 +628,13 @@ const TicketsContent = () => {
                                                                 {["pending", "transferred", "listed"].includes(
                                                                     ticket.status,
                                                                 ) && (
-                                                                    <button
-                                                                        onClick={() => openRevokeModal(ticket._id)}
-                                                                        className="w-full mt-1 py-1.5 bg-red-100 text-red-600 rounded-lg text-xs font-bold hover:bg-red-200 transition-colors flex items-center justify-center gap-1 max-w-30"
-                                                                    >
-                                                                        Thu hồi vé
-                                                                    </button>
-                                                                )}
+                                                                        <button
+                                                                            onClick={() => openRevokeModal(ticket._id)}
+                                                                            className="w-full mt-1 py-1.5 bg-red-100 text-red-600 rounded-lg text-xs font-bold hover:bg-red-200 transition-colors flex items-center justify-center gap-1 max-w-30"
+                                                                        >
+                                                                            Thu hồi vé
+                                                                        </button>
+                                                                    )}
 
                                                                 {!isActive &&
                                                                     !["pending", "transferred", "listed"].includes(
@@ -847,6 +882,50 @@ const TicketsContent = () => {
                     Bạn đang viết dở. Đóng cửa sổ này nội dung sẽ được <strong>lưu nháp</strong>. Bạn có chắc chắn muốn
                     đóng không?
                 </p>
+            </Modal>
+
+            {/* Modal Khiếu nại sự kiện */}
+            <Modal
+                isOpen={isDisputeModalOpen}
+                onClose={() => setIsDisputeModalOpen(false)}
+                title="Khiếu nại Sự kiện"
+                icon={AlertTriangle}
+                iconColor="text-red-500"
+                footer={
+                    <>
+                        <button
+                            onClick={() => setIsDisputeModalOpen(false)}
+                            className="px-4 py-2.5 text-sm font-bold text-gray-600 hover:bg-gray-200 bg-gray-100 rounded-xl transition-colors"
+                        >
+                            Hủy
+                        </button>
+                        <button
+                            onClick={handleCreateDispute}
+                            disabled={isSubmittingDispute || !disputeReason.trim()}
+                            className="px-4 py-2.5 text-sm font-bold text-white bg-red-600 hover:bg-red-700 rounded-xl transition-colors flex items-center gap-2 disabled:opacity-50"
+                        >
+                            {isSubmittingDispute ? "Đang gửi..." : "Gửi khiếu nại"}
+                        </button>
+                    </>
+                }
+            >
+                <div className="space-y-4">
+                    <p className="text-sm text-gray-600">
+                        Nếu bạn gặp vấn đề với sự kiện (ví dụ: sự kiện không diễn ra, sai cam kết...), bạn có thể gửi yêu cầu khiếu nại. Quản trị viên sẽ xem xét để quyết định hoàn tiền.
+                    </p>
+                    <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                            Lý do khiếu nại <span className="text-red-500">*</span>
+                        </label>
+                        <textarea
+                            value={disputeReason}
+                            onChange={(e) => setDisputeReason(e.target.value)}
+                            className="w-full border border-gray-300 rounded-xl p-3 text-sm focus:outline-none focus:border-red-500"
+                            rows="4"
+                            placeholder="Mô tả chi tiết vấn đề bạn gặp phải..."
+                        ></textarea>
+                    </div>
+                </div>
             </Modal>
         </div>
     );

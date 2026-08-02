@@ -87,13 +87,37 @@ export default function EventDashboardPage() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="bg-white p-5 rounded-xl border border-gray-100 flex flex-col justify-between relative overflow-hidden">
+                    <div className="flex items-center justify-between text-gray-500 mb-3 relative z-10">
+                        <div className="flex items-center gap-2">
+                            <DollarSign className="w-4 h-4" />
+                            <span className="text-xs font-medium uppercase tracking-wider">Doanh thu thuần dự kiến</span>
+                        </div>
+                    </div>
+                    <p className="text-2xl font-semibold text-gray-900 relative z-10">
+                        {formatCurrency(metrics.netRevenue)}
+                    </p>
+                    
+                    {metrics.status === "cancelled_pending_refund" && (
+                        <div className="absolute inset-0 bg-red-50/90 flex flex-col items-center justify-center z-20">
+                            <span className="text-red-600 font-bold text-sm">Sự kiện bị hủy</span>
+                            <span className="text-red-500 text-xs">Đang hoàn tiền</span>
+                        </div>
+                    )}
+                    {metrics.status === "cancelled" && (
+                        <div className="absolute inset-0 bg-gray-100/90 flex flex-col items-center justify-center z-20">
+                            <span className="text-gray-600 font-bold text-sm">Đã hủy</span>
+                        </div>
+                    )}
+                </div>
+
                 <div className="bg-white p-5 rounded-xl border border-gray-100 flex flex-col justify-between">
                     <div className="flex items-center gap-2 text-gray-500 mb-3">
-                        <DollarSign className="w-4 h-4" />
-                        <span className="text-xs font-medium uppercase tracking-wider">Doanh thu thuần</span>
+                        <CreditCard className="w-4 h-4" />
+                        <span className="text-xs font-medium uppercase tracking-wider">Số dư Escrow (Đang giữ)</span>
                     </div>
-                    <p className="text-2xl font-semibold text-gray-900">
-                        {formatCurrency(metrics.netRevenue)}
+                    <p className="text-2xl font-semibold text-[#2EB87E]">
+                        {formatCurrency(metrics.escrowBalance || 0)}
                     </p>
                 </div>
 

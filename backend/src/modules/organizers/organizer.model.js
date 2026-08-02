@@ -12,6 +12,7 @@ const organizationSchema = new mongoose.Schema(
         logoUrl: { type: String },
         bankAccountInfo: { accountNumber: String, bankName: String, accountHolder: String, encrypted: Boolean },
         status: { type: String, enum: ["pending", "approved", "rejected", "locked"], default: "pending" },
+        lockReason: { type: String },
         walletBalance: { type: Number, default: 0 },
     },
     { timestamps: true },
@@ -20,8 +21,9 @@ const organizationSchema = new mongoose.Schema(
 const orgWalletTransactionSchema = new mongoose.Schema(
     {
         orgId: { type: mongoose.Schema.Types.ObjectId, ref: "Organization", required: true },
+        eventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event" },
         amount: { type: Number, required: true },
-        type: { type: String, enum: ["ticket_sale", "withdrawal", "refund"], required: true },
+        type: { type: String, enum: ["ticket_sale", "withdrawal", "refund", "escrow_release", "refund_event_cancelled", "platform_fee"], required: true },
         status: { type: String, enum: ["pending", "success", "failed"], required: true },
         referenceId: { type: mongoose.Schema.Types.ObjectId, required: true },
         description: { type: String },

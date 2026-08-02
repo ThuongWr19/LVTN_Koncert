@@ -37,7 +37,8 @@ import {
     collectPromoCode,
     revokePublishRequest,
     updateGates,
-    updateStaffAssignment
+    updateStaffAssignment,
+    createDispute
 } from "./event.controller.js";
 import { role, checkEventPermission } from "../../middleware/role.js";
 import { uploadEvent } from "../../middleware/upload.middleware.js";
@@ -90,6 +91,7 @@ router.put("/:eventId/tickets/:ticketId/unlock", verifyToken, checkEventPermissi
 router.post("/:eventId/publish", verifyToken, checkEventPermission("manager"), publishEvent);
 router.post("/:eventId/revoke-publish", verifyToken, checkEventPermission("manager"), revokePublishRequest);
 router.post("/:eventId/cancel", verifyToken, checkEventPermission("owner"), cancelEventByBTC);
+router.post("/:eventId/dispute", verifyToken, createDispute);
 router.delete("/:eventId/draft", verifyToken, checkEventPermission("owner"), deleteDraftEvent);
 router.post("/:eventId/seating/mapping", verifyToken, checkEventPermission("manager"), mapTicketsToSections);
 

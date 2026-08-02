@@ -132,8 +132,30 @@ export const sepayWebhook = async (req, res) => {
 
     if (!order) return res.status(404).json({ success: false, message: "Order not found" });
 
-    if (order.status !== "pending") {
-        return res.status(400).json({ success: false, message: "Order is already processed or cancelled" });
+    let event = null;
+    if (orderType === "primary") {
+        event = await Event.findById(order.eventId);
+    }
+
+    if (order.status !== "pending" || (orderType === "primary" && event && event.status !== "published")) {
+        const targetUserId = order.userId || order.buyerId;
+        await User.findByIdAndUpdate(targetUserId, { $inc: { walletBalance: transferAmount } });
+        
+        await WalletTransaction.create({
+            userId: targetUserId,
+            eventId: order.eventId,
+            amount: transferAmount,
+            type: "refund",
+            status: "success",
+            description: `Hoàn tiền do thanh toán chậm trễ hoặc sự kiện bị hủy (Mã: ${code})`,
+            referenceId: order._id,
+        });
+
+        if (order.status === "pending") {
+            order.status = "refunded";
+            await order.save();
+        }
+        return res.status(200).json({ success: true, message: "Order invalid. Refunded to wallet." });
     }
 
     if (expectedAmount !== transferAmount) return res.status(400).json({ success: false, message: "Amount mismatch" });
@@ -229,23 +251,9 @@ export const sepayWebhook = async (req, res) => {
     } else {
         await generateTicketsForOrder(order);
 
-        const event = await Event.findById(order.eventId);
         if (event && event.orgId) {
-            const netRevenue = order.finalAmount - (order.platformFee || 0);
-            
-            await Organization.findByIdAndUpdate(
-                event.orgId,
-                { $inc: { walletBalance: netRevenue } }
-            );
-
-            await OrgWalletTransaction.create({
-                orgId: event.orgId,
-                amount: netRevenue,
-                type: "ticket_sale",
-                status: "success",
-                description: `Doanh thu bán vé từ đơn hàng ${order.paymentCode || order._id}`,
-                referenceId: order._id,
-            });
+            // [DEFERRED FEE]: Giam 100% tiền khách trả vào Escrow của Sự kiện
+            await Event.findByIdAndUpdate(event._id, { $inc: { escrowBalance: expectedAmount } });
         }
 
         await AuditLog.create({

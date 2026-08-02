@@ -1795,3 +1795,124 @@ export const rejectWithdrawal = async (req, res) => {
         return res.status(500).json({ success: false, message: "Lá»—i mÃ¡y chá»§", error: error.message });
     }
 };
+
+// [GET] /api/admin/events/cancellations
+export const getEventCancellationRequests = async (req, res) => {
+    try {
+        const { status, page = 1, limit = 10 } = req.query;
+        const parsedPage = parseInt(page);
+        const parsedLimit = parseInt(limit);
+        const skip = (parsedPage - 1) * parsedLimit;
+
+        const query = {};
+        if (status) query.status = status;
+
+        const { EventCancellationRequest } = await import("../events/eventCancellationRequest.model.js");
+
+        const requests = await EventCancellationRequest.find(query)
+            .populate({
+                path: "eventId",
+                select: "name orgId escrowBalance startDate",
+                populate: { path: "orgId", select: "name taxCode" }
+            })
+            .populate("requestedBy", "full_name email")
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(parsedLimit);
+
+        const total = await EventCancellationRequest.countDocuments(query);
+
+        return res.status(200).json({
+            success: true,
+            data: {
+                requests,
+                pagination: { total, page: parsedPage, limit: parsedLimit, totalPages: Math.ceil(total / parsedLimit) }
+            }
+        });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "L?i máy ch?", error: error.message });
+    }
+};
+
+// [POST] /api/admin/events/:eventId/cancellation/approve
+export const approveEventCancellation = async (req, res) => {
+    try {
+        const { eventId } = req.params;
+        const { EventCancellationRequest } = await import("../events/eventCancellationRequest.model.js");
+        
+        const request = await EventCancellationRequest.findOne({ eventId, status: "pending" });
+        if (!request) return res.status(404).json({ success: false, message: "Không tìm th?y yêu c?u h?y dang ch? duy?t." });
+
+        const event = await Event.findById(eventId);
+        if (!event) return res.status(404).json({ success: false, message: "S? ki?n không t?n t?i." });
+
+        // Update Event status
+        event.status = "cancelled_pending_refund";
+        await event.save();
+
+        // Update Request status
+        request.status = "processing_refund";
+        request.processedBy = req.user.userId;
+        request.processedAt = Date.now();
+        await request.save();
+
+        await AuditLog.create({
+            actor_id: req.user.userId,
+            action: "approve_event_cancellation",
+            target_type: "EventCancellationRequest",
+            target_id: request._id,
+            reason: "Admin duy?t h?y s? ki?n, chu?n b? hoàn ti?n",
+            severity: "critical",
+        });
+
+        // Trigger Queue Job for refunding
+        const { refundQueue } = await import("../../jobs/refundJob.js");
+        await refundQueue.add("refundEvent", { eventId: event._id, requestId: request._id });
+
+        return res.status(200).json({ success: true, message: "Ðã duy?t h?y s? ki?n. Ti?n trình hoàn ti?n dang ch?y ng?m." });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "L?i h? th?ng", error: error.message });
+    }
+};
+
+// [POST] /api/admin/events/:eventId/cancellation/reject
+export const rejectEventCancellation = async (req, res) => {
+    try {
+        const { eventId } = req.params;
+        const { reason } = req.body;
+        if (!reason) return res.status(400).json({ success: false, message: "Vui lòng nh?p lý do t? ch?i." });
+
+        const { EventCancellationRequest } = await import("../events/eventCancellationRequest.model.js");
+        
+        const request = await EventCancellationRequest.findOne({ eventId, status: "pending" });
+        if (!request) return res.status(404).json({ success: false, message: "Không tìm th?y yêu c?u h?y dang ch? duy?t." });
+
+        const event = await Event.findById(eventId);
+        if (!event) return res.status(404).json({ success: false, message: "S? ki?n không t?n t?i." });
+
+        event.status = "published";
+        await event.save();
+
+        request.status = "rejected";
+        request.rejectionReason = reason;
+        request.processedBy = req.user.userId;
+        request.processedAt = Date.now();
+        await request.save();
+
+        await AuditLog.create({
+            actor_id: req.user.userId,
+            action: "reject_event_cancellation",
+            target_type: "EventCancellationRequest",
+            target_id: request._id,
+            reason: reason,
+            severity: "warning",
+        });
+
+        // Notify Organizer (can add email here later)
+
+        return res.status(200).json({ success: true, message: "Ðã t? ch?i yêu c?u h?y s? ki?n." });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "L?i h? th?ng", error: error.message });
+    }
+};
+

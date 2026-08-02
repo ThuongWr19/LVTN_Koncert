@@ -17,9 +17,10 @@ const eventSchema = new mongoose.Schema({
     visibility: { type: String, enum: ["public", "unlisted"], default: "public" },
     status: {
         type: String,
-        enum: ["draft", "pending", "published", "locked", "cancelled", "completed", "removed"],
+        enum: ["draft", "pending", "published", "locked", "cancelled", "completed", "removed", "pending_cancellation", "cancelled_pending_refund"],
         default: "draft",
     },
+    escrowBalance: { type: Number, default: 0 },
     lockedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
     lockedReason: String,
     cancellationReason: String,

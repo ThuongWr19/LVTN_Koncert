@@ -61,6 +61,21 @@ export const adminService = {
         return response.data;
     },
 
+    getEventCancellationRequests: async (params = {}) => {
+        const response = await axiosInstance.get("/admin/events/cancellations", { params });
+        return response.data;
+    },
+
+    approveEventCancellation: async (eventId) => {
+        const response = await axiosInstance.post(`/admin/events/${eventId}/cancellation/approve`);
+        return response.data;
+    },
+
+    rejectEventCancellation: async (eventId, reason) => {
+        const response = await axiosInstance.post(`/admin/events/${eventId}/cancellation/reject`, { reason });
+        return response.data;
+    },
+
     toggleLockEvent: async (eventId, lock = true, reason = "") => {
         const response = await axiosInstance.put(`/admin/events/${eventId}/lock`, { lock, reason });
         return response.data;

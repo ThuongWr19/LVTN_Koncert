@@ -19,6 +19,7 @@ import {
     toggleLockEvent,
     approveEventCancellation,
     rejectEventCancellation,
+    getEventCancellationRequests,
     getSettings,
     updateSettings,
     getCategories,
@@ -56,6 +57,7 @@ router.get("/events", getAllEvents);
 router.post("/events/:eventId/approve", approveEvent);
 router.post("/events/:eventId/cancellation/approve", approveEventCancellation);
 router.post("/events/:eventId/cancellation/reject", rejectEventCancellation);
+router.get("/events/cancellations", getEventCancellationRequests);
 router.put("/events/:eventId/lock", toggleLockEvent);
 router.put("/events/:eventId/featured", toggleEventFeatured);
 

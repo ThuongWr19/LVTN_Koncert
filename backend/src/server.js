@@ -63,6 +63,8 @@ import { startImageCleanupCronJob } from "./cron/imageCleanupCron.js";
 import { startResaleCronJob } from "./cron/resaleCron.js";
 import { startSeatCronJob } from "./cron/seatCron.js";
 import { startTransferCronJob } from "./cron/transferCron.js";
+import { scheduleEscrowRelease } from "./cron/escrowReleaseCron.js";
+import { scheduleCancellationTimeout } from "./cron/cancellationTimeoutCron.js";
 import http from "http";
 import { Server } from "socket.io";
 import { setupSocketHandlers } from "./socket.js";
@@ -84,5 +86,7 @@ connectDB().then(() => {
         startResaleCronJob();
         startSeatCronJob();
         startTransferCronJob();
+        scheduleEscrowRelease();
+        scheduleCancellationTimeout();
     });
 });
