@@ -583,12 +583,12 @@ export const toggleLockOrganization = async (req, res) => {
             },
             lock
                 ? {
-                      $set: {
-                          status: "locked",
-                          lockedBy: req.user.userId,
-                          lockedReason: `Tổ chức bị khóa: ${reason || "Vi phạm chính sách hệ thống"}`,
-                      },
-                  }
+                    $set: {
+                        status: "locked",
+                        lockedBy: req.user.userId,
+                        lockedReason: `Tổ chức bị khóa: ${reason || "Vi phạm chính sách hệ thống"}`,
+                    },
+                }
                 : { $set: { status: "published" }, $unset: { lockedBy: "", lockedReason: "" } },
             { session },
         );
@@ -902,147 +902,7 @@ export const toggleLockEvent = async (req, res) => {
     }
 };
 
-// [POST] /api/admin/events/:eventId/cancellation/reject
-export const rejectEventCancellation = async (req, res) => {
-    const { eventId } = req.params;
-    const { reason } = req.body;
 
-    if (!reason || reason.trim() === "") {
-        return res.status(400).json({ success: false, message: "Vui lòng cung cấp lý do từ chối yêu cầu hủy." });
-    }
-
-    const session = await mongoose.startSession();
-    session.startTransaction();
-
-    try {
-        const event = await Event.findById(eventId).populate("createdBy").session(session);
-        if (!event) {
-            await session.abortTransaction();
-            session.endSession();
-            return res.status(404).json({ success: false, message: "Không tìm thấy sự kiện." });
-        }
-
-        if (event.status !== "pending_cancellation") {
-            await session.abortTransaction();
-            session.endSession();
-            return res.status(400).json({ success: false, message: "Sự kiện không ở trạng thái chờ duyệt hủy." });
-        }
-
-        const oldStatus = event.status;
-        event.status = "published";
-        event.cancellationReason = undefined;
-        await event.save({ session });
-
-        await AuditLog.create(
-            [
-                {
-                    actor_id: req.user.userId,
-                    action: "reject_event_cancellation",
-                    target_type: "Event",
-                    target_id: event._id,
-                    reason: reason,
-                    severity: "warning",
-                    details: { old_status: oldStatus, target_status: "published" },
-                },
-            ],
-            { session },
-        );
-
-        await session.commitTransaction();
-        session.endSession();
-
-        if (event.createdBy?._id) {
-            await createNotification(
-                event.createdBy._id,
-                "Yêu cầu hủy sự kiện bị từ chối",
-                `Yêu cầu hủy sự kiện "${event.name}" của bạn đã bị từ chối. Lý do: ${reason}`,
-                "system",
-                { eventId: event._id },
-            );
-        }
-
-        if (event.createdBy?.email) {
-            sendEventCancellationStatusEmail(
-                event.createdBy.email,
-                event.createdBy.full_name,
-                event.name,
-                false,
-                reason,
-            );
-        }
-
-        return res.status(200).json({ success: true, message: "Đã từ chối hủy" });
-    } catch (error) {
-        if (session.inTransaction()) await session.abortTransaction();
-        session.endSession();
-        return res.status(500).json({ success: false, message: "Lỗi server:", error: error.message });
-    }
-};
-
-// [POST] /api/admin/events/:eventId/cancellation/approve
-export const approveEventCancellation = async (req, res) => {
-    const { eventId } = req.params;
-
-    const session = await mongoose.startSession();
-    session.startTransaction();
-
-    try {
-        const event = await Event.findById(eventId).populate("createdBy").session(session);
-        if (!event) {
-            await session.abortTransaction();
-            session.endSession();
-            return res.status(404).json({ success: false, message: "Không tìm thấy sự kiện." });
-        }
-
-        if (event.status !== "pending_cancellation") {
-            await session.abortTransaction();
-            session.endSession();
-            return res.status(400).json({ success: false, message: "Sự kiện không ở trạng thái chờ duyệt hủy." });
-        }
-
-        const oldStatus = event.status;
-        event.status = "cancelled";
-        await event.save({ session });
-
-        await AuditLog.create(
-            [
-                {
-                    actor_id: req.user.userId,
-                    action: "approve_event_cancellation",
-                    target_type: "Event",
-                    target_id: event._id,
-                    reason: "Đồng ý hủy sự kiện",
-                    severity: "critical",
-                    details: { old_status: oldStatus, target_status: "cancelled" },
-                },
-            ],
-            { session },
-        );
-
-        await session.commitTransaction();
-        session.endSession();
-
-        if (event.createdBy?._id) {
-            await createNotification(
-                event.createdBy._id,
-                "Yêu cầu hủy sự kiện đã được chấp thuận",
-                `Yêu cầu hủy sự kiện "${event.name}" của bạn đã được phê duyệt. Sự kiện chính thức bị hủy.`,
-                "system",
-                { eventId: event._id },
-            );
-        }
-
-        if (event.createdBy?.email) {
-            sendEventCancellationStatusEmail(event.createdBy.email, event.createdBy.full_name, event.name, true, "");
-        }
-
-        return res.status(200).json({ success: true, message: "Đã phê duyệt hủy sự kiện thành công." });
-    } catch (error) {
-        if (session.inTransaction()) await session.abortTransaction();
-        session.endSession();
-        return res.status(500).json({ success: false, message: "Lỗi server:", error: error.message });
-    }
-};
 
 // [PUT] /api/admin/events/:eventId/featured
 export const toggleEventFeatured = async (req, res) => {
@@ -1830,7 +1690,7 @@ export const getEventCancellationRequests = async (req, res) => {
             }
         });
     } catch (error) {
-        return res.status(500).json({ success: false, message: "L?i m�y ch?", error: error.message });
+        return res.status(500).json({ success: false, message: "L?i m�y ch?", error: error.message });
     }
 };
 
@@ -1839,12 +1699,12 @@ export const approveEventCancellation = async (req, res) => {
     try {
         const { eventId } = req.params;
         const { EventCancellationRequest } = await import("../events/eventCancellationRequest.model.js");
-        
+
         const request = await EventCancellationRequest.findOne({ eventId, status: "pending" });
-        if (!request) return res.status(404).json({ success: false, message: "Kh�ng t�m th?y y�u c?u h?y dang ch? duy?t." });
+        if (!request) return res.status(404).json({ success: false, message: "Kh�ng t�m th?y y�u c?u h?y dang ch? duy?t." });
 
         const event = await Event.findById(eventId);
-        if (!event) return res.status(404).json({ success: false, message: "S? ki?n kh�ng t?n t?i." });
+        if (!event) return res.status(404).json({ success: false, message: "S? ki?n kh�ng t?n t?i." });
 
         // Update Event status
         event.status = "cancelled_pending_refund";
@@ -1861,7 +1721,7 @@ export const approveEventCancellation = async (req, res) => {
             action: "approve_event_cancellation",
             target_type: "EventCancellationRequest",
             target_id: request._id,
-            reason: "Admin duy?t h?y s? ki?n, chu?n b? ho�n ti?n",
+            reason: "Admin duy?t h?y s? ki?n, chu?n b? ho�n ti?n",
             severity: "critical",
         });
 
@@ -1869,7 +1729,7 @@ export const approveEventCancellation = async (req, res) => {
         const { refundQueue } = await import("../../jobs/refundJob.js");
         await refundQueue.add("refundEvent", { eventId: event._id, requestId: request._id });
 
-        return res.status(200).json({ success: true, message: "�� duy?t h?y s? ki?n. Ti?n tr�nh ho�n ti?n dang ch?y ng?m." });
+        return res.status(200).json({ success: true, message: "�� duy?t h?y s? ki?n. Ti?n tr�nh ho�n ti?n dang ch?y ng?m." });
     } catch (error) {
         return res.status(500).json({ success: false, message: "L?i h? th?ng", error: error.message });
     }
@@ -1880,15 +1740,15 @@ export const rejectEventCancellation = async (req, res) => {
     try {
         const { eventId } = req.params;
         const { reason } = req.body;
-        if (!reason) return res.status(400).json({ success: false, message: "Vui l�ng nh?p l� do t? ch?i." });
+        if (!reason) return res.status(400).json({ success: false, message: "Vui l�ng nh?p l� do t? ch?i." });
 
         const { EventCancellationRequest } = await import("../events/eventCancellationRequest.model.js");
-        
+
         const request = await EventCancellationRequest.findOne({ eventId, status: "pending" });
-        if (!request) return res.status(404).json({ success: false, message: "Kh�ng t�m th?y y�u c?u h?y dang ch? duy?t." });
+        if (!request) return res.status(404).json({ success: false, message: "Kh�ng t�m th?y y�u c?u h?y dang ch? duy?t." });
 
         const event = await Event.findById(eventId);
-        if (!event) return res.status(404).json({ success: false, message: "S? ki?n kh�ng t?n t?i." });
+        if (!event) return res.status(404).json({ success: false, message: "S? ki?n kh�ng t?n t?i." });
 
         event.status = "published";
         await event.save();
@@ -1910,7 +1770,7 @@ export const rejectEventCancellation = async (req, res) => {
 
         // Notify Organizer (can add email here later)
 
-        return res.status(200).json({ success: true, message: "�� t? ch?i y�u c?u h?y s? ki?n." });
+        return res.status(200).json({ success: true, message: "�� t? ch?i y�u c?u h?y s? ki?n." });
     } catch (error) {
         return res.status(500).json({ success: false, message: "L?i h? th?ng", error: error.message });
     }
