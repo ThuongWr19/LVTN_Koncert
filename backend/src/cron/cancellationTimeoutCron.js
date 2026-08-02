@@ -1,11 +1,10 @@
-import cron from "node-cron";
 import { EventCancellationRequest } from "../modules/events/eventCancellationRequest.model.js";
 import { Event } from "../modules/events/event.model.js";
 import { AuditLog } from "../modules/admin/admin.model.js";
 
-// Chạy vào 3:00 sáng mỗi ngày
+// Chạy định kỳ mỗi 12 giờ
 export const scheduleCancellationTimeout = () => {
-    cron.schedule("0 3 * * *", async () => {
+    setInterval(async () => {
         console.log("[CRON] Bắt đầu quét Yêu cầu hủy sự kiện quá hạn...");
 
         try {
@@ -48,5 +47,5 @@ export const scheduleCancellationTimeout = () => {
         } catch (error) {
             console.error("[CRON] Lỗi tổng quát trong cancellationTimeoutCron:", error);
         }
-    });
+    }, 12 * 60 * 60 * 1000); // 12 tiếng chạy 1 lần
 };

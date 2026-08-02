@@ -1,13 +1,12 @@
-import cron from "node-cron";
 import mongoose from "mongoose";
 import { Event } from "../modules/events/event.model.js";
 import { Dispute } from "../modules/disputes/dispute.model.js";
 import { Organization, OrgWalletTransaction } from "../modules/organizers/organizer.model.js";
 import { AuditLog } from "../modules/admin/admin.model.js";
 
-// Chạy vào 2:00 sáng mỗi ngày
+// Chạy định kỳ mỗi 12 giờ
 export const scheduleEscrowRelease = () => {
-    cron.schedule("0 2 * * *", async () => {
+    setInterval(async () => {
         console.log("[CRON] Bắt đầu quét giải phóng Escrow cho các sự kiện đã kết thúc...");
 
         try {
@@ -86,5 +85,5 @@ export const scheduleEscrowRelease = () => {
         } catch (error) {
             console.error("[CRON] Lỗi tổng quát trong escrowReleaseCron:", error);
         }
-    });
+    }, 12 * 60 * 60 * 1000); // 12 tiếng chạy 1 lần
 };
