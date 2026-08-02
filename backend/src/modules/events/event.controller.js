@@ -185,6 +185,16 @@ export const updateEvent = async (req, res) => {
                 .json({ success: false, message: "Sự kiện đã mở bán. Chỉ Owner mới được quyền điều chỉnh." });
         }
 
+        const restrictedStatuses = ["cancelled", "pending_cancellation", "cancelled_pending_refund"];
+        if (restrictedStatuses.includes(event.status)) {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(403).json({ 
+                success: false, 
+                message: "Không thể chỉnh sửa sự kiện đã hủy hoặc đang trong quá trình hủy." 
+            });
+        }
+
         const protectedFields = ["_id", "orgId", "createdBy", "createdAt"];
         Object.keys(req.body).forEach((key) => {
             if (!protectedFields.includes(key)) event[key] = req.body[key];

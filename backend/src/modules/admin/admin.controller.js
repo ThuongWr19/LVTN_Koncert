@@ -1690,7 +1690,7 @@ export const getEventCancellationRequests = async (req, res) => {
             }
         });
     } catch (error) {
-        return res.status(500).json({ success: false, message: "L?i m�y ch?", error: error.message });
+        return res.status(500).json({ success: false, message: "Lỗi máy chủ", error: error.message });
     }
 };
 
@@ -1701,10 +1701,10 @@ export const approveEventCancellation = async (req, res) => {
         const { EventCancellationRequest } = await import("../events/eventCancellationRequest.model.js");
 
         const request = await EventCancellationRequest.findOne({ eventId, status: "pending" });
-        if (!request) return res.status(404).json({ success: false, message: "Kh�ng t�m th?y y�u c?u h?y dang ch? duy?t." });
+        if (!request) return res.status(404).json({ success: false, message: "Không tìm thấy yêu cầu hủy đang chờ duyệt." });
 
-        const event = await Event.findById(eventId);
-        if (!event) return res.status(404).json({ success: false, message: "S? ki?n kh�ng t?n t?i." });
+        const event = await Event.findById(eventId).populate("createdBy");
+        if (!event) return res.status(404).json({ success: false, message: "Sự kiện không tồn tại." });
 
         // Update Event status
         event.status = "cancelled_pending_refund";
@@ -1721,7 +1721,7 @@ export const approveEventCancellation = async (req, res) => {
             action: "approve_event_cancellation",
             target_type: "EventCancellationRequest",
             target_id: request._id,
-            reason: "Admin duy?t h?y s? ki?n, chu?n b? ho�n ti?n",
+            reason: "Admin duyệt hủy sự kiện, chuẩn bị hoàn tiền",
             severity: "critical",
         });
 
@@ -1729,9 +1729,22 @@ export const approveEventCancellation = async (req, res) => {
         const { refundQueue } = await import("../../jobs/refundJob.js");
         await refundQueue.add("refundEvent", { eventId: event._id, requestId: request._id });
 
-        return res.status(200).json({ success: true, message: "�� duy?t h?y s? ki?n. Ti?n tr�nh ho�n ti?n dang ch?y ng?m." });
+        // Gửi thông báo cho BTC
+        if (event.createdBy) {
+            const { Notification } = await import("../notifications/notification.model.js");
+            await Notification.create({
+                userId: event.createdBy._id,
+                title: "Yêu cầu hủy sự kiện được duyệt",
+                content: `Yêu cầu hủy sự kiện "${event.name}" của bạn đã được duyệt. Hệ thống đang tiến hành hoàn tiền.`,
+                type: "event",
+            });
+            const { sendEventCancellationStatusEmail } = await import("../../utils/utils.js");
+            await sendEventCancellationStatusEmail(event.createdBy.email, event.createdBy.full_name, event.name, true, "");
+        }
+
+        return res.status(200).json({ success: true, message: "Đã duyệt hủy sự kiện. Tiến trình hoàn tiền đang chạy ngầm." });
     } catch (error) {
-        return res.status(500).json({ success: false, message: "L?i h? th?ng", error: error.message });
+        return res.status(500).json({ success: false, message: "Lỗi hệ thống", error: error.message });
     }
 };
 
@@ -1740,15 +1753,15 @@ export const rejectEventCancellation = async (req, res) => {
     try {
         const { eventId } = req.params;
         const { reason } = req.body;
-        if (!reason) return res.status(400).json({ success: false, message: "Vui l�ng nh?p l� do t? ch?i." });
+        if (!reason) return res.status(400).json({ success: false, message: "Vui lòng nhập lý do từ chối." });
 
         const { EventCancellationRequest } = await import("../events/eventCancellationRequest.model.js");
 
         const request = await EventCancellationRequest.findOne({ eventId, status: "pending" });
-        if (!request) return res.status(404).json({ success: false, message: "Kh�ng t�m th?y y�u c?u h?y dang ch? duy?t." });
+        if (!request) return res.status(404).json({ success: false, message: "Không tìm thấy yêu cầu hủy đang chờ duyệt." });
 
-        const event = await Event.findById(eventId);
-        if (!event) return res.status(404).json({ success: false, message: "S? ki?n kh�ng t?n t?i." });
+        const event = await Event.findById(eventId).populate("createdBy");
+        if (!event) return res.status(404).json({ success: false, message: "Sự kiện không tồn tại." });
 
         event.status = "published";
         await event.save();
@@ -1768,11 +1781,22 @@ export const rejectEventCancellation = async (req, res) => {
             severity: "warning",
         });
 
-        // Notify Organizer (can add email here later)
+                // Notify Organizer
+        if (event.createdBy) {
+            const { Notification } = await import("../notifications/notification.model.js");
+            await Notification.create({
+                userId: event.createdBy._id,
+                title: "Yêu cầu hủy sự kiện bị từ chối",
+                content: `Yêu cầu hủy sự kiện "${event.name}" của bạn bị từ chối với lý do: ${reason}`,
+                type: "event",
+            });
+            const { sendEventCancellationStatusEmail } = await import("../../utils/utils.js");
+            await sendEventCancellationStatusEmail(event.createdBy.email, event.createdBy.full_name, event.name, false, reason);
+        }
 
-        return res.status(200).json({ success: true, message: "�� t? ch?i y�u c?u h?y s? ki?n." });
+        return res.status(200).json({ success: true, message: "Đã từ chối yêu cầu hủy sự kiện." });
     } catch (error) {
-        return res.status(500).json({ success: false, message: "L?i h? th?ng", error: error.message });
+        return res.status(500).json({ success: false, message: "Lỗi hệ thống", error: error.message });
     }
 };
 

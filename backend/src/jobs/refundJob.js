@@ -3,7 +3,8 @@ import { Event } from "../modules/events/event.model.js";
 import { EventCancellationRequest } from "../modules/events/eventCancellationRequest.model.js";
 import { Ticket, TicketTransfer } from "../modules/tickets/ticket.model.js";
 import { User, WalletTransaction } from "../modules/users/user.model.js";
-import { sendEventCancellationStatusEmail } from "../utils/utils.js";
+import { sendEventCancellationStatusEmail, sendRefundNotificationEmail } from "../utils/utils.js";
+import { Notification } from "../modules/notifications/notification.model.js";
 
 class SimpleQueue {
     constructor() {
@@ -64,7 +65,20 @@ class SimpleQueue {
                         await Event.findByIdAndUpdate(eventId, { $inc: { escrowBalance: -refundAmount } }, { session });
 
                         // 2. Cộng tiền vào ví User (Ticket owner)
-                        await User.findByIdAndUpdate(ticket.userId, { $inc: { walletBalance: refundAmount } }, { session });
+                        const user = await User.findByIdAndUpdate(ticket.userId, { $inc: { walletBalance: refundAmount } }, { new: true, session });
+
+                        // Gửi thông báo Notification
+                        await Notification.create([{
+                            userId: ticket.userId,
+                            title: "Hoàn tiền sự kiện bị hủy",
+                            content: `Sự kiện "${event.name}" đã bị hủy. Hệ thống hoàn lại ${new Intl.NumberFormat("vi-VN").format(refundAmount)} VNĐ vào ví của bạn.`,
+                            type: "ticket"
+                        }], { session });
+
+                        // Gửi Email thông báo (không await trong session, gửi bất đồng bộ)
+                        if (user && user.email) {
+                            sendRefundNotificationEmail(user.email, user.full_name, event.name, refundAmount).catch(e => console.error("Lỗi gửi email:", e));
+                        }
 
                         // 3. Ghi nhận giao dịch
                         await WalletTransaction.create([{

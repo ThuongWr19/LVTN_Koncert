@@ -40,6 +40,8 @@ const mapStatusToLabel = {
     locked: "Đã khóa",
     cancelled: "Đã hủy",
     removed: "Đã xóa",
+    pending_cancellation: "Chờ duyệt hủy",
+    cancelled_pending_refund: "Đã hủy (Đang hoàn tiền)",
 };
 
 const EventsPage = () => {
@@ -240,7 +242,7 @@ const EventsPage = () => {
                                         )}
                                         <div className="absolute top-2 left-2 bg-white/90 backdrop-blur-sm px-2.5 py-1.5 rounded-md flex items-center gap-1.5 text-xs font-semibold shadow-sm text-gray-700">
                                             <div
-                                                className={`w-2 h-2 rounded-full ${isPublished ? "bg-[#2EB87E]" : isPending ? "bg-amber-400" : "bg-blue-500"}`}
+                                                className={`w-2 h-2 rounded-full ${isPublished ? "bg-[#2EB87E]" : isPending ? "bg-amber-400" : (event.status === "pending_cancellation" || event.status === "cancelled_pending_refund" || event.status === "cancelled") ? "bg-red-500" : "bg-blue-500"}`}
                                             ></div>
                                             {displayStatus}
                                         </div>
@@ -325,13 +327,20 @@ const EventsPage = () => {
                                             )}
                                             <button
                                                 onClick={() => {
+                                                    if (event.status === "pending_cancellation" || event.status === "cancelled_pending_refund" || event.status === "cancelled") return;
+                                                    
                                                     if (orgRole === 'staff') {
                                                         navigate(`/organizer/events/${event._id}/scanner`);
                                                     } else {
                                                         navigate(`/organizer/events/${event._id}/dashboard`);
                                                     }
                                                 }}
-                                                className="flex-1 px-4 py-2 bg-[#2EB87E] text-white rounded-lg text-sm font-bold hover:bg-[#259767] transition-colors shadow-sm shadow-[#2EB87E]/20 text-center"
+                                                disabled={event.status === "pending_cancellation" || event.status === "cancelled_pending_refund" || event.status === "cancelled"}
+                                                className={`flex-1 px-4 py-2 text-white rounded-lg text-sm font-bold text-center transition-colors shadow-sm ${
+                                                    (event.status === "pending_cancellation" || event.status === "cancelled_pending_refund" || event.status === "cancelled")
+                                                    ? "bg-gray-400 cursor-not-allowed opacity-70" 
+                                                    : "bg-[#2EB87E] hover:bg-[#259767] shadow-[#2EB87E]/20"
+                                                }`}
                                             >
                                                 {orgRole === 'staff' ? 'Soát vé' : 'Quản lý sự kiện'}
                                             </button>

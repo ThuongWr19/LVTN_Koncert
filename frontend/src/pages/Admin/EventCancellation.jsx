@@ -135,17 +135,18 @@ const EventCancellationPage = () => {
                                 <th className="px-6 py-4">Sự kiện</th>
                                 <th className="px-6 py-4">Ban tổ chức</th>
                                 <th className="px-6 py-4">Ngày yêu cầu</th>
+                                <th className="px-6 py-4">Trạng thái</th>
                                 <th className="px-6 py-4 text-right">Hành động</th>
                             </tr>
                         </thead>
                         <tbody>
                             {loading ? (
                                 <tr>
-                                    <td colSpan="4" className="px-6 py-8 text-center text-gray-500">Đang tải...</td>
+                                    <td colSpan="5" className="px-6 py-8 text-center text-gray-500">Đang tải...</td>
                                 </tr>
                             ) : paginatedRequests.length === 0 ? (
                                 <tr>
-                                    <td colSpan="4" className="px-6 py-16 text-center">
+                                    <td colSpan="5" className="px-6 py-16 text-center">
                                         <div className="flex flex-col items-center justify-center space-y-3">
                                             <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center border border-gray-100">
                                                 <CheckCircle className="w-8 h-8 text-green-500" />
@@ -165,6 +166,13 @@ const EventCancellationPage = () => {
                                         </td>
                                         <td className="px-6 py-4 text-gray-600">{request.eventId?.orgId?.name}</td>
                                         <td className="px-6 py-4 text-gray-600">{formatDate(request.createdAt)}</td>
+                                        <td className="px-6 py-4">
+                                            {request.status === "pending" && <span className="px-2.5 py-1 bg-amber-50 text-amber-600 rounded-full text-xs font-semibold">Chờ duyệt</span>}
+                                            {request.status === "processing_refund" && <span className="px-2.5 py-1 bg-blue-50 text-blue-600 rounded-full text-xs font-semibold">Đang hoàn tiền</span>}
+                                            {request.status === "approved" && <span className="px-2.5 py-1 bg-emerald-50 text-emerald-600 rounded-full text-xs font-semibold">Đã duyệt</span>}
+                                            {request.status === "completed" && <span className="px-2.5 py-1 bg-emerald-50 text-emerald-600 rounded-full text-xs font-semibold">Hoàn tất</span>}
+                                            {request.status === "rejected" && <span className="px-2.5 py-1 bg-red-50 text-red-600 rounded-full text-xs font-semibold">Từ chối</span>}
+                                        </td>
                                         <td className="px-6 py-4 text-right space-x-2">
                                             <button
                                                 onClick={() => {
@@ -175,16 +183,20 @@ const EventCancellationPage = () => {
                                                 title="Xem chi tiết">
                                                 <Eye className="w-4 h-4" />
                                             </button>
-                                            <button
-                                                onClick={() => handleApprove(request.eventId?._id)}
-                                                className="inline-flex items-center px-3 py-1.5 bg-[#1F7A54] text-white rounded-lg text-xs font-medium hover:bg-[#155d3e] transition-colors">
-                                                Duyệt
-                                            </button>
-                                            <button
-                                                onClick={() => handleRejectClick(request)}
-                                                className="inline-flex items-center px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-xs font-medium hover:bg-red-100 transition-colors border border-red-200">
-                                                Từ chối
-                                            </button>
+                                            {request.status === "pending" && (
+                                                <>
+                                                    <button
+                                                        onClick={() => handleApprove(request.eventId?._id)}
+                                                        className="inline-flex items-center px-3 py-1.5 bg-[#1F7A54] text-white rounded-lg text-xs font-medium hover:bg-[#155d3e] transition-colors">
+                                                        Duyệt
+                                                    </button>
+                                                    <button
+                                                        onClick={() => handleRejectClick(request)}
+                                                        className="inline-flex items-center px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-xs font-medium hover:bg-red-100 transition-colors border border-red-200">
+                                                        Từ chối
+                                                    </button>
+                                                </>
+                                            )}
                                         </td>
                                     </tr>
                                 ))
@@ -231,20 +243,24 @@ const EventCancellationPage = () => {
                             >
                                 Đóng
                             </button>
-                            <button
-                                onClick={() => handleRejectClick(selectedEvent)}
-                                disabled={actionLoading}
-                                className="px-4 py-2 bg-red-50 text-red-600 border border-red-200 rounded-lg text-sm font-medium hover:bg-red-100"
-                            >
-                                Từ chối
-                            </button>
-                            <button
-                                onClick={() => handleApprove(selectedEvent.eventId?._id)}
-                                disabled={actionLoading}
-                                className="px-4 py-2 bg-[#1F7A54] text-white rounded-lg text-sm font-medium hover:bg-[#155d3e]"
-                            >
-                                Duyệt Hủy
-                            </button>
+                            {selectedEvent.status === "pending" && (
+                                <>
+                                    <button
+                                        onClick={() => handleRejectClick(selectedEvent)}
+                                        disabled={actionLoading}
+                                        className="px-4 py-2 bg-red-50 text-red-600 border border-red-200 rounded-lg text-sm font-medium hover:bg-red-100"
+                                    >
+                                        Từ chối
+                                    </button>
+                                    <button
+                                        onClick={() => handleApprove(selectedEvent.eventId?._id)}
+                                        disabled={actionLoading}
+                                        className="px-4 py-2 bg-[#1F7A54] text-white rounded-lg text-sm font-medium hover:bg-[#155d3e]"
+                                    >
+                                        Duyệt Hủy
+                                    </button>
+                                </>
+                            )}
                         </div>
                     </div>
                 )}

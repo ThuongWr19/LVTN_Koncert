@@ -695,3 +695,29 @@ export const sendOrderConfirmationEmail = async (email, order, tickets, event) =
 		console.error("Lỗi gửi mail xác nhận vé:", error);
 	}
 };
+
+export const sendRefundNotificationEmail = async (email, full_name, eventName, amount) => {
+	try {
+		const formattedAmount = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(amount);
+		const html = `
+			<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
+				<h2 style="color: #1F7A54; text-align: center;">KONCERT</h2>
+				<h3>Xin chào ${full_name},</h3>
+				<p>Chúng tôi rất tiếc phải thông báo rằng sự kiện <strong>${eventName}</strong> mà bạn đã mua vé đã bị hủy bởi Ban tổ chức.</p>
+				<p>Hệ thống đã hoàn lại số tiền vé là <strong style="color: #1F7A54;">${formattedAmount}</strong> vào ví Koncert của bạn.</p>
+				<p>Bạn có thể kiểm tra số dư ví và sử dụng số tiền này để mua vé các sự kiện khác trên hệ thống.</p>
+				<hr style="margin-top: 30px; border: 0; border-top: 1px solid #eee;" />
+				<p style="color: #666; font-size: 12px; text-align: center;">Koncert - Nền tảng kiến tạo sự kiện trực tuyến</p>
+			</div>
+		`;
+
+		await transporter.sendMail({
+			from: `"Koncert" <${process.env.EMAIL_USER}>`,
+			to: email,
+			subject: `[Koncert] THÔNG BÁO HOÀN TIỀN VÉ - Sự kiện ${eventName}`,
+			html,
+		});
+	} catch (error) {
+		console.error("Lỗi gửi mail hoàn tiền vé:", error);
+	}
+};
