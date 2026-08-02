@@ -27,7 +27,7 @@ const EventCancellationPage = () => {
             setError(null);
             const response = await adminService.getEventCancellationRequests();
             if (response.success) {
-                setRequests(response.data || []);
+                setRequests(response.data?.requests || []);
             }
         } catch (err) {
             setError(err.response?.data?.message || "Lỗi khi tải dữ liệu yêu cầu hủy.");
