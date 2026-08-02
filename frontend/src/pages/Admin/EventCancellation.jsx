@@ -1,9 +1,9 @@
 import { useState, useEffect } from "react";
 import { Search, CheckCircle, Ban, X, Eye, Calendar, AlertTriangle } from "lucide-react";
-import { adminService } from "../../../services/adminService";
-import { formatDate } from "../../../utils/formatters";
+import { adminService } from "../../services/adminService";
+import { formatDate } from "../../utils/formatters";
 import toast from "react-hot-toast";
-import Modal from "../../../components/common/Modal";
+import Modal from "../../components/common/Modal";
 
 const EventCancellationPage = () => {
     const [requests, setRequests] = useState([]);
