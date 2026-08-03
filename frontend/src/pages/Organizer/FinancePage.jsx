@@ -799,7 +799,7 @@ const FinancePage = () => {
 
                         <div className="p-4 bg-white border border-gray-200 rounded-xl shadow-sm">
                             <img
-                                src={`https://qr.sepay.vn/img?acc=${topupData.sepayAccount}&bank=${topupData.sepayBank}&amount=${topupData.topupRequest.amount}&des=${topupData.topupRequest.paymentCode}`}
+                                src={`https://qr.sepay.vn/img?acc=${topupData.sepayAccount}&bank=${topupData.sepayBank}&amount=${topupData.topupRequest.amount}&des=${topupData.sepayBank === 'VietinBank' ? 'SEVQR' : ''}${topupData.topupRequest.paymentCode}`}
                                 alt="VietQR"
                                 className="w-64 h-64 object-contain"
                             />

@@ -13,9 +13,9 @@ import { sendOrderConfirmationEmail } from "../../utils/utils.js";
 
 const SECRET_KEY = process.env.SEPAY_WEBHOOK_SECRET;
 
-const verifySignature = (payload, signature, timestamp) => {
+const verifySignature = (rawBody, signature, timestamp) => {
     if (!signature || !timestamp) return false;
-    const expected = "sha256=" + crypto.createHmac("sha256", SECRET_KEY).update(timestamp + "." + JSON.stringify(payload)).digest("hex");
+    const expected = "sha256=" + crypto.createHmac("sha256", SECRET_KEY).update(timestamp + "." + rawBody).digest("hex");
     return signature === expected;
 };
 
@@ -106,7 +106,7 @@ export const sepayWebhook = async (req, res) => {
         const signature = req.headers["x-sepay-signature"] || "";
         const timestamp = req.headers["x-sepay-timestamp"] || "";
 
-        if (!verifySignature(req.body, signature, timestamp)) {
+        if (!verifySignature(req.rawBody, signature, timestamp)) {
             console.warn("[SePay Webhook] Unauthorized attempt. Received signature:", signature);
             return res.status(401).json({
                 success: false,
@@ -117,7 +117,7 @@ export const sepayWebhook = async (req, res) => {
     }
 
     const { id: transactionId, code: sepayCode, transferAmount, transferType, content } = req.body;
-    if (transferType !== "in") return res.status(200).json({ success: true });
+    if (String(transferType).toLowerCase() !== "in") return res.status(200).json({ success: true });
 
     let code = sepayCode;
     if (content) {
@@ -215,7 +215,7 @@ export const sepayWebhook = async (req, res) => {
         return res.status(200).json({ success: true, message: "Order invalid. Refunded to wallet." });
     }
 
-    if (expectedAmount !== transferAmount) return res.status(400).json({ success: false, message: "Amount mismatch" });
+    if (Number(expectedAmount) !== Number(transferAmount)) return res.status(400).json({ success: false, message: "Amount mismatch" });
 
     const existingPayment = await Payment.findOne({ transactionCode: transactionId });
     if (existingPayment) return res.status(200).json({ success: true, message: "Already processed" });

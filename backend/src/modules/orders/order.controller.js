@@ -301,7 +301,8 @@ export const createOrder = async (req, res) => {
         if (paymentMethod === "sepay") {
             const bankAccount = process.env.SEPAY_BANK_ACCOUNT;
             const bankName = process.env.SEPAY_BANK_NAME;
-            const qrUrl = `https://qr.sepay.vn/img?acc=${bankAccount}&bank=${bankName}&amount=${order.finalAmount}&des=${order.paymentCode}`;
+            const desPrefix = bankName === "VietinBank" ? "SEVQR" : "";
+            const qrUrl = `https://qr.sepay.vn/img?acc=${bankAccount}&bank=${bankName}&amount=${order.finalAmount}&des=${desPrefix}${order.paymentCode}`;
 
             const { SystemSetting } = await import("../admin/admin.model.js");
             const settings = await SystemSetting.findOne({});
@@ -393,7 +394,8 @@ export const getOrderDetail = async (req, res) => {
             if (order.paymentMethod === "sepay" && order.status === "pending") {
                 const bankAccount = process.env.SEPAY_BANK_ACCOUNT;
                 const bankName = process.env.SEPAY_BANK_NAME;
-                const qrUrl = `https://qr.sepay.vn/img?acc=${bankAccount}&bank=${bankName}&amount=${order.finalAmount}&des=${order.paymentCode}`;
+                const desPrefix = bankName === "VietinBank" ? "SEVQR" : "";
+                const qrUrl = `https://qr.sepay.vn/img?acc=${bankAccount}&bank=${bankName}&amount=${order.finalAmount}&des=${desPrefix}${order.paymentCode}`;
 
                 const { SystemSetting } = await import("../admin/admin.model.js");
                 const settings = await SystemSetting.findOne({});
@@ -434,7 +436,8 @@ export const getOrderDetail = async (req, res) => {
             if (resaleOrder.paymentMethod === "sepay" && resaleOrder.status === "pending") {
                 const bankAccount = process.env.SEPAY_BANK_ACCOUNT;
                 const bankName = process.env.SEPAY_BANK_NAME;
-                const qrUrl = `https://qr.sepay.vn/img?acc=${bankAccount}&bank=${bankName}&amount=${resaleOrder.amount}&des=${resaleOrder.paymentCode}`;
+                const desPrefix = bankName === "VietinBank" ? "SEVQR" : "";
+                const qrUrl = `https://qr.sepay.vn/img?acc=${bankAccount}&bank=${bankName}&amount=${resaleOrder.amount}&des=${desPrefix}${resaleOrder.paymentCode}`;
 
                 const { SystemSetting } = await import("../admin/admin.model.js");
                 const settings = await SystemSetting.findOne({});
