@@ -1018,10 +1018,8 @@ export const publishEvent = async (req, res) => {
             });
         }
 
-        // Trừ tiền ví
         await Organization.findByIdAndUpdate(orgId, { $inc: { walletBalance: -DEPOSIT_AMOUNT } });
 
-        // Tạo giao dịch ví
         await OrgWalletTransaction.create({
             orgId,
             eventId,
@@ -1062,7 +1060,6 @@ export const cancelEventByBTC = async (req, res) => {
 
         const event = req.event;
 
-        // Kiểm tra xem thời gian bắt đầu sự kiện đã qua chưa
         if (new Date() >= new Date(event.startDate)) {
             return res.status(400).json({ success: false, message: "Sự kiện đã bắt đầu hoặc kết thúc, không thể yêu cầu hủy." });
         }
@@ -1077,7 +1074,6 @@ export const cancelEventByBTC = async (req, res) => {
         });
 
         if (ticketsSold > 0) {
-            // Sự kiện đã bán vé, phải gửi yêu cầu lên Admin
             event.status = "pending_cancellation";
             event.cancellationReason = reason;
             event.updatedAt = Date.now();
@@ -1092,7 +1088,6 @@ export const cancelEventByBTC = async (req, res) => {
                 status: "pending"
             });
         } else {
-            // Chưa bán được vé nào, có thể tự động Hủy luôn
             event.status = "cancelled";
             event.cancellationReason = reason;
             event.updatedAt = Date.now();

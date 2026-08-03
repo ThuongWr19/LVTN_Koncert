@@ -243,10 +243,10 @@ const EventsPage = () => {
                                 >
                                     <div className="relative w-full md:w-64 h-40 md:h-36 shrink-0 bg-gray-100 rounded-lg overflow-hidden border border-gray-100">
                                         {event.imageUrl ? (
-                                            <img
+ <img
                                                 src={event.imageUrl}
                                                 alt={event.name}
-                                                className="w-full h-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-500"
+ className="w-full h-full object-cover rounded-lg transition-transform duration-500"
                                             />
                                         ) : (
                                             <div className="w-full h-full flex items-center justify-center text-gray-400">

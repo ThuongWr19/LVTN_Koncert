@@ -353,10 +353,10 @@ const HomePage = () => {
                                                         Từ {e.minPrice.toLocaleString()}đ
                                                     </span>
                                                 )}
-                                                <img
+ <img
                                                     src={e.imageUrl || PLACEHOLDER}
                                                     alt={e.name}
-                                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 opacity-90 group-hover:opacity-100"
+ className="w-full h-full object-cover transition-transform duration-700 opacity-90 group-hover:opacity-100"
                                                     onError={(e) => {
                                                         e.target.src = PLACEHOLDER;
                                                     }}
@@ -446,13 +446,13 @@ const HomePage = () => {
                                             className="flex flex-col items-center text-center group cursor-pointer shrink-0 snap-start w-32 sm:w-40"
                                         >
                                             <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden mb-4 border border-gray-100 shadow-sm group-hover:shadow-xl transition-all duration-300 group-hover:-translate-y-1 relative">
-                                                <img
+ <img
                                                     src={
                                                         artist.imageUrl ||
                                                         `https://placehold.co/128x128/f3f4f6/111827?text=${encodeURIComponent(artist.name[0])}`
                                                     }
                                                     alt={artist.name}
-                                                    className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+ className="w-full h-full object-cover transition-transform duration-500"
                                                     onError={(e) => {
                                                         e.target.src = `https://placehold.co/128x128/f3f4f6/111827?text=${encodeURIComponent(artist.name[0])}`;
                                                     }}
@@ -477,10 +477,10 @@ const HomePage = () => {
                                             <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden mb-4 border-2 border-white shadow-md group-hover:shadow-xl transition-all duration-300 group-hover:-translate-y-1 relative bg-gray-50 p-1">
                                                 <div className="w-full h-full rounded-full overflow-hidden flex items-center justify-center">
                                                     {org.logoUrl ? (
-                                                        <img
+ <img
                                                             src={org.logoUrl}
                                                             alt={org.name}
-                                                            className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+ className="w-full h-full object-cover transition-transform duration-500"
                                                         />
                                                     ) : (
                                                         <Building2 className="w-10 h-10 text-gray-300" />
@@ -536,10 +536,10 @@ const HomePage = () => {
                                         <div className="rounded-3xl overflow-hidden border border-gray-100 shadow-sm group-hover:shadow-xl transition-all duration-300 bg-white group-hover:-translate-y-1">
                                             <div className="h-44 overflow-hidden bg-gray-100 relative">
                                                 <div className="absolute inset-0 bg-black/10 group-hover:bg-transparent transition-colors z-10" />
-                                                <img
+ <img
                                                     src={venue.imageUrl || VENUE_PLACEHOLDER}
                                                     alt={venue.name}
-                                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+ className="w-full h-full object-cover transition-transform duration-700"
                                                     onError={(e) => {
                                                         e.target.src = VENUE_PLACEHOLDER;
                                                     }}

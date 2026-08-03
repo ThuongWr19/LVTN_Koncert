@@ -284,10 +284,10 @@ const ArtistManagement = () => {
                             <div className="flex flex-col items-center justify-center w-full">
                                 <label className="flex flex-col items-center justify-center w-full h-48 border-2 border-dashed border-gray-300 rounded-xl cursor-pointer bg-gray-50 hover:bg-gray-100 transition-colors overflow-hidden relative">
                                     {(imageFile || existingImageUrl) && (
-                                        <img
+ <img
                                             src={imageFile ? URL.createObjectURL(imageFile) : existingImageUrl}
                                             alt="Preview"
-                                            className="absolute inset-0 w-full h-full object-cover"
+ className="absolute inset-0 w-full h-full object-cover"
                                         />
                                     )}
                                     <div
@@ -376,12 +376,12 @@ const ArtistManagement = () => {
                                     </>
                                 )}
                             </div>
-                            <img
+ <img
                                 src={
                                     artist.imageUrl || DEFAULT_AVATAR
                                 }
                                 alt={artist.name}
-                                className="w-24 h-24 rounded-full object-cover mb-3 border-4 border-white shadow-sm group-hover:scale-105 transition-transform"
+ className="w-24 h-24 rounded-full object-cover mb-3 border-4 border-white shadow-sm transition-transform"
                                 onError={(e) => {
                                     e.target.src = DEFAULT_AVATAR;
                                 }}

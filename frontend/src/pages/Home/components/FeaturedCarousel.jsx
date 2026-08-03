@@ -38,10 +38,10 @@ const FeaturedCarousel = ({ events }) => {
                         onClick={() => navigate(`/events/${event._id}`)}
                     >
                         <div className="absolute inset-0 bg-linear-to-t from-black/85 via-black/30 to-transparent z-10" />
-                        <img
+ <img
                             src={event.imageUrl || "https://placehold.co/1200x400?text=Koncert"}
                             alt={event.name}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+ className="w-full h-full object-cover transition-transform duration-700"
                             onError={(e) => {
                                 e.target.src = "https://placehold.co/1200x400?text=Koncert";
                             }}

@@ -93,7 +93,7 @@ const ArtistsOrganizersPage = () => {
                                         >
                                             <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden mb-5 border-4 border-gray-50 group-hover:border-emerald-100 transition-colors relative">
                                                 {artist.imageUrl || artist.avatar ? (
-                                                    <img src={artist.imageUrl || artist.avatar} alt={artist.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
+ <img src={artist.imageUrl || artist.avatar} alt={artist.name} className="w-full h-full object-cover transition-transform duration-500" />
                                                 ) : (
                                                     <div className="w-full h-full flex items-center justify-center bg-gray-100">
                                                         <User className="w-12 h-12 text-gray-400" />
@@ -123,7 +123,7 @@ const ArtistsOrganizersPage = () => {
                                         >
                                             <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden mb-5 border-4 border-gray-50 group-hover:border-emerald-100 transition-colors relative">
                                                 {org.logoUrl || org.logo ? (
-                                                    <img src={org.logoUrl || org.logo} alt={org.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
+ <img src={org.logoUrl || org.logo} alt={org.name} className="w-full h-full object-cover transition-transform duration-500" />
                                                 ) : (
                                                     <div className="w-full h-full flex items-center justify-center bg-gray-100 text-gray-500 text-2xl font-black">
                                                         <Building2 className="w-10 h-10 text-gray-300" />

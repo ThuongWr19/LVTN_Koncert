@@ -27,7 +27,6 @@ export const getWalletInfo = async (req, res) => {
         const approvedWithdrawals = await WithdrawalRequest.find({ orgId, status: "approved" });
         const totalWithdrawn = approvedWithdrawals.reduce((sum, req) => sum + req.amount, 0);
 
-        // Fetch all events that have either escrowBalance > 0 or are associated with the org
         const events = await Event.find({ orgId }).select("_id name startDate imageUrl escrowBalance status");
 
         const releaseTransactions = await OrgWalletTransaction.find({ orgId, type: "escrow_release" });
@@ -114,7 +113,6 @@ export const createWithdrawalRequest = async (req, res) => {
             return res.status(404).json({ success: false, message: "Sự kiện không tồn tại hoặc không thuộc tổ chức của bạn" });
         }
 
-        // Calculate available amount for this specific event
         const releases = await OrgWalletTransaction.find({ orgId, eventId, type: "escrow_release" });
         const releasedAmount = releases.reduce((sum, tx) => sum + tx.amount, 0);
 
@@ -226,7 +224,6 @@ export const createTopupRequest = async (req, res) => {
             return res.status(404).json({ success: false, message: "Không tìm thấy tổ chức" });
         }
 
-        // KNCTUP + timestamp + random (để khớp với regex KNC... của SePay)
         const paymentCode = `KNCTUP${Date.now()}${Math.random().toString(36).substring(2, 6)}`.toUpperCase();
 
         const newTopup = await TopupRequest.create({
@@ -236,7 +233,6 @@ export const createTopupRequest = async (req, res) => {
             status: "pending"
         });
 
-        // Config SePay
         const sepayAccount = process.env.SEPAY_BANK_ACCOUNT || "0396030103";
         const sepayBank = process.env.SEPAY_BANK_NAME || "MBBank";
 

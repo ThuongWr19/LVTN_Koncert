@@ -299,7 +299,6 @@ export const sepayWebhook = async (req, res) => {
         await generateTicketsForOrder(order);
 
         if (event && event.orgId) {
-            // [DEFERRED FEE]: Giam 100% tiền khách trả vào Escrow của Sự kiện
             await Event.findByIdAndUpdate(event._id, { $inc: { escrowBalance: expectedAmount } });
         }
 

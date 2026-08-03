@@ -1707,11 +1707,9 @@ export const approveEventCancellation = async (req, res) => {
         const event = await Event.findById(eventId).populate("createdBy");
         if (!event) return res.status(404).json({ success: false, message: "Sự kiện không tồn tại." });
 
-        // Update Event status
         event.status = "cancelled_pending_refund";
         await event.save();
 
-        // Update Request status
         request.status = "processing_refund";
         request.processedBy = req.user.userId;
         request.processedAt = Date.now();
@@ -1726,11 +1724,9 @@ export const approveEventCancellation = async (req, res) => {
             severity: "critical",
         });
 
-        // Trigger Queue Job for refunding
         const { refundQueue } = await import("../../jobs/refundJob.js");
         await refundQueue.add("refundEvent", { eventId: event._id, requestId: request._id });
 
-        // Gửi thông báo cho BTC
         if (event.createdBy) {
             const { Notification } = await import("../notifications/notification.model.js");
             await Notification.create({
@@ -1790,7 +1786,6 @@ export const rejectEventCancellation = async (req, res) => {
             severity: "warning",
         });
 
-                // Notify Organizer
         if (event.createdBy) {
             const { Notification } = await import("../notifications/notification.model.js");
             await Notification.create({

@@ -2,7 +2,7 @@ const EventCard = ({ image, tag, title, venue, date, tagColor = "bg-emerald-500/
 	return (
 		<div className={`relative rounded-4xl overflow-hidden group cursor-pointer ${className}`}>
 			<div
-				className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-105"
+ className="absolute inset-0 bg-cover bg-center transition-transform duration-700 "
 				style={{ backgroundImage: `url('${image}')` }}></div>
 			<div className="absolute inset-0 bg-linear-to-t from-black/90 to-transparent"></div>
 			<div className="absolute bottom-6 left-6 right-6 text-white">

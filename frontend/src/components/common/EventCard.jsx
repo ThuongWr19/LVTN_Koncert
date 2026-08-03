@@ -22,10 +22,10 @@ const EventCard = ({ event, badge, badgeColor = "bg-gray-900" }) => (
                 </span>
             )}
             <div className="absolute inset-0 bg-black/5 group-hover:bg-transparent transition-colors z-0" />
-            <img
+ <img
                 src={event.imageUrl || PLACEHOLDER}
                 alt={event.name}
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+ className="w-full h-full object-cover transition-transform duration-700"
                 onError={(e) => {
                     e.target.src = PLACEHOLDER;
                 }}

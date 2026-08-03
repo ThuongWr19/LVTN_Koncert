@@ -61,13 +61,10 @@ class SimpleQueue {
                     for (const ticket of tickets) {
                         const refundAmount = ticket.purchasePrice || 0;
 
-                        // 1. Trừ Escrow (cho phép âm tạm thời hoặc update cuối cùng)
                         await Event.findByIdAndUpdate(eventId, { $inc: { escrowBalance: -refundAmount } }, { session });
 
-                        // 2. Cộng tiền vào ví User (Ticket owner)
                         const user = await User.findByIdAndUpdate(ticket.userId, { $inc: { walletBalance: refundAmount } }, { new: true, session });
 
-                        // Gửi thông báo Notification
                         await Notification.create([{
                             userId: ticket.userId,
                             title: "Hoàn tiền sự kiện bị hủy",
@@ -75,12 +72,10 @@ class SimpleQueue {
                             type: "ticket"
                         }], { session });
 
-                        // Gửi Email thông báo (không await trong session, gửi bất đồng bộ)
                         if (user && user.email) {
                             sendRefundNotificationEmail(user.email, user.full_name, event.name, refundAmount).catch(e => console.error("Lỗi gửi email:", e));
                         }
 
-                        // 3. Ghi nhận giao dịch
                         await WalletTransaction.create([{
                             userId: ticket.userId,
                             eventId: eventId,
@@ -90,12 +85,10 @@ class SimpleQueue {
                             description: `Hoàn tiền vé ${ticket.ticketCode} do sự kiện bị hủy`
                         }], { session });
 
-                        // 4. Đổi trạng thái vé
                         ticket.status = "cancelled";
                         ticket.cancellationReason = "Sự kiện bị hủy";
                         await ticket.save({ session });
 
-                        // 5. Hủy Transfer nếu có
                         await TicketTransfer.updateMany({ ticketId: ticket._id, status: "pending" }, { status: "cancelled" }, { session });
                     }
 

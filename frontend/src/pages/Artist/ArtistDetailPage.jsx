@@ -109,7 +109,7 @@ const ArtistDetailPage = () => {
                         <div className="bg-white rounded-3xl p-8 border border-gray-100 shadow-sm flex flex-col items-center text-center">
                             <div className="w-40 h-40 rounded-full shadow-lg border-4 border-white overflow-hidden bg-gray-50 mb-6 relative">
                                 {artist.imageUrl ? (
-                                    <img src={artist.imageUrl} alt={artist.name} className="w-full h-full object-cover" />
+ <img src={artist.imageUrl} alt={artist.name} className="w-full h-full object-cover" />
                                 ) : (
                                     <div className="w-full h-full flex items-center justify-center">
                                         <User className="w-20 h-20 text-gray-300" />
@@ -191,10 +191,10 @@ const ArtistDetailPage = () => {
                                                     className={`flex flex-col sm:flex-row gap-5 bg-white hover:bg-gray-50 transition-all p-4 rounded-2xl border border-gray-100 shadow-sm hover:shadow-md cursor-pointer group ${opacityClass}`}
                                                 >
                                                     <div className="w-full sm:w-56 h-36 rounded-xl overflow-hidden shrink-0 relative bg-gray-900">
-                                                        <img
+ <img
                                                             src={event.imageUrl}
                                                             alt={event.name}
-                                                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 opacity-90 group-hover:opacity-100"
+ className="w-full h-full object-cover transition-transform duration-700 opacity-90 group-hover:opacity-100"
                                                         />
                                                     </div>
 

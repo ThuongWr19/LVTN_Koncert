@@ -119,10 +119,10 @@ const OrganizerDetailPage = () => {
                                 <div className="w-40 h-40 rounded-full bg-white p-1 border border-gray-100 shadow-md mb-6 relative">
                                     <div className="w-full h-full rounded-full overflow-hidden bg-gray-50 flex items-center justify-center">
                                         {organizer.logoUrl ? (
-                                            <img
+ <img
                                                 src={organizer.logoUrl}
                                                 alt={organizer.name}
-                                                className="w-full h-full object-cover"
+ className="w-full h-full object-cover"
                                             />
                                         ) : (
                                             <Building2 className="w-16 h-16 text-gray-300" />
@@ -181,10 +181,10 @@ const OrganizerDetailPage = () => {
                                     className="rounded-2xl overflow-hidden cursor-pointer group relative shadow-sm border border-gray-100"
                                     onClick={() => navigate(`/events/${events[0]._id}`)}
                                 >
-                                    <img
+ <img
                                         src={events[0].imageUrl}
                                         alt={events[0].name}
-                                        className="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-500"
+ className="w-full h-48 object-cover transition-transform duration-500"
                                     />
                                     <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/20 to-transparent pointer-events-none" />
                                     <div className="absolute bottom-0 left-0 p-4 w-full">
@@ -234,10 +234,10 @@ const OrganizerDetailPage = () => {
                                                     className={`flex flex-col sm:flex-row gap-5 bg-white p-4 rounded-2xl hover:bg-gray-50 transition-all border border-gray-100 hover:border-[#1F7A54]/30 shadow-sm hover:shadow-md cursor-pointer ${opacityClass}`}
                                                 >
                                                     <div className="w-full sm:w-56 h-36 rounded-xl overflow-hidden shrink-0 relative bg-gray-900 border border-gray-100">
-                                                        <img
+ <img
                                                             src={event.imageUrl}
                                                             alt={event.name}
-                                                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 opacity-90 group-hover:opacity-100"
+ className="w-full h-full object-cover transition-transform duration-700 opacity-90 group-hover:opacity-100"
                                                         />
                                                     </div>
                                                     <div className="flex-1 flex flex-col justify-center">

@@ -1,5 +1,17 @@
 import { useState, useEffect } from "react";
-import { User, Building2, Phone, Mail, MapPin, FileText, Landmark, Wallet, Upload, AlertCircle, Save } from "lucide-react";
+import {
+    User,
+    Building2,
+    Phone,
+    Mail,
+    MapPin,
+    FileText,
+    Landmark,
+    Wallet,
+    Upload,
+    AlertCircle,
+    Save,
+} from "lucide-react";
 import toast from "react-hot-toast";
 import organizerService from "../../services/organizerService";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
@@ -9,7 +21,7 @@ const OrganizerProfilePage = () => {
     const [activeTab, setActiveTab] = useState("basic"); // basic | bank
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
-    
+
     const [basicInfo, setBasicInfo] = useState({
         name: "",
         taxCode: "",
@@ -18,19 +30,11 @@ const OrganizerProfilePage = () => {
         phone: "",
         description: "",
     });
-    
+
     const [logoFile, setLogoFile] = useState(null);
     const [logoPreview, setLogoPreview] = useState(DEFAULT_AVATAR);
-    
-    const [bankInfo, setBankInfo] = useState({
-        bankName: "",
-        accountNumber: "",
-        accountHolder: "",
-    });
 
-    useEffect(() => {
-        fetchOrgInfo();
-    }, []);
+    const [bankInfo, setBankInfo] = useState({ bankName: "", accountNumber: "", accountHolder: "" });
 
     const fetchOrgInfo = async () => {
         try {
@@ -65,6 +69,10 @@ const OrganizerProfilePage = () => {
         }
     };
 
+    useEffect(() => {
+        fetchOrgInfo();
+    }, []);
+
     const handleLogoChange = (e) => {
         const file = e.target.files[0];
         if (file) {
@@ -87,11 +95,11 @@ const OrganizerProfilePage = () => {
             if (logoFile) {
                 formData.append("logo", logoFile);
             }
-            
+
             const res = await organizerService.updateMyOrganization(formData);
             if (res.data.success) {
                 toast.success("Cập nhật thông tin thành công");
-                fetchOrgInfo(); // Refresh to get the latest Cloudinary URL if uploaded
+                fetchOrgInfo();
             }
         } catch (error) {
             console.error(error);
@@ -120,7 +128,7 @@ const OrganizerProfilePage = () => {
 
     if (loading) {
         return (
-            <div className="flex items-center justify-center min-h-[400px]">
+            <div className="flex items-center justify-center min-h-100">
                 <LoadingSpinner size="lg" />
             </div>
         );
@@ -168,7 +176,9 @@ const OrganizerProfilePage = () => {
                                             src={logoPreview}
                                             alt="Logo BTC"
                                             className="w-full h-full object-cover"
-                                            onError={(e) => { e.target.src = DEFAULT_AVATAR; }}
+                                            onError={(e) => {
+                                                e.target.src = DEFAULT_AVATAR;
+                                            }}
                                         />
                                     </div>
                                     <label className="absolute inset-0 flex flex-col items-center justify-center bg-black/50 text-white opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer rounded-xl">
@@ -185,7 +195,8 @@ const OrganizerProfilePage = () => {
                                 <div className="flex-1 text-center sm:text-left">
                                     <h3 className="text-lg font-medium text-gray-900">Logo Tổ Chức</h3>
                                     <p className="text-sm text-gray-500 mt-1">
-                                        Nên sử dụng ảnh vuông (tỷ lệ 1:1), định dạng JPG, PNG hoặc GIF. Kích thước tối đa 5MB.
+                                        Nên sử dụng ảnh vuông (tỷ lệ 1:1), định dạng JPG, PNG hoặc GIF. Kích thước tối
+                                        đa 5MB.
                                     </p>
                                 </div>
                             </div>
@@ -266,9 +277,7 @@ const OrganizerProfilePage = () => {
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">
-                                    Địa chỉ trụ sở
-                                </label>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Địa chỉ trụ sở</label>
                                 <div className="relative">
                                     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                                         <MapPin className="h-5 w-5 text-gray-400" />
@@ -284,9 +293,7 @@ const OrganizerProfilePage = () => {
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">
-                                    Mô tả tổ chức
-                                </label>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Mô tả tổ chức</label>
                                 <textarea
                                     rows={4}
                                     value={basicInfo.description}
@@ -320,7 +327,8 @@ const OrganizerProfilePage = () => {
                                 <div>
                                     <h4 className="text-sm font-medium text-yellow-800">Lưu ý quan trọng</h4>
                                     <p className="text-sm text-yellow-700 mt-1">
-                                        Thông tin tài khoản ngân hàng này sẽ được sử dụng để nhận tiền từ việc bán vé (sau khi trừ phí nền tảng). Vui lòng đảm bảo thông tin chính xác.
+                                        Thông tin tài khoản ngân hàng này sẽ được sử dụng để nhận tiền từ việc bán vé
+                                        (sau khi trừ phí nền tảng). Vui lòng đảm bảo thông tin chính xác.
                                     </p>
                                 </div>
                             </div>
@@ -357,7 +365,9 @@ const OrganizerProfilePage = () => {
                                             type="text"
                                             required
                                             value={bankInfo.accountNumber}
-                                            onChange={(e) => setBankInfo({ ...bankInfo, accountNumber: e.target.value })}
+                                            onChange={(e) =>
+                                                setBankInfo({ ...bankInfo, accountNumber: e.target.value })
+                                            }
                                             className="block w-full pl-10 pr-3 py-2.5 border border-gray-300 rounded-lg focus:ring-[#1F7A54] focus:border-[#1F7A54] sm:text-sm"
                                             placeholder="Nhập số tài khoản"
                                         />
@@ -376,7 +386,12 @@ const OrganizerProfilePage = () => {
                                             type="text"
                                             required
                                             value={bankInfo.accountHolder}
-                                            onChange={(e) => setBankInfo({ ...bankInfo, accountHolder: e.target.value.toUpperCase() })}
+                                            onChange={(e) =>
+                                                setBankInfo({
+                                                    ...bankInfo,
+                                                    accountHolder: e.target.value.toUpperCase(),
+                                                })
+                                            }
                                             className="block w-full pl-10 pr-3 py-2.5 border border-gray-300 rounded-lg focus:ring-[#1F7A54] focus:border-[#1F7A54] sm:text-sm"
                                             placeholder="NGUYEN VAN A"
                                         />

@@ -19,7 +19,7 @@ const getTransactionTypeLabel = (type) => {
         event_deposit: "Cọc sự kiện",
         deposit_refund: "Hoàn cọc",
         topup: "Nạp tiền",
-        mock_topup: "Nạp tiền (Test)"
+        mock_topup: "Nạp tiền (Test)",
     };
     return labels[type] || type;
 };
@@ -41,7 +41,6 @@ const FinancePage = () => {
     const [withdrawals, setWithdrawals] = useState([]);
     const [activeTab, setActiveTab] = useState("eventRevenues"); // 'eventRevenues', 'withdrawals', or 'transactions'
 
-    // Transactions states
     const [transactions, setTransactions] = useState([]);
     const [txPage, setTxPage] = useState(1);
     const [txLimit, setTxLimit] = useState(10);
@@ -66,7 +65,7 @@ const FinancePage = () => {
             setLoading(true);
             const [walletRes, withdrawalsRes] = await Promise.all([
                 organizerService.getWalletInfo(),
-                organizerService.getWithdrawalRequests()
+                organizerService.getWithdrawalRequests(),
             ]);
 
             if (walletRes.data.success) {
@@ -162,12 +161,12 @@ const FinancePage = () => {
         }
     };
 
-    const handleCloseTopupModal = () => {
+    const handleCloseTopupModal = useCallback(() => {
         setIsTopupModalOpen(false);
         setTopupData(null);
         setTopupAmount(500000);
-        fetchFinanceData(); // refresh balance in case they transferred
-    };
+        fetchFinanceData();
+    }, [fetchFinanceData]);
 
     useEffect(() => {
         let interval;
@@ -187,7 +186,7 @@ const FinancePage = () => {
         return () => {
             if (interval) clearInterval(interval);
         };
-    }, [isTopupModalOpen, topupData]);
+    }, [isTopupModalOpen, topupData, handleCloseTopupModal]);
 
     const viewProof = (url) => {
         setProofImage(url);
@@ -239,21 +238,27 @@ const FinancePage = () => {
                     <div className="flex items-center gap-3 text-gray-500 mb-2">
                         <span className="font-medium">Số dư khả dụng</span>
                     </div>
-                    <h3 className="text-3xl font-bold text-gray-900">{formatCurrency(walletData?.walletBalance || 0)}</h3>
+                    <h3 className="text-3xl font-bold text-gray-900">
+                        {formatCurrency(walletData?.walletBalance || 0)}
+                    </h3>
                 </div>
 
                 <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
                     <div className="flex items-center gap-3 text-gray-500 mb-2">
                         <span className="font-medium">Đang chờ xử lý</span>
                     </div>
-                    <h3 className="text-3xl font-bold text-gray-900">{formatCurrency(walletData?.pendingAmount || 0)}</h3>
+                    <h3 className="text-3xl font-bold text-gray-900">
+                        {formatCurrency(walletData?.pendingAmount || 0)}
+                    </h3>
                 </div>
 
                 <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
                     <div className="flex items-center gap-3 text-gray-500 mb-2">
                         <span className="font-medium">Đã rút thành công</span>
                     </div>
-                    <h3 className="text-3xl font-bold text-gray-900">{formatCurrency(walletData?.totalWithdrawn || 0)}</h3>
+                    <h3 className="text-3xl font-bold text-gray-900">
+                        {formatCurrency(walletData?.totalWithdrawn || 0)}
+                    </h3>
                 </div>
             </div>
 
@@ -286,35 +291,64 @@ const FinancePage = () => {
                                 <AlertCircle className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
                                 <div className="text-sm text-blue-800">
                                     <p className="font-semibold mb-1">Chính sách đối soát và rút tiền</p>
-                                    <p>Doanh thu bán vé sẽ được hệ thống tạm giữ để đảm bảo an toàn. <strong>Sau 14 ngày kể từ khi sự kiện kết thúc thành công</strong> và không có khiếu nại, tiền mới được giải phóng thành "Có thể rút".</p>
+                                    <p>
+                                        Doanh thu bán vé sẽ được hệ thống tạm giữ để đảm bảo an toàn.{" "}
+                                        <strong>Sau 14 ngày kể từ khi sự kiện kết thúc thành công</strong> và không có
+                                        khiếu nại, tiền mới được giải phóng thành "Có thể rút".
+                                    </p>
                                 </div>
                             </div>
                             <table className="w-full text-left border-collapse">
                                 <thead>
                                     <tr className="bg-gray-50 border-b border-gray-200">
                                         <th className="px-6 py-4 text-sm font-semibold text-gray-600">Sự kiện</th>
-                                        <th className="px-6 py-4 text-sm font-semibold text-gray-600 text-right">Tổng doanh thu</th>
-                                        <th className="px-6 py-4 text-sm font-semibold text-gray-600 text-right">Đã rút</th>
-                                        <th className="px-6 py-4 text-sm font-semibold text-gray-600 text-right">Có thể rút</th>
-                                        <th className="px-6 py-4 text-sm font-semibold text-gray-600 text-center">Thao tác</th>
+                                        <th className="px-6 py-4 text-sm font-semibold text-gray-600 text-right">
+                                            Tổng doanh thu
+                                        </th>
+                                        <th className="px-6 py-4 text-sm font-semibold text-gray-600 text-right">
+                                            Đã rút
+                                        </th>
+                                        <th className="px-6 py-4 text-sm font-semibold text-gray-600 text-right">
+                                            Có thể rút
+                                        </th>
+                                        <th className="px-6 py-4 text-sm font-semibold text-gray-600 text-center">
+                                            Thao tác
+                                        </th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {walletData?.eventRevenues?.length > 0 ? (
                                         walletData.eventRevenues.map((ev) => (
-                                            <tr key={ev.event._id} className="border-b border-gray-100 hover:bg-gray-50">
+                                            <tr
+                                                key={ev.event._id}
+                                                className="border-b border-gray-100 hover:bg-gray-50"
+                                            >
                                                 <td className="px-6 py-4">
                                                     <div className="flex items-center gap-3">
-                                                        <img src={ev.event.imageUrl} alt={ev.event.name} className="w-10 h-10 rounded-lg object-cover" />
+                                                        <img
+                                                            src={ev.event.imageUrl}
+                                                            alt={ev.event.name}
+                                                            className="w-10 h-10 rounded-lg object-cover"
+                                                        />
                                                         <div>
-                                                            <div className="text-sm font-medium text-gray-900">{ev.event.name}</div>
-                                                            <div className="text-xs text-gray-500">{formatDate(ev.event.startDate)}</div>
+                                                            <div className="text-sm font-medium text-gray-900">
+                                                                {ev.event.name}
+                                                            </div>
+                                                            <div className="text-xs text-gray-500">
+                                                                {formatDate(ev.event.startDate)}
+                                                            </div>
                                                         </div>
                                                     </div>
                                                 </td>
-                                                <td className="px-6 py-4 text-sm font-bold text-gray-900 text-right">{formatCurrency(ev.totalRevenue)}</td>
-                                                <td className="px-6 py-4 text-sm text-gray-600 text-right">{formatCurrency(ev.withdrawnAmount)}</td>
-                                                <td className="px-6 py-4 text-sm font-bold text-[#1F7A54] text-right">{formatCurrency(ev.availableToWithdraw)}</td>
+                                                <td className="px-6 py-4 text-sm font-bold text-gray-900 text-right">
+                                                    {formatCurrency(ev.totalRevenue)}
+                                                </td>
+                                                <td className="px-6 py-4 text-sm text-gray-600 text-right">
+                                                    {formatCurrency(ev.withdrawnAmount)}
+                                                </td>
+                                                <td className="px-6 py-4 text-sm font-bold text-[#1F7A54] text-right">
+                                                    {formatCurrency(ev.availableToWithdraw)}
+                                                </td>
                                                 <td className="px-6 py-4 text-center">
                                                     <button
                                                         disabled={ev.availableToWithdraw <= 0}
@@ -347,29 +381,56 @@ const FinancePage = () => {
                                 <thead>
                                     <tr className="bg-gray-50 border-b border-gray-200">
                                         <th className="px-6 py-4 text-sm font-semibold text-gray-600">Thời gian</th>
-                                        <th className="px-6 py-4 text-sm font-semibold text-gray-600 text-right">Số tiền rút</th>
-                                        <th className="px-6 py-4 text-sm font-semibold text-gray-600">Ngân hàng nhận</th>
+                                        <th className="px-6 py-4 text-sm font-semibold text-gray-600 text-right">
+                                            Số tiền rút
+                                        </th>
+                                        <th className="px-6 py-4 text-sm font-semibold text-gray-600">
+                                            Ngân hàng nhận
+                                        </th>
                                         <th className="px-6 py-4 text-sm font-semibold text-gray-600">Trạng thái</th>
-                                        <th className="px-6 py-4 text-sm font-semibold text-gray-600 text-right">Biên lai</th>
+                                        <th className="px-6 py-4 text-sm font-semibold text-gray-600 text-right">
+                                            Biên lai
+                                        </th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {withdrawals?.length > 0 ? (
                                         withdrawals.map((req) => (
                                             <tr key={req._id} className="border-b border-gray-100 hover:bg-gray-50">
-                                                <td className="px-6 py-4 text-sm text-gray-600">{formatDate(req.createdAt)}</td>
-                                                <td className="px-6 py-4 text-sm font-bold text-gray-900 text-right">{formatCurrency(req.amount)}</td>
+                                                <td className="px-6 py-4 text-sm text-gray-600">
+                                                    {formatDate(req.createdAt)}
+                                                </td>
+                                                <td className="px-6 py-4 text-sm font-bold text-gray-900 text-right">
+                                                    {formatCurrency(req.amount)}
+                                                </td>
                                                 <td className="px-6 py-4 text-sm text-gray-700">
                                                     <div className="font-medium">{req.bankName}</div>
-                                                    <div className="text-xs text-gray-500">{req.accountNumber} - {req.accountName}</div>
+                                                    <div className="text-xs text-gray-500">
+                                                        {req.accountNumber} - {req.accountName}
+                                                    </div>
                                                 </td>
                                                 <td className="px-6 py-4 text-sm">
-                                                    {req.status === "approved" && <span className="px-2 py-1 bg-green-100 text-green-700 rounded-full text-xs font-medium">Đã duyệt</span>}
-                                                    {req.status === "pending" && <span className="px-2 py-1 bg-yellow-100 text-yellow-700 rounded-full text-xs font-medium">Đang xử lý</span>}
+                                                    {req.status === "approved" && (
+                                                        <span className="px-2 py-1 bg-green-100 text-green-700 rounded-full text-xs font-medium">
+                                                            Đã duyệt
+                                                        </span>
+                                                    )}
+                                                    {req.status === "pending" && (
+                                                        <span className="px-2 py-1 bg-yellow-100 text-yellow-700 rounded-full text-xs font-medium">
+                                                            Đang xử lý
+                                                        </span>
+                                                    )}
                                                     {req.status === "rejected" && (
                                                         <div className="flex flex-col gap-1 w-fit">
-                                                            <span className="px-2 py-1 bg-red-100 text-red-700 rounded-full text-xs font-medium">Từ chối</span>
-                                                            <span className="text-xs text-red-500" title={req.adminNote}>Lý do: {req.adminNote}</span>
+                                                            <span className="px-2 py-1 bg-red-100 text-red-700 rounded-full text-xs font-medium">
+                                                                Từ chối
+                                                            </span>
+                                                            <span
+                                                                className="text-xs text-red-500"
+                                                                title={req.adminNote}
+                                                            >
+                                                                Lý do: {req.adminNote}
+                                                            </span>
                                                         </div>
                                                     )}
                                                 </td>
@@ -400,13 +461,16 @@ const FinancePage = () => {
                     )}
 
                     {activeTab === "transactions" && (
-                        <div className="overflow-x-auto flex flex-col min-h-[400px]">
+                        <div className="overflow-x-auto flex flex-col min-h-100">
                             <div className="p-4 bg-white flex justify-between items-center border-b border-gray-200">
                                 <h3 className="font-medium text-gray-800">Lịch sử giao dịch</h3>
                                 <select
                                     className="px-3 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:border-[#1F7A54]"
                                     value={txTypeFilter}
-                                    onChange={(e) => { setTxTypeFilter(e.target.value); setTxPage(1); }}
+                                    onChange={(e) => {
+                                        setTxTypeFilter(e.target.value);
+                                        setTxPage(1);
+                                    }}
                                 >
                                     <option value="">Tất cả giao dịch</option>
                                     <option value="topup">Nạp tiền</option>
@@ -418,39 +482,79 @@ const FinancePage = () => {
                             </div>
 
                             {isLoadingTx ? (
-                                <div className="flex-1 flex justify-center items-center py-12"><LoadingSpinner /></div>
+                                <div className="flex-1 flex justify-center items-center py-12">
+                                    <LoadingSpinner />
+                                </div>
                             ) : (
                                 <>
                                     <table className="w-full text-left border-collapse">
                                         <thead>
                                             <tr className="bg-gray-50 border-b border-gray-200">
-                                                <th className="px-6 py-4 text-sm font-semibold text-gray-600">Mã GD / Ngày</th>
-                                                <th className="px-2 py-4 text-sm font-semibold text-gray-600">Loại giao dịch</th>
-                                                <th className="px-6 py-4 text-sm font-semibold text-gray-600">Số tiền</th>
-                                                <th className="px-6 py-4 text-sm font-semibold text-gray-600">Trạng thái</th>
-                                                <th className="px-6 py-4 text-sm font-semibold text-gray-600">Nội dung</th>
+                                                <th className="px-6 py-4 text-sm font-semibold text-gray-600">
+                                                    Mã GD / Ngày
+                                                </th>
+                                                <th className="px-2 py-4 text-sm font-semibold text-gray-600">
+                                                    Loại giao dịch
+                                                </th>
+                                                <th className="px-6 py-4 text-sm font-semibold text-gray-600">
+                                                    Số tiền
+                                                </th>
+                                                <th className="px-6 py-4 text-sm font-semibold text-gray-600">
+                                                    Trạng thái
+                                                </th>
+                                                <th className="px-6 py-4 text-sm font-semibold text-gray-600">
+                                                    Nội dung
+                                                </th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             {transactions?.length > 0 ? (
                                                 transactions.map((tx) => (
-                                                    <tr key={tx._id} className="border-b border-gray-100 hover:bg-gray-50">
+                                                    <tr
+                                                        key={tx._id}
+                                                        className="border-b border-gray-100 hover:bg-gray-50"
+                                                    >
                                                         <td className="px-6 py-4">
-                                                            <div className="text-xs font-mono text-gray-500 mb-1" title={tx._id}>#{tx._id.slice(-6).toUpperCase()}</div>
-                                                            <div className="text-sm text-gray-900">{formatDate(tx.createdAt)}</div>
+                                                            <div
+                                                                className="text-xs font-mono text-gray-500 mb-1"
+                                                                title={tx._id}
+                                                            >
+                                                                #{tx._id.slice(-6).toUpperCase()}
+                                                            </div>
+                                                            <div className="text-sm text-gray-900">
+                                                                {formatDate(tx.createdAt)}
+                                                            </div>
                                                         </td>
                                                         <td className="px-2 py-4 text-sm font-medium text-gray-700">
                                                             {getTransactionTypeLabel(tx.type)}
                                                         </td>
-                                                        <td className={`px-6 py-4 text-sm font-bold ${getTransactionAmountClass(tx.type)}`}>
-                                                            {getTransactionAmountPrefix(tx.type)}{formatCurrency(tx.amount)}
+                                                        <td
+                                                            className={`px-6 py-4 text-sm font-bold ${getTransactionAmountClass(tx.type)}`}
+                                                        >
+                                                            {getTransactionAmountPrefix(tx.type)}
+                                                            {formatCurrency(tx.amount)}
                                                         </td>
                                                         <td className="px-6 py-4 text-sm">
-                                                            {tx.status === "success" && <span className="px-2 py-1 bg-green-100 text-green-700 rounded-full text-xs font-medium">Thành công</span>}
-                                                            {tx.status === "pending" && <span className="px-2 py-1 bg-yellow-100 text-yellow-700 rounded-full text-xs font-medium">Đang xử lý</span>}
-                                                            {tx.status === "failed" && <span className="px-2 py-1 bg-red-100 text-red-700 rounded-full text-xs font-medium">Thất bại</span>}
+                                                            {tx.status === "success" && (
+                                                                <span className="px-2 py-1 bg-green-100 text-green-700 rounded-full text-xs font-medium">
+                                                                    Thành công
+                                                                </span>
+                                                            )}
+                                                            {tx.status === "pending" && (
+                                                                <span className="px-2 py-1 bg-yellow-100 text-yellow-700 rounded-full text-xs font-medium">
+                                                                    Đang xử lý
+                                                                </span>
+                                                            )}
+                                                            {tx.status === "failed" && (
+                                                                <span className="px-2 py-1 bg-red-100 text-red-700 rounded-full text-xs font-medium">
+                                                                    Thất bại
+                                                                </span>
+                                                            )}
                                                         </td>
-                                                        <td className="px-6 py-4 text-sm text-gray-600 max-w-xs" title={tx.description}>
+                                                        <td
+                                                            className="px-6 py-4 text-sm text-gray-600 max-w-xs"
+                                                            title={tx.description}
+                                                        >
                                                             {tx.description || "-"}
                                                         </td>
                                                     </tr>
@@ -469,15 +573,17 @@ const FinancePage = () => {
                                         <div className="flex justify-between items-center px-6 py-4 border-t border-gray-200 mt-auto bg-gray-50">
                                             <button
                                                 disabled={txPage === 1}
-                                                onClick={() => setTxPage(p => p - 1)}
+                                                onClick={() => setTxPage((p) => p - 1)}
                                                 className="px-3 py-1.5 border border-gray-300 bg-white rounded text-sm disabled:opacity-50 hover:bg-gray-50 transition-colors"
                                             >
                                                 Trang trước
                                             </button>
-                                            <span className="text-sm text-gray-600">Trang {txPage} / {txTotalPages}</span>
+                                            <span className="text-sm text-gray-600">
+                                                Trang {txPage} / {txTotalPages}
+                                            </span>
                                             <button
                                                 disabled={txPage >= txTotalPages}
-                                                onClick={() => setTxPage(p => p + 1)}
+                                                onClick={() => setTxPage((p) => p + 1)}
                                                 className="px-3 py-1.5 border border-gray-300 bg-white rounded text-sm disabled:opacity-50 hover:bg-gray-50 transition-colors"
                                             >
                                                 Trang sau
@@ -491,14 +597,23 @@ const FinancePage = () => {
                 </div>
             </div>
 
-            <Modal isOpen={isBankModalOpen} onClose={() => setIsBankModalOpen(false)} title="Cấu hình tài khoản ngân hàng">
+            <Modal
+                isOpen={isBankModalOpen}
+                onClose={() => setIsBankModalOpen(false)}
+                title="Cấu hình tài khoản ngân hàng"
+            >
                 <form onSubmit={handleUpdateBank} className="space-y-4">
                     <div className="p-3 bg-blue-50 text-blue-700 rounded-lg text-sm flex gap-2">
                         <AlertCircle className="w-5 h-5 shrink-0" />
-                        <p>Thông tin này sẽ được sử dụng để Admin chuyển khoản khi bạn tạo yêu cầu rút tiền. Vui lòng nhập chính xác.</p>
+                        <p>
+                            Thông tin này sẽ được sử dụng để Admin chuyển khoản khi bạn tạo yêu cầu rút tiền. Vui lòng
+                            nhập chính xác.
+                        </p>
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Tên ngân hàng (VD: Vietcombank)</label>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                            Tên ngân hàng (VD: Vietcombank)
+                        </label>
                         <input
                             type="text"
                             required
@@ -528,24 +643,40 @@ const FinancePage = () => {
                         />
                     </div>
                     <div className="flex justify-end gap-3 mt-6">
-                        <button type="button" onClick={() => setIsBankModalOpen(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">
+                        <button
+                            type="button"
+                            onClick={() => setIsBankModalOpen(false)}
+                            className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg"
+                        >
                             Hủy
                         </button>
-                        <button type="submit" className="px-4 py-2 bg-[#1F7A54] text-white rounded-lg hover:bg-[#186042]">
+                        <button
+                            type="submit"
+                            className="px-4 py-2 bg-[#1F7A54] text-white rounded-lg hover:bg-[#186042]"
+                        >
                             Lưu thông tin
                         </button>
                     </div>
                 </form>
             </Modal>
 
-            <Modal isOpen={isWithdrawModalOpen} onClose={() => setIsWithdrawModalOpen(false)} title="Tạo yêu cầu rút tiền">
+            <Modal
+                isOpen={isWithdrawModalOpen}
+                onClose={() => setIsWithdrawModalOpen(false)}
+                title="Tạo yêu cầu rút tiền"
+            >
                 {!walletData?.bankAccountInfo?.accountNumber ? (
                     <div className="text-center py-6">
                         <AlertCircle className="w-12 h-12 text-yellow-500 mx-auto mb-3" />
                         <h3 className="text-lg font-medium text-gray-900">Chưa cấu hình ngân hàng</h3>
-                        <p className="text-gray-500 mt-2 mb-4">Bạn cần cập nhật thông tin tài khoản ngân hàng trước khi có thể rút tiền.</p>
+                        <p className="text-gray-500 mt-2 mb-4">
+                            Bạn cần cập nhật thông tin tài khoản ngân hàng trước khi có thể rút tiền.
+                        </p>
                         <button
-                            onClick={() => { setIsWithdrawModalOpen(false); setIsBankModalOpen(true); }}
+                            onClick={() => {
+                                setIsWithdrawModalOpen(false);
+                                setIsBankModalOpen(true);
+                            }}
                             className="px-4 py-2 bg-[#1F7A54] text-white rounded-lg hover:bg-[#186042]"
                         >
                             Cấu hình ngay
@@ -556,18 +687,24 @@ const FinancePage = () => {
                         <div className="bg-gray-50 p-4 rounded-lg">
                             <div className="flex justify-between text-sm mb-2">
                                 <span className="text-gray-500">Sự kiện rút tiền:</span>
-                                <span className="font-bold text-gray-900 text-right">{selectedEventWithdraw?.event?.name}</span>
+                                <span className="font-bold text-gray-900 text-right">
+                                    {selectedEventWithdraw?.event?.name}
+                                </span>
                             </div>
                             <div className="flex justify-between text-sm mb-4">
                                 <span className="text-gray-500">Số tiền sẽ rút:</span>
-                                <span className="font-bold text-[#1F7A54] text-xl">{formatCurrency(selectedEventWithdraw?.availableToWithdraw || 0)}</span>
+                                <span className="font-bold text-[#1F7A54] text-xl">
+                                    {formatCurrency(selectedEventWithdraw?.availableToWithdraw || 0)}
+                                </span>
                             </div>
                             <hr className="mb-4 border-gray-200" />
                             <div className="flex justify-between text-sm">
                                 <span className="text-gray-500">Tài khoản nhận:</span>
                                 <span className="font-medium text-gray-900 text-right">
-                                    {walletData.bankAccountInfo.bankName}<br />
-                                    {walletData.bankAccountInfo.accountNumber}<br />
+                                    {walletData.bankAccountInfo.bankName}
+                                    <br />
+                                    {walletData.bankAccountInfo.accountNumber}
+                                    <br />
                                     {walletData.bankAccountInfo.accountHolder}
                                 </span>
                             </div>
@@ -575,11 +712,22 @@ const FinancePage = () => {
 
                         <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 flex items-start gap-2">
                             <AlertCircle className="w-5 h-5 text-blue-500 shrink-0 mt-0.5" />
-                            <p className="text-sm text-blue-700">Lưu ý: Bạn chỉ có thể rút một lần toàn bộ số dư khả dụng của sự kiện. Hệ thống sẽ tạo lệnh rút với số tiền <span className="font-bold">{formatCurrency(selectedEventWithdraw?.availableToWithdraw || 0)}</span>.</p>
+                            <p className="text-sm text-blue-700">
+                                Lưu ý: Bạn chỉ có thể rút một lần toàn bộ số dư khả dụng của sự kiện. Hệ thống sẽ tạo
+                                lệnh rút với số tiền{" "}
+                                <span className="font-bold">
+                                    {formatCurrency(selectedEventWithdraw?.availableToWithdraw || 0)}
+                                </span>
+                                .
+                            </p>
                         </div>
 
                         <div className="flex justify-end gap-3 mt-6">
-                            <button type="button" onClick={() => setIsWithdrawModalOpen(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">
+                            <button
+                                type="button"
+                                onClick={() => setIsWithdrawModalOpen(false)}
+                                className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg"
+                            >
                                 Hủy
                             </button>
                             <button
@@ -611,16 +759,13 @@ const FinancePage = () => {
                     </div>
                 </div>
             )}
-            {/* TOPUP MODAL */}
-            <Modal
-                isOpen={isTopupModalOpen}
-                onClose={handleCloseTopupModal}
-                title="Nạp tiền vào ví"
-            >
+            <Modal isOpen={isTopupModalOpen} onClose={handleCloseTopupModal} title="Nạp tiền vào ví">
                 {!topupData ? (
                     <form onSubmit={handleTopupSubmit} className="space-y-4">
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Số tiền cần nạp (VNĐ)</label>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                                Số tiền cần nạp (VNĐ)
+                            </label>
                             <input
                                 type="number"
                                 min="10000"
@@ -630,7 +775,9 @@ const FinancePage = () => {
                                 onChange={(e) => setTopupAmount(Number(e.target.value))}
                                 className="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-[#1F7A54] focus:border-[#1F7A54]"
                             />
-                            <p className="text-xs text-gray-500 mt-1">Tối thiểu 10,000đ. Hệ thống sẽ tạo mã QR để thanh toán.</p>
+                            <p className="text-xs text-gray-500 mt-1">
+                                Tối thiểu 10,000đ. Hệ thống sẽ tạo mã QR để thanh toán.
+                            </p>
                         </div>
                         <div className="flex justify-end gap-3 mt-6">
                             <Button type="button" variant="outline" onClick={handleCloseTopupModal}>
@@ -645,7 +792,9 @@ const FinancePage = () => {
                     <div className="flex flex-col items-center justify-center space-y-4">
                         <div className="text-center">
                             <h3 className="font-semibold text-lg text-gray-800">Quét mã QR để thanh toán</h3>
-                            <p className="text-sm text-gray-500 mt-1">Sử dụng ứng dụng ngân hàng hoặc ví điện tử để quét mã</p>
+                            <p className="text-sm text-gray-500 mt-1">
+                                Sử dụng ứng dụng ngân hàng hoặc ví điện tử để quét mã
+                            </p>
                         </div>
 
                         <div className="p-4 bg-white border border-gray-200 rounded-xl shadow-sm">
@@ -657,12 +806,25 @@ const FinancePage = () => {
                         </div>
 
                         <div className="bg-blue-50 text-blue-800 p-4 rounded-lg text-sm w-full space-y-2 border border-blue-100">
-                            <p><strong>Số tiền:</strong> {formatCurrency(topupData.topupRequest.amount)}</p>
-                            <p><strong>Nội dung CK:</strong> <span className="font-mono bg-blue-100 px-1 py-0.5 rounded text-blue-900 font-bold">{topupData.topupRequest.paymentCode}</span></p>
-                            <p className="text-xs text-blue-600 mt-2 italic">* Nếu bạn tự chuyển khoản thủ công, vui lòng nhập chính xác nội dung chuyển khoản ở trên để hệ thống tự động nhận diện.</p>
+                            <p>
+                                <strong>Số tiền:</strong> {formatCurrency(topupData.topupRequest.amount)}
+                            </p>
+                            <p>
+                                <strong>Nội dung CK:</strong>{" "}
+                                <span className="font-mono bg-blue-100 px-1 py-0.5 rounded text-blue-900 font-bold">
+                                    {topupData.topupRequest.paymentCode}
+                                </span>
+                            </p>
+                            <p className="text-xs text-blue-600 mt-2 italic">
+                                * Nếu bạn tự chuyển khoản thủ công, vui lòng nhập chính xác nội dung chuyển khoản ở trên
+                                để hệ thống tự động nhận diện.
+                            </p>
                         </div>
 
-                        <Button onClick={handleCloseTopupModal} className="w-full mt-4 bg-[#1F7A54] hover:bg-[#186042] text-white">
+                        <Button
+                            onClick={handleCloseTopupModal}
+                            className="w-full mt-4 bg-[#1F7A54] hover:bg-[#186042] text-white"
+                        >
                             Hủy / Đóng
                         </Button>
                     </div>
