@@ -22,6 +22,7 @@ export const setupSocketHandlers = (io) => {
                         const userSeats = heldSeatsMap.get(socket.id) || [];
                         userSeats.push({ dbSeatId, seatId, eventId });
                         heldSeatsMap.set(socket.id, userSeats);
+
                         socket.broadcast.emit("seat_status_changed", { seatId, eventId, status: "held", heldBy: userId });
                         socket.emit("hold_success", { seatId, heldBy: userId });
                     } else {
