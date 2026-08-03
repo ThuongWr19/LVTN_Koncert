@@ -3,9 +3,9 @@ import { TempAsset } from "./tempAsset.model.js";
 import { Ticket } from "../tickets/ticket.model.js";
 import { Order } from "../orders/order.model.js";
 import { EventAssignment, Section, Row, Seat } from "./event.model.js";
-import { AuditLog, Venue } from "../admin/admin.model.js";
+import { AuditLog, Venue, SystemSetting } from "../admin/admin.model.js";
 import { Artist } from "../artists/artist.model.js";
-import { OrganizerMember } from "../organizers/organizer.model.js";
+import { Organization, OrganizerMember, OrgWalletTransaction } from "../organizers/organizer.model.js";
 import mongoose from "mongoose";
 import { User } from "../users/user.model.js";
 import { sendGuestTicketEmail, sendRevokeGuestTicketEmail, sendTicketStatusEmail } from "../../utils/utils.js";
@@ -1007,7 +1007,33 @@ export const publishEvent = async (req, res) => {
             }
         }
 
+        const setting = await SystemSetting.findOne();
+        const DEPOSIT_AMOUNT = setting?.eventDepositFee ?? 500000;
+        const org = await Organization.findById(orgId);
+        
+        if (!org || (org.walletBalance || 0) < DEPOSIT_AMOUNT) {
+            return res.status(400).json({
+                success: false,
+                message: `Số dư ví không đủ. Bạn cần đóng ${DEPOSIT_AMOUNT.toLocaleString()}đ phí ký quỹ để xuất bản sự kiện. Vui lòng nạp thêm tiền.`,
+            });
+        }
+
+        // Trừ tiền ví
+        await Organization.findByIdAndUpdate(orgId, { $inc: { walletBalance: -DEPOSIT_AMOUNT } });
+        
+        // Tạo giao dịch ví
+        await OrgWalletTransaction.create({
+            orgId,
+            eventId,
+            amount: -DEPOSIT_AMOUNT,
+            type: "event_deposit",
+            status: "success",
+            referenceId: eventId,
+            description: `Thanh toán phí ký quỹ xuất bản sự kiện: ${event.name}`,
+        });
+
         event.status = "pending";
+        event.depositAmount = DEPOSIT_AMOUNT;
         event.updatedAt = Date.now();
         await event.save();
 

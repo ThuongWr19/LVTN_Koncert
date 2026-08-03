@@ -18,6 +18,7 @@ const withdrawalRequestSchema = new mongoose.Schema(
     {
         userId: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
         orgId: { type: mongoose.Schema.Types.ObjectId, ref: "Organization", sparse: true },
+        eventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event" },
         amount: { type: Number, required: true },
         bankName: { type: String, required: true },
         accountNumber: { type: String, required: true },
@@ -31,3 +32,15 @@ const withdrawalRequestSchema = new mongoose.Schema(
 
 export const Payment = mongoose.model("Payment", paymentSchema);
 export const WithdrawalRequest = mongoose.model("WithdrawalRequest", withdrawalRequestSchema);
+
+const topupRequestSchema = new mongoose.Schema(
+    {
+        orgId: { type: mongoose.Schema.Types.ObjectId, ref: "Organization", required: true },
+        amount: { type: Number, required: true },
+        paymentCode: { type: String, required: true, unique: true },
+        status: { type: String, enum: ["pending", "success", "failed"], default: "pending" }
+    },
+    { timestamps: true }
+);
+
+export const TopupRequest = mongoose.model("TopupRequest", topupRequestSchema);

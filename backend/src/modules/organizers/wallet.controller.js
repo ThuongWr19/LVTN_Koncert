@@ -1,5 +1,6 @@
 import { Organization, OrgWalletTransaction } from "./organizer.model.js";
-import { WithdrawalRequest } from "../payments/payment.model.js";
+import { WithdrawalRequest, TopupRequest } from "../payments/payment.model.js";
+import { Event } from "../events/event.model.js";
 
 export const getWalletInfo = async (req, res) => {
     try {
@@ -26,6 +27,48 @@ export const getWalletInfo = async (req, res) => {
         const approvedWithdrawals = await WithdrawalRequest.find({ orgId, status: "approved" });
         const totalWithdrawn = approvedWithdrawals.reduce((sum, req) => sum + req.amount, 0);
 
+        // Fetch all events that have either escrowBalance > 0 or are associated with the org
+        const events = await Event.find({ orgId }).select("_id name startDate imageUrl escrowBalance status");
+
+        const releaseTransactions = await OrgWalletTransaction.find({ orgId, type: "escrow_release" });
+        const releaseMap = {};
+        releaseTransactions.forEach(tx => {
+            if (tx.eventId) {
+                releaseMap[tx.eventId] = (releaseMap[tx.eventId] || 0) + tx.amount;
+            }
+        });
+
+        const allWithdrawals = await WithdrawalRequest.find({ orgId, status: { $in: ["pending", "approved"] } });
+        const withdrawalMap = {};
+        allWithdrawals.forEach(wr => {
+            if (wr.eventId) {
+                withdrawalMap[wr.eventId] = (withdrawalMap[wr.eventId] || 0) + wr.amount;
+            }
+        });
+
+        const eventRevenueList = events.map(event => {
+            const released = releaseMap[event._id] || 0;
+            const withdrawn = withdrawalMap[event._id] || 0;
+            const escrow = event.escrowBalance || 0;
+            const totalRevenue = escrow + released;
+            
+            if (totalRevenue > 0) {
+                return {
+                    event: {
+                        _id: event._id,
+                        name: event.name,
+                        startDate: event.startDate,
+                        imageUrl: event.imageUrl,
+                    },
+                    totalRevenue: totalRevenue,
+                    releasedAmount: released,
+                    withdrawnAmount: withdrawn,
+                    availableToWithdraw: released - withdrawn
+                };
+            }
+            return null;
+        }).filter(e => e !== null);
+
         return res
             .status(200)
             .json({
@@ -36,6 +79,7 @@ export const getWalletInfo = async (req, res) => {
                     totalWithdrawn,
                     bankAccountInfo: org.bankAccountInfo || null,
                     transactions,
+                    eventRevenues: eventRevenueList,
                     pagination: { page, limit, totalPages, totalTransactions },
                 },
             });
@@ -48,10 +92,10 @@ export const getWalletInfo = async (req, res) => {
 export const createWithdrawalRequest = async (req, res) => {
     try {
         const orgId = req.organizer.orgId;
-        const { amount } = req.body;
+        const { eventId } = req.body;
 
-        if (!amount || isNaN(amount) || amount <= 0) {
-            return res.status(400).json({ success: false, message: "Số tiền không hợp lệ" });
+        if (!eventId) {
+            return res.status(400).json({ success: false, message: "Vui lòng chọn sự kiện để rút tiền" });
         }
 
         const org = await Organization.findById(orgId);
@@ -65,33 +109,53 @@ export const createWithdrawalRequest = async (req, res) => {
                 .json({ success: false, message: "Vui lòng cập nhật thông tin ngân hàng trước khi rút tiền" });
         }
 
-        if ((org.walletBalance || 0) < amount) {
-            return res.status(400).json({ success: false, message: "Số dư khả dụng không đủ" });
+        const event = await Event.findOne({ _id: eventId, orgId });
+        if (!event) {
+            return res.status(404).json({ success: false, message: "Sự kiện không tồn tại hoặc không thuộc tổ chức của bạn" });
         }
 
-        await Organization.findByIdAndUpdate(orgId, { $inc: { walletBalance: -amount } });
+        // Calculate available amount for this specific event
+        const releases = await OrgWalletTransaction.find({ orgId, eventId, type: "escrow_release" });
+        const releasedAmount = releases.reduce((sum, tx) => sum + tx.amount, 0);
 
-        const withdrawal = await WithdrawalRequest.create({
+        const withdrawals = await WithdrawalRequest.find({ orgId, eventId, status: { $in: ["pending", "approved"] } });
+        const withdrawnAmount = withdrawals.reduce((sum, w) => sum + w.amount, 0);
+
+        const availableAmount = releasedAmount - withdrawnAmount;
+
+        if (availableAmount <= 0) {
+            return res.status(400).json({ success: false, message: "Sự kiện này không có số dư khả dụng để rút" });
+        }
+
+        if ((org.walletBalance || 0) < availableAmount) {
+            return res.status(400).json({ success: false, message: "Số dư tổng của ví không đủ để rút" });
+        }
+
+        await Organization.findByIdAndUpdate(orgId, { $inc: { walletBalance: -availableAmount } });
+
+        const newRequest = await WithdrawalRequest.create({
             orgId,
-            amount,
-            bankName: org.bankAccountInfo.bankName,
-            accountNumber: org.bankAccountInfo.accountNumber,
-            accountName: org.bankAccountInfo.accountHolder || org.name,
+            eventId,
+            amount: availableAmount,
+            bankAccountInfo: {
+                bankName: org.bankAccountInfo.bankName,
+                accountNumber: org.bankAccountInfo.accountNumber,
+                accountHolder: org.bankAccountInfo.accountHolder,
+            },
             status: "pending",
         });
 
         await OrgWalletTransaction.create({
             orgId,
-            amount: -amount,
+            eventId,
+            amount: -availableAmount,
             type: "withdrawal",
             status: "pending",
-            referenceId: withdrawal._id,
-            description: "Yêu cầu rút tiền",
+            referenceId: newRequest._id,
+            description: `Yêu cầu rút toàn bộ số dư của sự kiện: ${event.name}`,
         });
 
-        return res
-            .status(201)
-            .json({ success: true, message: "Yêu cầu rút tiền đã được tạo thành công", data: withdrawal });
+        return res.status(201).json({ success: true, message: "Yêu cầu rút tiền đã được gửi thành công" });
     } catch (error) {
         console.error("Error in createWithdrawalRequest:", error);
         return res.status(500).json({ success: false, message: "Lỗi máy chủ" });
@@ -129,6 +193,7 @@ export const getWithdrawalRequests = async (req, res) => {
         const limit = parseInt(req.query.limit) || 10;
 
         const requests = await WithdrawalRequest.find({ orgId })
+            .populate("eventId", "name")
             .sort({ createdAt: -1 })
             .skip((page - 1) * limit)
             .limit(limit);
@@ -143,6 +208,49 @@ export const getWithdrawalRequests = async (req, res) => {
             });
     } catch (error) {
         console.error("Error in getWithdrawalRequests:", error);
+        return res.status(500).json({ success: false, message: "Lỗi máy chủ" });
+    }
+};
+
+export const createTopupRequest = async (req, res) => {
+    try {
+        const orgId = req.organizer.orgId;
+        const { amount } = req.body;
+
+        if (!amount || isNaN(amount) || amount < 10000) {
+            return res.status(400).json({ success: false, message: "Số tiền nạp không hợp lệ (tối thiểu 10,000đ)" });
+        }
+
+        const org = await Organization.findById(orgId);
+        if (!org) {
+            return res.status(404).json({ success: false, message: "Không tìm thấy tổ chức" });
+        }
+
+        // KNCTUP + timestamp + random (để khớp với regex KNC... của SePay)
+        const paymentCode = `KNCTUP${Date.now()}${Math.random().toString(36).substring(2, 6)}`.toUpperCase();
+
+        const newTopup = await TopupRequest.create({
+            orgId,
+            amount,
+            paymentCode,
+            status: "pending"
+        });
+
+        // Config SePay
+        const sepayAccount = process.env.SEPAY_BANK_ACCOUNT || "0396030103";
+        const sepayBank = process.env.SEPAY_BANK_NAME || "MBBank";
+
+        return res.status(200).json({ 
+            success: true, 
+            message: "Tạo yêu cầu nạp tiền thành công",
+            data: {
+                topupRequest: newTopup,
+                sepayAccount,
+                sepayBank
+            }
+        });
+    } catch (error) {
+        console.error("Error in createTopupRequest:", error);
         return res.status(500).json({ success: false, message: "Lỗi máy chủ" });
     }
 };

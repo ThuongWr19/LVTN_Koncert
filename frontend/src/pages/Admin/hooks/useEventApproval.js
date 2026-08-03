@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { adminService } from "../../../services/adminService.js";
+import toast from "react-hot-toast";
 
 export const useEventApproval = (defaultTab) => {
 	const [events, setEvents] = useState([]);
@@ -10,9 +11,12 @@ export const useEventApproval = (defaultTab) => {
 	const [rejectModalOpen, setRejectModalOpen] = useState(false);
 	const [suspendModalOpen, setSuspendModalOpen] = useState(false);
 	const [detailModalOpen, setDetailModalOpen] = useState(false);
+	const [cancellationModalOpen, setCancellationModalOpen] = useState(false);
 	const [selectedEvent, setSelectedEvent] = useState(null);
+	const [cancellationRequestInfo, setCancellationRequestInfo] = useState(null);
 	const [rejectReason, setRejectReason] = useState("");
 	const [suspendReason, setSuspendReason] = useState("");
+	const [actionLoading, setActionLoading] = useState(false);
 
 	useEffect(() => {
 		const fetchEvents = async () => {
@@ -127,6 +131,56 @@ export const useEventApproval = (defaultTab) => {
 		}
 	};
 
+	const fetchCancellationRequest = async (eventId) => {
+		try {
+			const res = await adminService.getEventCancellationRequests();
+			if (res.success && res.data?.requests) {
+				const req = res.data.requests.find(r => r.eventId?._id === eventId && r.status === 'pending');
+				setCancellationRequestInfo(req || null);
+			}
+		} catch (error) {
+			console.error("Failed to fetch cancellation request", error);
+		}
+	};
+
+	const handleApproveCancellation = async (eventId) => {
+		try {
+			setActionLoading(true);
+			const res = await adminService.approveEventCancellation(eventId);
+			if (res.success) {
+				toast.success("Đã duyệt yêu cầu hủy sự kiện");
+				setCancellationModalOpen(false);
+				setEvents(events.map((e) => (e.id === eventId ? { ...e, status: "cancelled" } : e)));
+			}
+		} catch (err) {
+			toast.error(err.response?.data?.message || "Lỗi duyệt yêu cầu");
+		} finally {
+			setActionLoading(false);
+		}
+	};
+
+	const confirmRejectCancellation = async () => {
+		if (!rejectReason.trim()) {
+			toast.error("Vui lòng nhập lý do từ chối");
+			return;
+		}
+		
+		try {
+			setActionLoading(true);
+			const res = await adminService.rejectEventCancellation(selectedEvent.id, rejectReason);
+			if (res.success) {
+				toast.success("Đã từ chối yêu cầu hủy sự kiện");
+				setCancellationModalOpen(false);
+				setRejectModalOpen(false);
+				setEvents(events.map((e) => (e.id === selectedEvent.id ? { ...e, status: "published" } : e)));
+			}
+		} catch (err) {
+			toast.error(err.response?.data?.message || "Lỗi từ chối yêu cầu");
+		} finally {
+			setActionLoading(false);
+		}
+	};
+
 	return {
 		events,
 		filteredEvents,
@@ -147,6 +201,13 @@ export const useEventApproval = (defaultTab) => {
 		setRejectReason,
 		suspendReason,
 		setSuspendReason,
+		actionLoading,
+		cancellationModalOpen,
+		setCancellationModalOpen,
+		cancellationRequestInfo,
+		fetchCancellationRequest,
+		handleApproveCancellation,
+		confirmRejectCancellation,
 		handleApprove,
 		handleRejectClick,
 		confirmReject,

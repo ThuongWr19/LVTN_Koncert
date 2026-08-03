@@ -143,6 +143,20 @@ const DashboardPage = () => {
                         }
                     } catch (e) { console.warn(e); }
 
+                    try {
+                        const cancellationRes = await adminService.getEventCancellationRequests();
+                        if (cancellationRes?.success && cancellationRes.data?.requests) {
+                            pendingTasks.push(...cancellationRes.data.requests.filter(req => req.status === 'pending').slice(0, 3).map(req => ({
+                                type: "cancellation",
+                                id: req._id,
+                                name: `Hủy sự kiện: ${req.eventId?.name || "Không rõ"}`,
+                                requester: req.eventId?.orgId?.name || "Ban tổ chức",
+                                date: req.createdAt ? new Date(req.createdAt).toISOString().split("T")[0] : "N/A",
+                                link: "/admin/events?tab=pending_cancellation"
+                            })));
+                        }
+                    } catch (e) { console.warn(e); }
+
                     pendingTasks.sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
                     setStats({

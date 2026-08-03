@@ -8,6 +8,7 @@ const SystemSettingsPage = () => {
         ticketHoldTime: 15,
         paymentTime: 15,
         minWithdrawal: 500000,
+        eventDepositFee: 500000,
         supportEmail: "support@koncert.vn",
         hotline: "1900 1234",
         maintenanceMode: false,
@@ -24,6 +25,7 @@ const SystemSettingsPage = () => {
                         ticketHoldTime: response.data.ticketHoldTime || 15,
                         paymentTime: response.data.paymentTime || 15,
                         minWithdrawal: response.data.minWithdrawalAmount || 500000,
+                        eventDepositFee: response.data.eventDepositFee ?? 500000,
                         supportEmail: response.data.supportEmail || "support@koncert.vn",
                         hotline: response.data.hotline || "1900 1234",
                         maintenanceMode: response.data.maintenanceMode || false,
@@ -66,6 +68,7 @@ const SystemSettingsPage = () => {
                 ticketHoldTime: Number(settings.ticketHoldTime),
                 paymentTime: Number(settings.paymentTime),
                 minWithdrawalAmount: Number(settings.minWithdrawal),
+                eventDepositFee: Number(settings.eventDepositFee),
                 supportEmail: settings.supportEmail,
                 hotline: settings.hotline,
                 maintenanceMode: settings.maintenanceMode,
@@ -179,6 +182,25 @@ const SystemSettingsPage = () => {
                                     />
                                     <p className="text-xs text-gray-500">
                                         Mức dư tối thiểu để Ban tổ chức có thể tạo lệnh rút tiền.
+                                    </p>
+                                </div>
+
+                                <div className="space-y-2">
+                                    <label className="flex items-center text-sm font-semibold text-gray-700">
+                                        <Banknote className="w-4 h-4 mr-2 text-orange-500" />
+                                        Phí ký quỹ tạo sự kiện (VNĐ)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        name="eventDepositFee"
+                                        min="0"
+                                        step="50000"
+                                        className="w-full border border-gray-200 bg-gray-50 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-[#1F7A54]/20 focus:border-[#1F7A54] transition-all font-mono"
+                                        value={settings.eventDepositFee}
+                                        onChange={handleChange}
+                                    />
+                                    <p className="text-xs text-gray-500">
+                                        Phí ký quỹ (tạm giữ) khi Ban tổ chức muốn xuất bản một sự kiện.
                                     </p>
                                 </div>
                             </div>

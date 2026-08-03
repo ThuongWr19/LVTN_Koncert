@@ -36,6 +36,7 @@ const systemSettingSchema = new mongoose.Schema(
         paymentTime: { type: Number, default: 15, min: 5, max: 30 },
         maintenanceMode: { type: Boolean, default: false },
         minWithdrawalAmount: { type: Number, default: 500000 },
+        eventDepositFee: { type: Number, default: 500000 },
         supportEmail: { type: String, default: "support@koncert.com" },
         hotline: { type: String, default: "1900 1234" },
     },

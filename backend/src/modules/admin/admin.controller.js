@@ -1182,7 +1182,7 @@ export const updateSettings = async (req, res) => {
     const session = await mongoose.startSession();
     session.startTransaction();
     try {
-        const { ticketHoldTime, paymentTime, maintenanceMode, minWithdrawalAmount, supportEmail, hotline } = req.body;
+        const { ticketHoldTime, paymentTime, maintenanceMode, minWithdrawalAmount, eventDepositFee, supportEmail, hotline } = req.body;
 
         if (ticketHoldTime !== undefined && (ticketHoldTime < 5 || ticketHoldTime > 30)) {
             await session.abortTransaction();
@@ -1215,6 +1215,7 @@ export const updateSettings = async (req, res) => {
         trackChange("paymentTime", paymentTime);
         trackChange("maintenanceMode", maintenanceMode);
         trackChange("minWithdrawalAmount", minWithdrawalAmount);
+        trackChange("eventDepositFee", eventDepositFee);
 
         trackChange("supportEmail", supportEmail);
         trackChange("hotline", hotline);

@@ -16,7 +16,6 @@ import DashboardPage from "../pages/Admin/Dashboard";
 import UserManagementPage from "../pages/Admin/UserManagement";
 import OrganizerManagementPage from "../pages/Admin/OrganizerManagement";
 import EventApprovalPage from "../pages/Admin/EventApproval";
-import EventCancellationPage from "../pages/Admin/EventCancellation";
 import VenueCategoryPage from "../pages/Admin/VenueCategory";
 import PlatformFeesPage from "../pages/Admin/SystemSettings/PlatformFees";
 import SystemSettingsPage from "../pages/Admin/SystemSettings/SystemSettings";
@@ -92,7 +91,6 @@ export default function AppRoutes() {
                     <Route path="users" element={<UserManagementPage />} />
                     <Route path="organizers" element={<OrganizerManagementPage />} />
                     <Route path="events" element={<EventApprovalPage />} />
-                    <Route path="events/cancellations" element={<EventCancellationPage />} />
                     <Route path="artists" element={<ArtistManagement />} />
                     <Route path="venue-category" element={<VenueCategoryPage />} />
                     <Route path="system-settings" element={<SystemSettingsPage />} />

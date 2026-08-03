@@ -18,6 +18,7 @@ import {
 import toast from "react-hot-toast";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import eventService from "../../services/eventService";
+import publicService from "../../services/publicService";
 import Button from "../../components/common/Button";
 import ConfirmModal from "../../components/common/ConfirmModal";
 import Modal from "../../components/common/Modal";
@@ -51,6 +52,7 @@ const EventsPage = () => {
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState("");
     const [activeTab, setActiveTab] = useState("all");
+    const [eventDepositFee, setEventDepositFee] = useState(500000);
 
     const [currentPage, setCurrentPage] = useState(1);
     const itemsPerPage = 5;
@@ -74,8 +76,20 @@ const EventsPage = () => {
         }
     };
 
+    const fetchSettings = async () => {
+        try {
+            const res = await publicService.getSettings();
+            if (res.data?.success && res.data?.data?.eventDepositFee) {
+                setEventDepositFee(res.data.data.eventDepositFee);
+            }
+        } catch (error) {
+            console.error("Failed to fetch settings", error);
+        }
+    };
+
     useEffect(() => {
         fetchEvents();
+        fetchSettings();
     }, []);
 
     const handlePublishEvent = async () => {
@@ -380,7 +394,7 @@ const EventsPage = () => {
                 onClose={() => setConfirmPublish({ isOpen: false, eventId: null })}
                 onConfirm={handlePublishEvent}
                 title="Xuất bản sự kiện"
-                message="Bạn có chắc chắn muốn xuất bản sự kiện này không? Sự kiện sẽ được công khai ngay lập tức. (Cần có ít nhất 1 hạng vé)"
+                message={`Bạn có chắc chắn muốn xuất bản sự kiện này không? Hệ thống sẽ tự động trừ ${eventDepositFee.toLocaleString()}đ tiền ký quỹ từ Ví của bạn. (Tiền ký quỹ sẽ được hoàn trả 100% khi sự kiện kết thúc thành công). Cần có ít nhất 1 hạng vé để xuất bản.`}
                 confirmText="Xuất bản"
                 isDanger={false}
             />

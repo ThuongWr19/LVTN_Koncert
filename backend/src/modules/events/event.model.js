@@ -21,6 +21,7 @@ const eventSchema = new mongoose.Schema({
         default: "draft",
     },
     escrowBalance: { type: Number, default: 0 },
+    depositAmount: { type: Number, default: 0 },
     lockedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
     lockedReason: String,
     cancellationReason: String,

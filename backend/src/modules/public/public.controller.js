@@ -22,7 +22,8 @@ export const getPublicSettings = async (req, res) => {
             success: true,
             data: {
                 ticketHoldTime: settings?.ticketHoldTime || 10,
-                paymentTime: settings?.paymentTime || 15
+                paymentTime: settings?.paymentTime || 15,
+                eventDepositFee: settings?.eventDepositFee ?? 500000
             }
         });
     } catch (error) {

@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { Order, ResaleOrder } from "../orders/order.model.js";
-import { Payment } from "./payment.model.js";
+import { Payment, TopupRequest } from "./payment.model.js";
 import { OrderItem } from "../orders/orderItem.model.js";
 import { Ticket, TicketTransfer, TicketHistory } from "../tickets/ticket.model.js";
 import { TicketType, Event } from "../events/event.model.js";
@@ -111,10 +111,37 @@ export const sepayWebhook = async (req, res) => {
 
     let code = sepayCode;
     if (content) {
-        const match = content.match(/(REKNC|KNC)[A-Z0-9]+/i);
+        const match = content.match(/(REKNC|KNCTUP|KNC)[A-Z0-9]+/i);
         if (match) {
-            code = match[0];
+            code = match[0].toUpperCase();
         }
+    }
+
+    const isTopup = /^KNCTUP/i.test(code || "");
+    if (isTopup) {
+        const topupReq = await TopupRequest.findOne({ paymentCode: code });
+        if (!topupReq) {
+            return res.status(404).json({ success: false, message: "Topup request not found" });
+        }
+        if (topupReq.status !== "pending") {
+            return res.status(200).json({ success: true, message: "Topup already processed" });
+        }
+
+        topupReq.status = "success";
+        await topupReq.save();
+
+        await Organization.findByIdAndUpdate(topupReq.orgId, { $inc: { walletBalance: transferAmount } });
+
+        await OrgWalletTransaction.create({
+            orgId: topupReq.orgId,
+            amount: transferAmount,
+            type: "topup",
+            status: "success",
+            referenceId: topupReq._id,
+            description: `Nạp tiền thật vào ví qua SePay (Mã: ${code})`,
+        });
+
+        return res.status(200).json({ success: true, message: "Topup processed successfully" });
     }
 
     const isResale = /^REKNC/i.test(code || "");

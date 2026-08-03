@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Search, CheckCircle, Ban, X, Eye, Star, Calendar, FileText, ChevronLeft, ChevronRight } from "lucide-react";
+import { Search, CheckCircle, Ban, X, Eye, Star, Calendar, FileText, ChevronLeft, ChevronRight, List, Clock, Lock } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { useEventApproval } from "./hooks/useEventApproval";
 import { formatDate } from "../../utils/formatters";
@@ -8,6 +8,8 @@ const EventApprovalPage = () => {
 	const location = useLocation();
 	const queryParams = new URLSearchParams(location.search);
 	const defaultTab = queryParams.get("tab") || "Pending";
+	const mainTab = queryParams.get("mainTab") || "events";
+    const [activeMainTab, setActiveMainTab] = useState(mainTab);
 
     const [currentPage, setCurrentPage] = useState(1);
     const ITEMS_PER_PAGE = 10;
@@ -39,6 +41,13 @@ const EventApprovalPage = () => {
 		confirmSuspend,
 		handleUnlock,
 		handleToggleFeatured,
+        actionLoading,
+        cancellationModalOpen,
+        setCancellationModalOpen,
+        cancellationRequestInfo,
+        fetchCancellationRequest,
+        handleApproveCancellation,
+        confirmRejectCancellation,
 	} = useEventApproval(defaultTab);
 
     useEffect(() => {
@@ -56,34 +65,42 @@ const EventApprovalPage = () => {
 				<p className="text-sm text-gray-500 mt-1">Kiểm duyệt và quản lý các sự kiện trên nền tảng</p>
 			</div>
 
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+                <div onClick={() => setStatusFilter('All')} className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md hover:border-[#1F7A54] transition-all cursor-pointer">
                     <div>
                         <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Tổng sự kiện</p>
                         <h3 className="text-2xl font-black text-gray-800 mt-1">{events.length}</h3>
                     </div>
-
                 </div>
-                <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
+                <div onClick={() => setStatusFilter('published')} className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md hover:border-[#1F7A54] transition-all cursor-pointer">
                     <div>
                         <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Đang diễn ra</p>
                         <h3 className="text-2xl font-black text-gray-800 mt-1">{events.filter(e => e.status === 'published').length}</h3>
                     </div>
-
                 </div>
-                <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
+                <div onClick={() => setStatusFilter('pending')} className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md hover:border-[#1F7A54] transition-all cursor-pointer">
                     <div>
                         <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Chờ duyệt</p>
                         <h3 className="text-2xl font-black text-gray-800 mt-1">{events.filter(e => e.status === 'pending').length}</h3>
                     </div>
-
                 </div>
-                <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
+                <div onClick={() => setStatusFilter('pending_cancellation')} className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md hover:border-[#1F7A54] transition-all cursor-pointer">
+                    <div>
+                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Chờ hủy</p>
+                        <h3 className="text-2xl font-black text-gray-800 mt-1">{events.filter(e => e.status === 'pending_cancellation').length}</h3>
+                    </div>
+                </div>
+                <div onClick={() => setStatusFilter('cancelled')} className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md hover:border-[#1F7A54] transition-all cursor-pointer">
+                    <div>
+                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Đã hủy</p>
+                        <h3 className="text-2xl font-black text-gray-800 mt-1">{events.filter(e => e.status === 'cancelled').length}</h3>
+                    </div>
+                </div>
+                <div onClick={() => setStatusFilter('locked')} className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md hover:border-[#1F7A54] transition-all cursor-pointer">
                     <div>
                         <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Bị khóa</p>
                         <h3 className="text-2xl font-black text-gray-800 mt-1">{events.filter(e => e.status === 'locked').length}</h3>
                     </div>
-
                 </div>
             </div>
 
@@ -100,8 +117,8 @@ const EventApprovalPage = () => {
 						onChange={(e) => setSearchTerm(e.target.value)}
 					/>
 				</div>
-				<div className="flex gap-2 bg-gray-100 p-1 rounded-lg">
-					{["All", "pending", "published", "locked", "cancelled", "draft"].map((status) => (
+				<div className="flex flex-wrap gap-2 bg-gray-100 p-1 rounded-lg">
+					{["All", "pending", "pending_cancellation", "published", "locked", "cancelled", "draft"].map((status) => (
 						<button
 							key={status}
 							onClick={() => setStatusFilter(status)}
@@ -112,6 +129,8 @@ const EventApprovalPage = () => {
 								? "Tất cả"
 								: status === "pending"
 									? "Chờ duyệt"
+                                    : status === "pending_cancellation"
+                                        ? "Chờ hủy"
 									: status === "published"
 										? "Đang diễn ra"
 										: status === "locked"
@@ -183,7 +202,9 @@ const EventApprovalPage = () => {
 													? "Đang diễn ra"
 													: event.status === "locked"
 														? "Bị khóa"
-														: event.status === "draft"
+														: event.status === "pending_cancellation"
+                                                            ? "Chờ hủy"
+                                                            : event.status === "draft"
 															? "Bản nháp"
 															: "Đã hủy"}
 										</span>
@@ -212,6 +233,18 @@ const EventApprovalPage = () => {
 													Từ chối
 												</button>
 											</>
+										)}
+
+										{event.status === "pending_cancellation" && (
+											<button
+												onClick={() => {
+                                                    setSelectedEvent(event);
+                                                    fetchCancellationRequest(event.id);
+                                                    setCancellationModalOpen(true);
+                                                }}
+												className="inline-flex items-center px-3 py-1.5 bg-orange-50 text-orange-600 rounded-lg text-xs font-medium hover:bg-orange-100 transition-colors border border-orange-200">
+												Xử lý hủy
+											</button>
 										)}
 
 										{event.status === "published" && (
@@ -303,7 +336,9 @@ const EventApprovalPage = () => {
 				<div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
 					<div className="bg-white rounded-xl shadow-xl w-full max-w-md mx-4 overflow-hidden">
 						<div className="flex justify-between items-center p-4 border-b border-gray-100">
-							<h3 className="font-semibold text-lg text-gray-800">Từ chối sự kiện</h3>
+							<h3 className="font-semibold text-lg text-gray-800">
+                                {selectedEvent?.status === "pending_cancellation" ? "Từ chối hủy sự kiện" : "Từ chối tạo sự kiện"}
+                            </h3>
 							<button
 								onClick={() => setRejectModalOpen(false)}
 								className="text-gray-400 hover:text-gray-600">
@@ -312,7 +347,7 @@ const EventApprovalPage = () => {
 						</div>
 						<div className="p-6 space-y-4">
 							<p className="text-sm text-gray-600">
-								Vui lòng nhập lý do từ chối sự kiện <strong>{selectedEvent?.name}</strong>. Lý do này sẽ được gửi đến Ban tổ chức.
+								Vui lòng nhập lý do từ chối {selectedEvent?.status === "pending_cancellation" ? "hủy" : ""} sự kiện <strong>{selectedEvent?.name}</strong>. Lý do này sẽ được gửi đến Ban tổ chức.
 							</p>
 							<textarea
 								className="w-full border border-gray-300 rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
@@ -328,7 +363,7 @@ const EventApprovalPage = () => {
 								Hủy bỏ
 							</button>
 							<button
-								onClick={confirmReject}
+								onClick={selectedEvent?.status === "pending_cancellation" ? confirmRejectCancellation : confirmReject}
 								disabled={!rejectReason.trim()}
 								className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed">
 								Xác nhận từ chối
@@ -543,6 +578,69 @@ const EventApprovalPage = () => {
 					</div>
 				</div>
 			)}
+
+            {cancellationModalOpen && selectedEvent && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+                    <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg mx-4 overflow-hidden flex flex-col max-h-[90vh]">
+                        <div className="p-4 border-b border-gray-100 flex justify-between items-center bg-gray-50">
+                            <h3 className="text-lg font-bold text-gray-800">Yêu cầu hủy sự kiện</h3>
+                            <button
+                                onClick={() => setCancellationModalOpen(false)}
+                                className="p-1 text-gray-400 hover:text-gray-600 hover:bg-gray-200 rounded-lg transition-colors">
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+                        <div className="p-6 overflow-y-auto">
+                            <h4 className="font-semibold text-lg text-gray-900 mb-2">{selectedEvent.name}</h4>
+                            <p className="text-sm text-gray-600 mb-4">Ban tổ chức: {selectedEvent.organizer}</p>
+                            
+                            {cancellationRequestInfo ? (
+                                <div className="space-y-4">
+                                    <div className="bg-orange-50 border border-orange-200 rounded-lg p-4">
+                                        <h5 className="font-medium text-orange-800 mb-1 text-sm">Lý do xin hủy:</h5>
+                                        <p className="text-orange-900 text-sm whitespace-pre-wrap">{cancellationRequestInfo.reason}</p>
+                                    </div>
+                                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mt-4">
+                                        <h5 className="font-medium text-blue-800 mb-1 text-sm">Tổng số tiền bán được:</h5>
+                                        <p className="text-blue-900 font-semibold">{cancellationRequestInfo.eventId?.escrowBalance?.toLocaleString() || 0} VNĐ</p>
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="py-8 flex items-center justify-center text-gray-500">
+                                    Đang tải chi tiết yêu cầu...
+                                </div>
+                            )}
+                        </div>
+                        <div className="p-4 border-t border-gray-100 bg-gray-50 flex justify-end space-x-3">
+                            <button
+                                onClick={() => setCancellationModalOpen(false)}
+                                disabled={actionLoading}
+                                className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50">
+                                Đóng
+                            </button>
+                            <button
+                                onClick={() => {
+                                    setRejectReason("");
+                                    setRejectModalOpen(true);
+                                }}
+                                disabled={actionLoading || !cancellationRequestInfo}
+                                className="px-4 py-2 text-sm font-medium text-red-600 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100 disabled:opacity-50">
+                                Từ chối hủy
+                            </button>
+                            <button
+                                onClick={() => {
+                                    if(window.confirm('Bạn có chắc chắn muốn DUYỆT yêu cầu hủy sự kiện này? Hệ thống sẽ trừ tiền Ban tổ chức và bắt đầu hoàn tiền vé cho khách.')) {
+                                        handleApproveCancellation(selectedEvent.id);
+                                    }
+                                }}
+                                disabled={actionLoading || !cancellationRequestInfo}
+                                className="px-4 py-2 text-sm font-medium text-white bg-[#1F7A54] rounded-lg hover:bg-[#155d3e] disabled:opacity-50 flex items-center">
+                                Duyệt hủy & Hoàn tiền
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
 		</div>
 	);
 };

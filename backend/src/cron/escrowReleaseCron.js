@@ -11,12 +11,12 @@ export const scheduleEscrowRelease = () => {
 
         try {
             // Lấy các sự kiện đã completed hoặc ended
-            const date3DaysAgo = new Date();
-            date3DaysAgo.setDate(date3DaysAgo.getDate() - 3);
+            const date14DaysAgo = new Date();
+            date14DaysAgo.setDate(date14DaysAgo.getDate() - 14);
 
             const events = await Event.find({
                 status: { $in: ["completed", "ended", "published"] },
-                endDate: { $lt: date3DaysAgo },
+                endDate: { $lt: date14DaysAgo },
                 escrowBalance: { $gt: 0 }
             });
 
@@ -46,11 +46,13 @@ export const scheduleEscrowRelease = () => {
                     event.status = "completed"; // Đánh dấu hoàn thành chính thức
                     await event.save({ session });
 
+                    const depositToRefund = event.depositAmount || 0;
+
                     // 2. Cộng tiền cho BTC
-                    await Organization.findByIdAndUpdate(event.orgId, { $inc: { walletBalance: netRevenue } }, { session });
+                    await Organization.findByIdAndUpdate(event.orgId, { $inc: { walletBalance: netRevenue + depositToRefund } }, { session });
 
                     // 3. Ghi nhận giao dịch BTC
-                    await OrgWalletTransaction.create([{
+                    const txs = [{
                         orgId: event.orgId,
                         eventId: event._id,
                         amount: netRevenue,
@@ -58,7 +60,21 @@ export const scheduleEscrowRelease = () => {
                         status: "success",
                         description: `Giải phóng tiền bán vé sau sự kiện (Đã trừ ${platformFee.toLocaleString()}đ phí nền tảng)`,
                         referenceId: event._id, // Có thể referenceId là event._id
-                    }], { session });
+                    }];
+
+                    if (depositToRefund > 0) {
+                        txs.push({
+                            orgId: event.orgId,
+                            eventId: event._id,
+                            amount: depositToRefund,
+                            type: "deposit_refund",
+                            status: "success",
+                            description: `Hoàn trả tiền ký quỹ sự kiện: ${event.name}`,
+                            referenceId: event._id,
+                        });
+                    }
+
+                    await OrgWalletTransaction.create(txs, { session });
 
                     // 4. Ghi nhận doanh thu Platform (AuditLog)
                     await AuditLog.create([{

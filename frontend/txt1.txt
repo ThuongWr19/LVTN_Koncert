@@ -1,0 +1,449 @@
+# Bí kíp chuẩn bị phản biện Đồ án & Code Mẫu
+
+Dưới đây là **6 kịch bản nghiệp vụ** giảng viên rất dễ hỏi và yêu cầu bạn demo/code ngay tại chỗ. Kèm theo là phần giải thích và **Code mẫu (Copy/Paste được ngay)** để bạn có thể thủ sẵn.
+
+---
+
+## 1. Hoàn tiền khi Sự Kiện bị hủy (Event Cancellation Refund)
+> **Giảng viên hỏi:** *"Sự kiện bị hủy thì hệ thống trả tiền cho người mua như thế nào?"*
+
+- **Giải thích:** Hiện tại code chỉ mới cập nhật `status = "cancelled"`, chưa hề hoàn tiền. Ta cần cộng lại tiền vào ví người dùng và trừ tiền ví BTC.
+- **Code mẫu bổ sung vào `approveEventCancellation` (`admin.controller.js`):**
+
+```javascript
+// Thêm đoạn code này VÀO TRƯỚC dòng session.commitTransaction();
+const activeTickets = await Ticket.find({ eventId, status: { $in: ["active", "checked_in"] } }).session(session);
+
+let totalRefund = 0;
+// 1. Hoàn tiền cho từng User
+for (const ticket of activeTickets) {
+    totalRefund += ticket.purchasePrice;
+    await User.findByIdAndUpdate(
+        ticket.userId,
+        { $inc: { walletBalance: ticket.purchasePrice } },
+        { session }
+    );
+    // Cập nhật trạng thái vé thành cancelled
+    ticket.status = "cancelled";
+    await ticket.save({ session });
+}
+
+// 2. Trừ tiền khỏi ví của Ban tổ chức
+if (totalRefund > 0) {
+    await Organization.findByIdAndUpdate(
+        event.orgId,
+        { $inc: { walletBalance: -totalRefund } },
+        { session }
+    );
+    // Lưu lịch sử giao dịch trừ tiền
+    await OrgWalletTransaction.create([{
+        orgId: event.orgId,
+        amount: totalRefund,
+        type: "refund",
+        status: "success",
+        description: `Hoàn tiền do sự kiện ${event.title} bị hủy`,
+    }], { session });
+}
+```
+
+---
+
+## 2. Phân công Nhân viên theo Sự kiện (Event-based Staff Assignment)
+> **Giảng viên hỏi:** *"Làm sao để nhân viên A chỉ được quyền quét vé cho sự kiện X mà không được đụng vào sự kiện Y?"*
+
+- **Giải thích:** Hiện tại `OrganizerMemberSchema` cấp quyền chung cho toàn tổ chức. Ta sẽ thêm mảng `assignedEvents`.
+- **Code mẫu:**
+
+**Sửa Schema (`organizer.model.js`):**
+```javascript
+const organizerMemberSchema = new mongoose.Schema({
+    // ... code cũ
+    role: { type: String, enum: ["owner", "manager", "staff"], required: true },
+    assignedEvents: [{ type: mongoose.Schema.Types.ObjectId, ref: "Event" }], // Thêm dòng này
+    // ...
+});
+```
+
+**Sửa logic quét vé (`payment.controller.js` hoặc `ticket.controller.js`):**
+```javascript
+// Trong hàm xử lý check-in quét QR
+const member = await OrganizerMember.findOne({ orgId: event.orgId, userId: req.userId });
+
+if (member.role === "staff") {
+    // Kiểm tra xem nhân viên có được phân công cho sự kiện này không
+    const isAssigned = member.assignedEvents.includes(event._id);
+    if (!isAssigned) {
+        return res.status(403).json({ success: false, message: "Bạn không được phân công soát vé sự kiện này!" });
+    }
+}
+```
+
+---
+
+## 3. Lọc danh sách Người tham gia theo Loại vé (Filter Attendees)
+> **Giảng viên hỏi:** *"Thêm chức năng lọc danh sách khách mời theo loại vé (Ví dụ: Chỉ xem VIP)."*
+
+- **Giải thích:** Sửa API `getEventAttendees` để nhận thêm param `ticketTypeId`.
+- **Code mẫu Backend (`ticket.controller.js`):**
+
+```javascript
+export const getEventAttendees = async (req, res) => {
+    try {
+        const { eventId } = req.params;
+        const { status, search, ticketTypeId } = req.query; // Thêm ticketTypeId vào dòng này
+
+        let query = { eventId };
+        if (status) query.status = status;
+        
+        // --- ĐOẠN CODE BỔ SUNG THÊM ---
+        if (ticketTypeId && ticketTypeId !== "all") {
+            query.ticketTypeId = ticketTypeId;
+        }
+        // ------------------------------
+        
+        // ... code giữ nguyên
+```
+
+- **Code mẫu Frontend (`EventAttendeesPage.jsx`):**
+```jsx
+// Khai báo state
+const [filterTicketType, setFilterTicketType] = useState("all");
+
+// Chỗ fetch gọi API
+const response = await axios.get(`/tickets/event/${eventId}/attendees`, {
+    params: { ticketTypeId: filterTicketType } // Truyền thêm param
+});
+
+// Chỗ Giao diện (Thêm UI Select kế bên ô Search)
+<select 
+    className="border p-2 rounded-lg"
+    value={filterTicketType} 
+    onChange={(e) => setFilterTicketType(e.target.value)}
+>
+    <option value="all">Tất cả loại vé</option>
+    {/* Vòng lặp các loại vé đã fetch */}
+    {ticketTypes.map(type => (
+        <option key={type._id} value={type._id}>{type.name}</option>
+    ))}
+</select>
+```
+
+---
+
+## 4. Tranh chấp khi đặt chỗ (Race Condition / Concurrent Booking)
+> **Giảng viên hỏi:** *"Nếu 2 người cùng click chọn mua 1 ghế cùng 1 tích tắc thì sao?"*
+
+- **Giải thích:** Đây là câu hỏi kinh điển về xử lý đồng thời (Concurrency). Cần giải thích về **Atomic Update** của MongoDB. Ta không dùng `findById` rồi `save`, mà phải dùng `findOneAndUpdate`.
+- **Code mẫu/Cách trả lời:**
+
+*"Dạ thưa thầy/cô, để giải quyết vấn đề Race Condition, hệ thống sử dụng khóa lạc quan (Optimistic Locking) hoặc truy vấn cập nhật nguyên tử (Atomic Update) của MongoDB. Nghĩa là hệ thống vừa tìm ghế đang ở trạng thái 'trống' và cập nhật nó thành 'đang giữ' trong duy nhất 1 câu lệnh database, nếu ghế đã bị đổi trạng thái trước đó một tích tắc, câu lệnh sẽ trả về null."*
+
+```javascript
+// Cách làm SAI (Race condition dễ xảy ra):
+const seat = await Seat.findById(seatId);
+if (seat.status === "available") {
+    seat.status = "locked";
+    await seat.save();
+}
+
+// Cách làm ĐÚNG (Code Mẫu):
+const lockedSeat = await Seat.findOneAndUpdate(
+    { _id: seatId, status: "available" }, // Điều kiện chặt chẽ
+    { $set: { status: "locked", lockedUntil: new Date(Date.now() + 15*60000) } }, // Khóa 15 phút
+    { new: true }
+);
+
+if (!lockedSeat) {
+    return res.status(400).json({ message: "Ghế này vừa mới có người khác chọn mất rồi!" });
+}
+```
+
+---
+
+## 5. Giới hạn số lượng mua để chống Đầu Cơ vé (Max Tickets Limit)
+> **Giảng viên hỏi:** *"Chống cò vé gom hàng như thế nào?"*
+
+- **Code mẫu Backend (Trước khi tạo Order):**
+```javascript
+// 1. Thêm maxTicketsPerUser vào Event model (mặc định 4)
+
+// 2. Trong hàm checkout (Tạo Order)
+const purchasedCount = await Ticket.countDocuments({ 
+    eventId: req.body.eventId, 
+    userId: req.userId 
+});
+
+const currentCartCount = req.body.items.reduce((sum, item) => sum + item.quantity, 0);
+
+if (purchasedCount + currentCartCount > event.maxTicketsPerUser) {
+    return res.status(400).json({ 
+        message: `Bạn chỉ được phép mua tối đa ${event.maxTicketsPerUser} vé cho sự kiện này.` 
+    });
+}
+```
+
+---
+
+## 6. Ngăn chặn quét QR Code giả / Tái sử dụng QR Code
+> **Giảng viên hỏi:** *"Làm sao tránh trường hợp khách chụp màn hình mã QR gửi cho 3 người khác cùng vào cổng?"*
+
+- **Giải thích:** Khi quét, phải kiểm tra trạng thái vé. Nếu đã `checked_in` thì báo đỏ ngay lập tức. Mã vé cũng phải là chuỗi khó đoán để tránh scan lụi.
+- **Cách trả lời:**
+*"Mã QR chứa một chuỗi mã vé duy nhất (ticketCode). Khi quét, API check-in sẽ kiểm tra trạng thái của vé đó trong Database. Nếu vé đang ở trạng thái `active`, hệ thống cho qua và đổi trạng thái thành `checked_in`. Nếu vé quét lần 2, do trạng thái đã bị đổi, API lập tức từ chối và hiện thông báo 'Vé đã được sử dụng lúc [thời gian]'. Do đó, việc chụp màn hình hay copy QR Code cũng vô dụng vì ai đến cổng trước sẽ quét được, người đến sau bị chặn lại."*
+
+> [!TIP]
+> Bạn hãy giữ tài liệu này mở trên một tab hoặc In ra giấy để tham khảo nhanh khi bảo vệ đồ án nhé! Các đoạn code mẫu này đã được chuẩn hóa để dán thẳng vào dự án nếu giảng viên yêu cầu thao tác.
+
+---
+
+---
+
+## 8. Câu hỏi về Kiến trúc & Hiệu suất: Xử lý Tải Cao (High Traffic / Scalability)
+> **Giảng viên có thể hỏi:** *"Giả sử hệ thống mở bán vé sự kiện âm nhạc cực hot như BlackPink, có 100,000 người truy cập cùng một lúc. Hệ thống của em sẽ sập ngay, vậy nếu có thời gian phát triển tiếp, em sẽ thiết kế như thế nào để chịu tải?"*
+
+- **Gợi ý cách trả lời (Kiến trúc hệ thống):**
+
+*"Dạ thưa thầy/cô, với phiên bản đồ án hiện tại, em tập trung vào hoàn thiện luồng nghiệp vụ. Nhưng nếu đưa vào thực tế với tải cao, em sẽ áp dụng 3 giải pháp kiến trúc sau:*
+1. **Caching (Redis):** *Lưu trữ (cache) toàn bộ thông tin chi tiết Sự kiện, Sơ đồ ghế, Danh sách loại vé vào bộ nhớ đệm Redis. Khi 100,000 người vào xem sự kiện, hệ thống sẽ đọc từ RAM (Redis) thay vì truy vấn Database, giảm tải hoàn toàn cho MongoDB.*
+2. **Hàng đợi (Message Queue - RabbitMQ/BullMQ):** *Khi hàng vạn người cùng nhấn 'Đặt vé', em sẽ không ghi trực tiếp vào DB ngay mà đẩy các request đặt chỗ này vào một Hàng đợi (Queue). Worker sẽ chạy nền, tuần tự xử lý các request này. Ai vào hàng đợi trước sẽ được cấp ghế trước.*
+3. **Phòng chờ ảo (Virtual Waiting Room):** *Chỉ cho phép một lượng User nhất định (VD: 5000 người) vào trang thanh toán cùng lúc. Những người khác sẽ ở trang 'Phòng chờ' đếm ngược thời gian, giúp hệ thống không bao giờ bị quá tải cục bộ."*
+
+---
+
+## 9. Câu hỏi về Nghiệp vụ: Chống Lừa đảo trên Thị trường Bán lại (Resale Fraud)
+> **Giảng viên có thể hỏi:** *"Chức năng Resale (Bán lại vé) của em hoạt động thế nào? Làm sao ngăn chặn trường hợp người bán lấy 1 mã QR mang đi bán cho 5 người khác nhau?"*
+
+- **Gợi ý cách trả lời (Bảo mật nghiệp vụ):**
+
+*"Dạ, hệ thống của em giải quyết triệt để nạn lừa đảo 'scam' vé nhờ việc nền tảng đóng vai trò là **Trung gian giao dịch (Escrow)**:*
+1. *Khi người bán đăng vé lên sàn Resale, hệ thống lập tức khóa vé đó lại (không cho phép sử dụng để check-in nữa).*
+2. *Người mua và người bán không bao giờ tự giao dịch chuyển khoản với nhau. Người mua bắt buộc thanh toán tiền trực tiếp cho nền tảng Koncert.*
+3. *Ngay khi Koncert nhận được tiền, hệ thống sẽ **thu hồi vé cũ (hủy mã QR cũ)** của người bán, và **sinh ra một mã vé/QR Code hoàn toàn mới** cấp cho người mua. Sau đó, tiền mới được cộng vào Ví của người bán.*
+*Như vậy, dù người bán có lưu lại ảnh mã QR cũ, mã đó cũng đã bị vô hiệu hóa trên hệ thống, đảm bảo người mua nhận được vé 100% chính chủ và an toàn."*
+
+---
+
+## 10. Câu hỏi về Bảo mật: Chống giả mạo Thanh toán (Payment Webhook Security)
+> **Giảng viên có thể hỏi:** *"Hệ thống cập nhật trạng thái đã thanh toán thông qua Webhook (từ Sepay/PayOS/VNPAY). Vậy nếu một Hacker dùng Postman gửi một Request giả mạo đến API Webhook báo là 'Đã thanh toán', làm sao hệ thống nhận biết được?"*
+
+- **Gợi ý cách trả lời (Xác thực Chữ ký điện tử):**
+
+*"Dạ, lỗ hổng này đã được ngăn chặn bằng **Cơ chế Chữ Ký Điện Tử (HMAC Signature)**:*
+- *Trong API Webhook (`sepayWebhook` trong `payment.controller.js`), hệ thống không bao giờ tin tưởng mù quáng vào data gửi đến.*
+- *Mỗi request từ cổng thanh toán gửi qua đều đi kèm một chuỗi mã hóa ở Header (Ví dụ: `x-signature`). Chuỗi này được mã hóa bằng thuật toán HMAC-SHA256 kết hợp với một `SECRET_KEY` (Khóa bí mật chỉ có Nền tảng và Cổng thanh toán biết).*
+- *Khi server nhận request, em gọi hàm `verifySignature`: Lấy toàn bộ body của request băm với `SECRET_KEY` ở server. Nếu chuỗi sinh ra khớp với `x-signature` của request thì chứng tỏ request đó chuẩn xác 100% từ Cổng thanh toán. Bất kỳ sự giả mạo nào từ Hacker cũng không thể tạo ra được chữ ký đúng vì họ không biết `SECRET_KEY`."*
+
+> [!TIP]
+> **Chiến thuật trả lời:** Khi giảng viên hỏi những câu hóc búa, hãy trả lời theo cấu trúc: **Ghi nhận vấn đề -> Đưa ra giải pháp tổng quan -> Trích dẫn cách giải quyết trong code hoặc lý thuyết**. Điều này cho thấy bạn làm chủ hoàn toàn hệ thống của mình.
+
+---
+
+## 11. Câu hỏi Truy vấn: Thống kê doanh thu phức tạp (Aggregation Pipeline)
+> **Giảng viên có thể hỏi:** *"Làm sao em tính được tổng doanh thu của một sự kiện, hoặc vẽ biểu đồ doanh thu theo từng tháng? Chẳng lẽ lấy hết tất cả Orders về server bằng `find()` rồi dùng vòng lặp `for` để cộng lại?"*
+
+- **Gợi ý cách trả lời (Sử dụng Aggregation):**
+
+*"Dạ thưa thầy/cô, việc lấy toàn bộ dữ liệu về RAM để cộng thủ công sẽ gây tràn bộ nhớ và cực kỳ chậm. Thay vào đó, em xử lý hoàn toàn dưới tầng Database bằng **MongoDB Aggregation Pipeline**. Ví dụ, để thống kê tổng doanh thu theo sự kiện, em sử dụng đoạn truy vấn sau để Database tự tính và chỉ trả về con số cuối cùng:"*
+
+```javascript
+const revenueStats = await Order.aggregate([
+    { $match: { eventId: mongoose.Types.ObjectId(eventId), status: "paid" } },
+    { 
+        $group: { 
+            _id: "$eventId", 
+            totalRevenue: { $sum: "$totalAmount" },
+            totalOrders: { $sum: 1 }
+        } 
+    }
+]);
+```
+
+---
+
+## 12. Câu hỏi Truy vấn: Tối ưu hóa tìm kiếm chậm (Indexing)
+> **Giảng viên có thể hỏi:** *"Khi soát vé, hệ thống dùng API tìm `Ticket` theo `ticketCode`. Nếu sự kiện có 1 triệu vé, câu lệnh `Ticket.findOne({ ticketCode })` sẽ phải quét toàn bộ bảng. Làm sao để tối ưu?"*
+
+- **Gợi ý cách trả lời (Đánh Index):**
+
+*"Dạ, để giải quyết bài toán truy vấn chậm (Full Collection Scan), em sẽ thiết lập **Index (Chỉ mục)** cho trường `ticketCode` trong MongoDB. Do mã vé là duy nhất, em sẽ đặt nó là Unique Index. Khi đó, thời gian tìm kiếm sẽ giảm từ O(N) xuống còn O(log N) bằng cấu trúc cây B-Tree."*
+
+```javascript
+// Khai báo trong schema: ticket.model.js
+const ticketSchema = new mongoose.Schema({
+    ticketCode: { type: String, required: true, unique: true, index: true },
+    // ...
+});
+```
+
+---
+
+## 13. Câu hỏi Truy vấn: Nhược điểm của tìm kiếm bằng RegExp
+> **Giảng viên có thể hỏi:** *"Ở API tìm kiếm sự kiện hoặc người dùng, em đang dùng `new RegExp(search, "i")`. Em có biết nhược điểm của nó khi dữ liệu lớn không và cách khắc phục là gì?"*
+
+- **Gợi ý cách trả lời (Full-text Search):**
+
+*"Dạ, việc dùng `RegExp` (LIKE query) tuy dễ code nhưng có nhược điểm lớn là **không thể sử dụng Index** hiệu quả nếu tìm kiếm chuỗi con (không bắt đầu từ đầu chuỗi), dẫn đến việc phải quét toàn bộ database. 
+Nếu hệ thống mở rộng, em sẽ khắc phục bằng cách thiết lập **Text Index** trên các trường cần tìm kiếm (như `title`, `description`) và sử dụng toán tử `$text` và `$search` của MongoDB. Cao cấp hơn, em có thể tích hợp **Elasticsearch** để tìm kiếm mờ (fuzzy search) và xếp hạng kết quả (scoring) nhanh hơn rất nhiều."*
+
+```javascript
+// Cấu hình Text Index trong Schema
+eventSchema.index({ title: 'text', description: 'text' });
+
+// Câu lệnh query hiệu suất cao
+const events = await Event.find({ $text: { $search: "Đêm nhạc Trịnh" } });
+```
+
+---
+
+## 14. Câu hỏi Truy vấn: Kết bảng (Join) trong MongoDB (Populate vs Lookup)
+> **Giảng viên có thể hỏi:** *"MongoDB là NoSQL, vậy khi em cần lấy thông tin Vé (Ticket) kèm theo thông tin của Sự kiện (Event) và Người dùng (User), em làm như thế nào? Cách đó có hiệu quả không?"*
+
+- **Gợi ý cách trả lời:**
+
+*"Dạ, trong MongoDB em sử dụng hàm `.populate()` của Mongoose để 'join' các bảng lại với nhau. Ví dụ: `Ticket.find().populate('userId').populate('eventId')`.
+Bản chất của `populate()` là Mongoose sẽ tự động tách thành nhiều câu lệnh truy vấn (1 câu cho Ticket, và các câu `$in` để lấy User/Event tương ứng) rồi ghép lại ở tầng Node.js.
+Tuy nhiên, nếu cần Join phức tạp để lọc và thống kê nhiều cấp, em sẽ không dùng `.populate()` mà sử dụng toán tử **`$lookup`** trong **Aggregation Pipeline** để việc Join diễn ra hoàn toàn dưới tầng Database, giúp hiệu suất cao hơn."*
+
+```javascript
+// Dùng $lookup để Join bảng dưới DB
+const ticketsWithEvent = await Ticket.aggregate([
+    { $match: { status: "active" } },
+    {
+        $lookup: {
+            from: "events", // Tên collection trong DB (thường là số nhiều)
+            localField: "eventId",
+            foreignField: "_id",
+            as: "eventDetails"
+        }
+    },
+    { $unwind: "$eventDetails" } // Giải nén mảng thành object
+]);
+```
+
+---
+
+## 15. Thực hành Truy vấn trực tiếp trên giao diện MongoDB Compass
+> **Giảng viên có thể yêu cầu:** *"Bây giờ em mở MongoDB Compass lên. Không dùng source code Node.js nữa, em hãy viết câu lệnh query trực tiếp vào ô Filter (hoặc tab Aggregations) để tìm cho tôi..."*
+
+Dưới đây là các câu query dạng JSON chuẩn để bạn **Copy & Paste** ngay vào ô **Filter** hoặc tab **Aggregations** của MongoDB Compass:
+
+### 15.1. Ô Filter (Tìm kiếm & Lọc cơ bản)
+**a. Tìm tất cả vé chưa check-in của một sự kiện cụ thể:**
+- Chọn Collection: `tickets`
+- Dán vào ô **Filter**:
+```json
+{
+  "eventId": ObjectId("điền_id_sự_kiện_vào_đây"),
+  "status": "active"
+}
+```
+
+**b. Tìm các sự kiện diễn ra trong khoảng thời gian (Từ ngày A đến ngày B):**
+- Chọn Collection: `events`
+- Dán vào ô **Filter**:
+```json
+{
+  "startTime": {
+    "$gte": ISODate("2024-01-01T00:00:00.000Z"),
+    "$lte": ISODate("2024-12-31T23:59:59.000Z")
+  }
+}
+```
+
+**c. Tìm kiếm mờ (Like) tên người dùng không phân biệt hoa thường:**
+- Chọn Collection: `users`
+- Dán vào ô **Filter**:
+```json
+{
+  "full_name": { "$regex": "Nguyễn Văn", "$options": "i" }
+}
+```
+
+### 15.2. Tab Aggregations (Thống kê phức tạp)
+> **Yêu cầu:** *"Hãy dùng Aggregation trong Compass để tính tổng doanh thu của từng sự kiện."*
+
+Bạn chuyển sang tab **Aggregations** của Collection `orders`, sau đó bấm **Add Stage** để thêm từng bước sau:
+
+**Stage 1: `$match`** (Lọc các đơn hàng đã thanh toán thành công)
+```json
+{
+  "status": "paid"
+}
+```
+
+**Stage 2: `$group`** (Gom nhóm theo Sự kiện và tính tổng)
+```json
+{
+  "_id": "$eventId",
+  "tongDoanhThu": {
+    "$sum": "$totalAmount"
+  },
+  "tongSoDonHang": {
+    "$sum": 1
+  }
+}
+```
+
+**Stage 3: `$lookup`** (Join với collection `events` để hiển thị Tên sự kiện thay vì chỉ hiện ID)
+```json
+{
+  "from": "events",
+  "localField": "_id",
+  "foreignField": "_id",
+  "as": "thongTinSuKien"
+}
+```
+
+### 15.3. Sử dụng `mongosh` (Terminal tích hợp góc dưới cùng Compass)
+> **Yêu cầu:** *"Hãy viết 1 câu lệnh Update để khóa tài khoản của User này lại."*
+
+Bạn bấm vào chữ `>_ mongosh` ở góc dưới cùng bên trái màn hình Compass, gõ lệnh:
+```javascript
+// Khóa 1 tài khoản cụ thể
+db.users.updateOne(
+  { email: "hacker@gmail.com" },
+  { $set: { status: "locked" } }
+)
+
+// Đổi trạng thái toàn bộ vé của sự kiện thành "hết hạn"
+db.tickets.updateMany(
+  { eventId: ObjectId("điền_id_vào_đây") },
+  { $set: { status: "expired" } }
+)
+```
+
+> [!CAUTION]
+> Trong MongoDB Compass, khi gõ ID vào ô Filter, bạn **BẮT BUỘC** phải bọc nó trong hàm `ObjectId("...")` hoặc chuỗi ngày tháng phải bọc trong `ISODate("...")`. Nếu chỉ để chuỗi string thông thường như MySQL, hệ thống sẽ không tìm ra dữ liệu. Đây là lỗi "chết người" cực kỳ phổ biến khi sinh viên demo trực tiếp.
+
+---
+
+## 16. Kiểm tra Dữ liệu Đầu vào (Input Validation)
+> **Giảng viên có thể hỏi:** *"Làm sao em ngăn chặn việc người dùng nhập thiếu dữ liệu hoặc cố tình gửi lên những dữ liệu rác (Ví dụ: Đăng ký tổ chức mà bỏ trống tên ngân hàng) làm sập hệ thống?"*
+
+- **Gợi ý cách trả lời (Kiểm soát tại Controller):**
+
+*"Dạ thưa thầy/cô, để bảo vệ tính toàn vẹn của Database, hệ thống của em thiết lập chốt chặn ngay tại tần Controller của Backend. Trước khi bất kỳ thao tác nào được thực thi, em luôn có các câu lệnh `if...else` kiểm tra tính hợp lệ của dữ liệu (Validation). Nếu phát hiện thiếu trường bắt buộc, API sẽ lập tức chặn lại và ném ra lỗi HTTP 400 (Bad Request) kèm thông báo rõ ràng cho Frontend chứ tuyệt đối không đưa rác xuống Database."*
+
+**Code Mẫu trích từ dự án thực tế của em (File `organizer.controller.js` hoặc `auth.controller.js`):**
+
+```javascript
+// 1. Kiểm tra thiếu tham số bắt buộc khi Đăng ký / Xác thực
+const { email, password } = req.body;
+if (!email || !password) {
+    return res.status(400).json({ success: false, message: "Thiếu email hoặc mật khẩu" });
+}
+
+// 2. Kiểm tra nghiệp vụ chặt chẽ (VD: Cập nhật thông tin ngân hàng)
+const { accountNumber, bankName, accountHolder } = req.body;
+if (!accountNumber || !bankName || !accountHolder) {
+    // Nếu thiếu 1 trong 3 tham số, chặn lập tức
+    return res.status(400).json({ 
+        success: false, 
+        message: "Vui lòng nhập đầy đủ thông tin ngân hàng." 
+    });
+}
+
+// 3. (Mở rộng) Nếu hệ thống phát triển lớn hơn, em sẽ thay thế 
+// các khối if...else thủ công này bằng thư viện như Joi hoặc Yup 
+// để validate theo Schema chuẩn và tự động hóa việc kiểm tra định dạng (Regex).
+```
