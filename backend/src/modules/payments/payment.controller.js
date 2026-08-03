@@ -13,9 +13,10 @@ import { sendOrderConfirmationEmail } from "../../utils/utils.js";
 
 const SECRET_KEY = process.env.SEPAY_WEBHOOK_SECRET;
 
-const verifySignature = (payload, signature) => {
-    const computed = crypto.createHmac("sha256", SECRET_KEY).update(JSON.stringify(payload)).digest("hex");
-    return crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(computed));
+const verifySignature = (payload, signature, timestamp) => {
+    if (!signature || !timestamp) return false;
+    const expected = "sha256=" + crypto.createHmac("sha256", SECRET_KEY).update(timestamp + "." + JSON.stringify(payload)).digest("hex");
+    return signature === expected;
 };
 
 const generateTicketsForOrder = async (order) => {
@@ -37,7 +38,7 @@ const generateTicketsForOrder = async (order) => {
                     const sectionName = seatDoc.rowId?.sectionId?.name || "";
                     const rowLabel = seatDoc.rowId?.label || "";
                     const seatLabel = seatDoc.label || "";
-                    
+
                     let formattedSeatLabel = seatLabel;
                     const partsLabel = seatLabel.split('_');
                     let useRowLabel = true;
@@ -90,7 +91,8 @@ const generateTicketsForOrder = async (order) => {
     try {
         const user = await User.findById(order.userId);
         const event = await Event.findById(order.eventId);
-        const tickets = await Ticket.find({ orderItemId: { $in: order.items.map(i => i._id) } });
+        const orderItems = await OrderItem.find({ orderId: order._id });
+        const tickets = await Ticket.find({ orderItemId: { $in: orderItems.map(i => i._id) } });
         if (user && event && tickets.length > 0) {
             await sendOrderConfirmationEmail(user.email, order, tickets, event);
         }
@@ -101,9 +103,17 @@ const generateTicketsForOrder = async (order) => {
 
 export const sepayWebhook = async (req, res) => {
     if (process.env.NODE_ENV !== "development") {
-        const signature = req.headers["x-signature"];
-        if (!signature || !verifySignature(req.body, signature))
-            return res.status(401).json({ success: false, message: "Invalid signature" });
+        const signature = req.headers["x-sepay-signature"] || "";
+        const timestamp = req.headers["x-sepay-timestamp"] || "";
+
+        if (!verifySignature(req.body, signature, timestamp)) {
+            console.warn("[SePay Webhook] Unauthorized attempt. Received signature:", signature);
+            return res.status(401).json({
+                success: false,
+                message: "Unauthorized - Invalid signature",
+                debug: { receivedSignature: signature, receivedTimestamp: timestamp }
+            });
+        }
     }
 
     const { id: transactionId, code: sepayCode, transferAmount, transferType, content } = req.body;
@@ -121,7 +131,7 @@ export const sepayWebhook = async (req, res) => {
     if (isTopup) {
         const topupReq = await TopupRequest.findOne({ paymentCode: code });
         if (!topupReq) {
-            return res.status(404).json({ success: false, message: "Topup request not found" });
+            return res.status(200).json({ success: true, message: "Topup request not found - Ignored" });
         }
         if (topupReq.status !== "pending") {
             return res.status(200).json({ success: true, message: "Topup already processed" });
@@ -143,7 +153,7 @@ export const sepayWebhook = async (req, res) => {
 
         const notifiableMembers = await OrganizerMember.find({ orgId: topupReq.orgId, role: { $in: ["owner", "manager"] } });
         const notificationMsg = `Giao dịch nạp ${transferAmount.toLocaleString()}đ vào ví tổ chức đã thành công (Mã: ${code}).`;
-        
+
         for (const member of notifiableMembers) {
             await Notification.create({
                 userId: member.userId,
@@ -177,7 +187,7 @@ export const sepayWebhook = async (req, res) => {
         expectedAmount = order ? order.finalAmount : 0;
     }
 
-    if (!order) return res.status(404).json({ success: false, message: "Order not found" });
+    if (!order) return res.status(200).json({ success: true, message: "Order not found - Ignored" });
 
     let event = null;
     if (orderType === "primary") {
@@ -187,7 +197,7 @@ export const sepayWebhook = async (req, res) => {
     if (order.status !== "pending" || (orderType === "primary" && event && event.status !== "published")) {
         const targetUserId = order.userId || order.buyerId;
         await User.findByIdAndUpdate(targetUserId, { $inc: { walletBalance: transferAmount } });
-        
+
         await WalletTransaction.create({
             userId: targetUserId,
             eventId: order.eventId,
@@ -272,11 +282,11 @@ export const sepayWebhook = async (req, res) => {
         });
 
         const notificationMsg = `Vé ${ticket.ticketCode} đã được mua qua sàn giao dịch. Tiền bán vé ${order.sellerAmount.toLocaleString()}đ đã được cộng vào số dư ví của bạn.`;
-        
+
         await Notification.create({
             userId: transfer.fromUserId,
             title: "Vé của bạn đã bán thành công!",
-            message: notificationMsg,
+            content: notificationMsg,
             type: "ticket",
         });
 
