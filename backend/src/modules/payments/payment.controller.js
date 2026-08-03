@@ -5,7 +5,7 @@ import { OrderItem } from "../orders/orderItem.model.js";
 import { Ticket, TicketTransfer, TicketHistory } from "../tickets/ticket.model.js";
 import { TicketType, Event } from "../events/event.model.js";
 import { User, WalletTransaction } from "../users/user.model.js";
-import { Organization, OrgWalletTransaction } from "../organizers/organizer.model.js";
+import { Organization, OrgWalletTransaction, OrganizerMember } from "../organizers/organizer.model.js";
 import { AuditLog } from "../admin/admin.model.js";
 import { Notification } from "../notifications/notification.model.js";
 import QRCode from "qrcode";
@@ -140,6 +140,26 @@ export const sepayWebhook = async (req, res) => {
             referenceId: topupReq._id,
             description: `Nạp tiền thật vào ví qua SePay (Mã: ${code})`,
         });
+
+        const notifiableMembers = await OrganizerMember.find({ orgId: topupReq.orgId, role: { $in: ["owner", "manager"] } });
+        const notificationMsg = `Giao dịch nạp ${transferAmount.toLocaleString()}đ vào ví tổ chức đã thành công (Mã: ${code}).`;
+        
+        for (const member of notifiableMembers) {
+            await Notification.create({
+                userId: member.userId,
+                title: "Nạp tiền thành công",
+                content: notificationMsg,
+                type: "organizer",
+                metadata: { orgId: topupReq.orgId }
+            });
+            if (global.io) {
+                global.io.to(member.userId.toString()).emit("new_notification", {
+                    title: "Nạp tiền thành công",
+                    message: notificationMsg,
+                    type: "organizer"
+                });
+            }
+        }
 
         return res.status(200).json({ success: true, message: "Topup processed successfully" });
     }

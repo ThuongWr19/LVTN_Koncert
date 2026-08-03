@@ -28,6 +28,8 @@ const organizerService = {
     updateBankInfo: (data) => axiosInstance.put("/organizers/my-org/wallet/bank-info", data),
     getWithdrawalRequests: (params) => axiosInstance.get("/organizers/my-org/wallet/withdrawals", { params }),
     createTopupRequest: (amount) => axiosInstance.post("/organizers/my-org/wallet/topup", { amount }),
+    getTopupStatus: (topupId) => axiosInstance.get(`/organizers/my-org/wallet/topup/${topupId}/status`),
+    getWalletTransactions: (params) => axiosInstance.get("/organizers/my-org/wallet/transactions", { params }),
 };
 
 export default organizerService;

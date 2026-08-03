@@ -48,7 +48,7 @@ class SimpleQueue {
             while (hasMore) {
                 const tickets = await Ticket.find({ eventId, status: { $in: ["active", "checked_in"] } })
                     .limit(batchSize);
-                
+
                 if (tickets.length === 0) {
                     hasMore = false;
                     break;
@@ -60,7 +60,7 @@ class SimpleQueue {
                 try {
                     for (const ticket of tickets) {
                         const refundAmount = ticket.purchasePrice || 0;
-                        
+
                         // 1. Trừ Escrow (cho phép âm tạm thời hoặc update cuối cùng)
                         await Event.findByIdAndUpdate(eventId, { $inc: { escrowBalance: -refundAmount } }, { session });
 
@@ -107,7 +107,7 @@ class SimpleQueue {
                     await session.abortTransaction();
                     session.endSession();
                     console.error("[REFUND JOB] Lỗi trong lúc hoàn tiền 1 lô vé:", err);
-                    throw err; 
+                    throw err;
                 }
             }
 

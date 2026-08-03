@@ -254,3 +254,56 @@ export const createTopupRequest = async (req, res) => {
         return res.status(500).json({ success: false, message: "Lỗi máy chủ" });
     }
 };
+
+export const getTopupStatus = async (req, res) => {
+    try {
+        const orgId = req.organizer.orgId;
+        const { topupId } = req.params;
+
+        const topupReq = await TopupRequest.findOne({ _id: topupId, orgId });
+        if (!topupReq) {
+            return res.status(404).json({ success: false, message: "Không tìm thấy yêu cầu nạp tiền" });
+        }
+
+        return res.status(200).json({ 
+            success: true, 
+            data: { status: topupReq.status } 
+        });
+    } catch (error) {
+        console.error("Error in getTopupStatus:", error);
+        return res.status(500).json({ success: false, message: "Lỗi máy chủ" });
+    }
+};
+
+export const getWalletTransactions = async (req, res) => {
+    try {
+        const orgId = req.organizer.orgId;
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 10;
+        const { type } = req.query;
+
+        const query = { orgId };
+        if (type) {
+            query.type = type;
+        }
+
+        const transactions = await OrgWalletTransaction.find(query)
+            .sort({ createdAt: -1 })
+            .skip((page - 1) * limit)
+            .limit(limit);
+
+        const totalTransactions = await OrgWalletTransaction.countDocuments(query);
+        const totalPages = Math.ceil(totalTransactions / limit);
+
+        return res.status(200).json({
+            success: true,
+            data: {
+                transactions,
+                pagination: { page, limit, totalPages, totalTransactions }
+            }
+        });
+    } catch (error) {
+        console.error("Error in getWalletTransactions:", error);
+        return res.status(500).json({ success: false, message: "Lỗi máy chủ" });
+    }
+};

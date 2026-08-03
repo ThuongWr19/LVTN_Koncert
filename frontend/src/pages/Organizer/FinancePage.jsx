@@ -7,13 +7,48 @@ import { formatCurrency, formatDate } from "../../utils/formatters";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 import Modal from "../../components/common/Modal";
 import Button from "../../components/common/Button";
+
+const getTransactionTypeLabel = (type) => {
+    const labels = {
+        ticket_sale: "Bán vé",
+        withdrawal: "Rút tiền",
+        refund: "Hoàn tiền vé",
+        escrow_release: "Giải ngân",
+        refund_event_cancelled: "Hoàn tiền huỷ sự kiện",
+        platform_fee: "Phí nền tảng",
+        event_deposit: "Cọc sự kiện",
+        deposit_refund: "Hoàn cọc",
+        topup: "Nạp tiền",
+        mock_topup: "Nạp tiền (Test)"
+    };
+    return labels[type] || type;
+};
+
+const getTransactionAmountClass = (type) => {
+    const positiveTypes = ["ticket_sale", "escrow_release", "topup", "mock_topup", "deposit_refund"];
+    return positiveTypes.includes(type) ? "text-green-600" : "text-red-600";
+};
+
+const getTransactionAmountPrefix = (type) => {
+    const positiveTypes = ["ticket_sale", "escrow_release", "topup", "mock_topup", "deposit_refund"];
+    return positiveTypes.includes(type) ? "+" : "";
+};
+
 const FinancePage = () => {
     const { orgRole, isLoadingOrg } = useOutletContext();
     const [loading, setLoading] = useState(true);
     const [walletData, setWalletData] = useState(null);
     const [withdrawals, setWithdrawals] = useState([]);
-    const [activeTab, setActiveTab] = useState("eventRevenues"); // 'eventRevenues' or 'withdrawals'
-    
+    const [activeTab, setActiveTab] = useState("eventRevenues"); // 'eventRevenues', 'withdrawals', or 'transactions'
+
+    // Transactions states
+    const [transactions, setTransactions] = useState([]);
+    const [txPage, setTxPage] = useState(1);
+    const [txLimit, setTxLimit] = useState(10);
+    const [txTypeFilter, setTxTypeFilter] = useState("");
+    const [txTotalPages, setTxTotalPages] = useState(1);
+    const [isLoadingTx, setIsLoadingTx] = useState(false);
+
     const [isBankModalOpen, setIsBankModalOpen] = useState(false);
     const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false);
     const [isProofModalOpen, setIsProofModalOpen] = useState(false);
@@ -33,7 +68,7 @@ const FinancePage = () => {
                 organizerService.getWalletInfo(),
                 organizerService.getWithdrawalRequests()
             ]);
-            
+
             if (walletRes.data.success) {
                 setWalletData(walletRes.data.data);
                 if (walletRes.data.data.bankAccountInfo) {
@@ -56,6 +91,28 @@ const FinancePage = () => {
             fetchFinanceData();
         }
     }, [isLoadingOrg, orgRole, fetchFinanceData]);
+
+    const fetchTransactions = useCallback(async (page, limit, type) => {
+        try {
+            setIsLoadingTx(true);
+            const res = await organizerService.getWalletTransactions({ page, limit, type: type || undefined });
+            if (res.data.success) {
+                setTransactions(res.data.data.transactions);
+                setTxTotalPages(res.data.data.pagination.totalPages);
+            }
+        } catch (error) {
+            console.error("Error fetching transactions", error);
+            toast.error("Không thể tải lịch sử giao dịch");
+        } finally {
+            setIsLoadingTx(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        if (!isLoadingOrg && orgRole === "owner" && activeTab === "transactions") {
+            fetchTransactions(txPage, txLimit, txTypeFilter);
+        }
+    }, [isLoadingOrg, orgRole, activeTab, txPage, txLimit, txTypeFilter, fetchTransactions]);
 
     const handleUpdateBank = async (e) => {
         e.preventDefault();
@@ -111,6 +168,26 @@ const FinancePage = () => {
         setTopupAmount(500000);
         fetchFinanceData(); // refresh balance in case they transferred
     };
+
+    useEffect(() => {
+        let interval;
+        if (isTopupModalOpen && topupData?.topupRequest?._id) {
+            interval = setInterval(async () => {
+                try {
+                    const res = await organizerService.getTopupStatus(topupData.topupRequest._id);
+                    if (res.data.success && res.data.data.status === "success") {
+                        toast.success("Đã nạp tiền thành công!");
+                        handleCloseTopupModal();
+                    }
+                } catch (error) {
+                    console.error("Error checking topup status", error);
+                }
+            }, 3000);
+        }
+        return () => {
+            if (interval) clearInterval(interval);
+        };
+    }, [isTopupModalOpen, topupData]);
 
     const viewProof = (url) => {
         setProofImage(url);
@@ -193,6 +270,12 @@ const FinancePage = () => {
                         onClick={() => setActiveTab("withdrawals")}
                     >
                         Lịch sử rút tiền
+                    </button>
+                    <button
+                        className={`px-6 py-4 font-medium text-sm transition-colors ${activeTab === "transactions" ? "border-b-2 border-[#1F7A54] text-[#1F7A54]" : "text-gray-500 hover:text-gray-700"}`}
+                        onClick={() => setActiveTab("transactions")}
+                    >
+                        Lịch sử giao dịch
                     </button>
                 </div>
 
@@ -292,7 +375,7 @@ const FinancePage = () => {
                                                 </td>
                                                 <td className="px-6 py-4 text-sm text-right">
                                                     {req.proofImageUrl ? (
-                                                        <button 
+                                                        <button
                                                             onClick={() => viewProof(req.proofImageUrl)}
                                                             className="text-[#1F7A54] hover:underline flex items-center justify-end gap-1 ml-auto"
                                                         >
@@ -313,6 +396,96 @@ const FinancePage = () => {
                                     )}
                                 </tbody>
                             </table>
+                        </div>
+                    )}
+
+                    {activeTab === "transactions" && (
+                        <div className="overflow-x-auto flex flex-col min-h-[400px]">
+                            <div className="p-4 bg-white flex justify-between items-center border-b border-gray-200">
+                                <h3 className="font-medium text-gray-800">Lịch sử giao dịch</h3>
+                                <select
+                                    className="px-3 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:border-[#1F7A54]"
+                                    value={txTypeFilter}
+                                    onChange={(e) => { setTxTypeFilter(e.target.value); setTxPage(1); }}
+                                >
+                                    <option value="">Tất cả giao dịch</option>
+                                    <option value="topup">Nạp tiền</option>
+                                    <option value="withdrawal">Rút tiền</option>
+                                    <option value="ticket_sale">Bán vé</option>
+                                    <option value="escrow_release">Giải ngân</option>
+                                    <option value="event_deposit">Cọc sự kiện</option>
+                                </select>
+                            </div>
+
+                            {isLoadingTx ? (
+                                <div className="flex-1 flex justify-center items-center py-12"><LoadingSpinner /></div>
+                            ) : (
+                                <>
+                                    <table className="w-full text-left border-collapse">
+                                        <thead>
+                                            <tr className="bg-gray-50 border-b border-gray-200">
+                                                <th className="px-6 py-4 text-sm font-semibold text-gray-600">Mã GD / Ngày</th>
+                                                <th className="px-2 py-4 text-sm font-semibold text-gray-600">Loại giao dịch</th>
+                                                <th className="px-6 py-4 text-sm font-semibold text-gray-600">Số tiền</th>
+                                                <th className="px-6 py-4 text-sm font-semibold text-gray-600">Trạng thái</th>
+                                                <th className="px-6 py-4 text-sm font-semibold text-gray-600">Nội dung</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {transactions?.length > 0 ? (
+                                                transactions.map((tx) => (
+                                                    <tr key={tx._id} className="border-b border-gray-100 hover:bg-gray-50">
+                                                        <td className="px-6 py-4">
+                                                            <div className="text-xs font-mono text-gray-500 mb-1" title={tx._id}>#{tx._id.slice(-6).toUpperCase()}</div>
+                                                            <div className="text-sm text-gray-900">{formatDate(tx.createdAt)}</div>
+                                                        </td>
+                                                        <td className="px-2 py-4 text-sm font-medium text-gray-700">
+                                                            {getTransactionTypeLabel(tx.type)}
+                                                        </td>
+                                                        <td className={`px-6 py-4 text-sm font-bold ${getTransactionAmountClass(tx.type)}`}>
+                                                            {getTransactionAmountPrefix(tx.type)}{formatCurrency(tx.amount)}
+                                                        </td>
+                                                        <td className="px-6 py-4 text-sm">
+                                                            {tx.status === "success" && <span className="px-2 py-1 bg-green-100 text-green-700 rounded-full text-xs font-medium">Thành công</span>}
+                                                            {tx.status === "pending" && <span className="px-2 py-1 bg-yellow-100 text-yellow-700 rounded-full text-xs font-medium">Đang xử lý</span>}
+                                                            {tx.status === "failed" && <span className="px-2 py-1 bg-red-100 text-red-700 rounded-full text-xs font-medium">Thất bại</span>}
+                                                        </td>
+                                                        <td className="px-6 py-4 text-sm text-gray-600 max-w-xs" title={tx.description}>
+                                                            {tx.description || "-"}
+                                                        </td>
+                                                    </tr>
+                                                ))
+                                            ) : (
+                                                <tr>
+                                                    <td colSpan="5" className="px-6 py-8 text-center text-gray-500">
+                                                        Không tìm thấy giao dịch nào
+                                                    </td>
+                                                </tr>
+                                            )}
+                                        </tbody>
+                                    </table>
+
+                                    {txTotalPages > 1 && (
+                                        <div className="flex justify-between items-center px-6 py-4 border-t border-gray-200 mt-auto bg-gray-50">
+                                            <button
+                                                disabled={txPage === 1}
+                                                onClick={() => setTxPage(p => p - 1)}
+                                                className="px-3 py-1.5 border border-gray-300 bg-white rounded text-sm disabled:opacity-50 hover:bg-gray-50 transition-colors"
+                                            >
+                                                Trang trước
+                                            </button>
+                                            <span className="text-sm text-gray-600">Trang {txPage} / {txTotalPages}</span>
+                                            <button
+                                                disabled={txPage >= txTotalPages}
+                                                onClick={() => setTxPage(p => p + 1)}
+                                                className="px-3 py-1.5 border border-gray-300 bg-white rounded text-sm disabled:opacity-50 hover:bg-gray-50 transition-colors"
+                                            >
+                                                Trang sau
+                                            </button>
+                                        </div>
+                                    )}
+                                </>
+                            )}
                         </div>
                     )}
                 </div>
@@ -371,7 +544,7 @@ const FinancePage = () => {
                         <AlertCircle className="w-12 h-12 text-yellow-500 mx-auto mb-3" />
                         <h3 className="text-lg font-medium text-gray-900">Chưa cấu hình ngân hàng</h3>
                         <p className="text-gray-500 mt-2 mb-4">Bạn cần cập nhật thông tin tài khoản ngân hàng trước khi có thể rút tiền.</p>
-                        <button 
+                        <button
                             onClick={() => { setIsWithdrawModalOpen(false); setIsBankModalOpen(true); }}
                             className="px-4 py-2 bg-[#1F7A54] text-white rounded-lg hover:bg-[#186042]"
                         >
@@ -393,24 +566,24 @@ const FinancePage = () => {
                             <div className="flex justify-between text-sm">
                                 <span className="text-gray-500">Tài khoản nhận:</span>
                                 <span className="font-medium text-gray-900 text-right">
-                                    {walletData.bankAccountInfo.bankName}<br/>
-                                    {walletData.bankAccountInfo.accountNumber}<br/>
+                                    {walletData.bankAccountInfo.bankName}<br />
+                                    {walletData.bankAccountInfo.accountNumber}<br />
                                     {walletData.bankAccountInfo.accountHolder}
                                 </span>
                             </div>
                         </div>
-                        
+
                         <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 flex items-start gap-2">
                             <AlertCircle className="w-5 h-5 text-blue-500 shrink-0 mt-0.5" />
                             <p className="text-sm text-blue-700">Lưu ý: Bạn chỉ có thể rút một lần toàn bộ số dư khả dụng của sự kiện. Hệ thống sẽ tạo lệnh rút với số tiền <span className="font-bold">{formatCurrency(selectedEventWithdraw?.availableToWithdraw || 0)}</span>.</p>
                         </div>
-                        
+
                         <div className="flex justify-end gap-3 mt-6">
                             <button type="button" onClick={() => setIsWithdrawModalOpen(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">
                                 Hủy
                             </button>
-                            <button 
-                                type="submit" 
+                            <button
+                                type="submit"
                                 className="px-4 py-2 bg-[#1F7A54] text-white rounded-lg hover:bg-[#186042]"
                             >
                                 Xác nhận rút
@@ -423,7 +596,7 @@ const FinancePage = () => {
             {isProofModalOpen && (
                 <div className="fixed inset-0 z-99 bg-black bg-opacity-75 flex items-center justify-center p-4">
                     <div className="relative bg-white rounded-xl overflow-hidden max-w-3xl w-full">
-                        <button 
+                        <button
                             onClick={() => setIsProofModalOpen(false)}
                             className="absolute top-4 right-4 p-2 bg-black bg-opacity-50 text-white rounded-full hover:bg-opacity-70 transition-all z-10"
                         >
@@ -474,11 +647,11 @@ const FinancePage = () => {
                             <h3 className="font-semibold text-lg text-gray-800">Quét mã QR để thanh toán</h3>
                             <p className="text-sm text-gray-500 mt-1">Sử dụng ứng dụng ngân hàng hoặc ví điện tử để quét mã</p>
                         </div>
-                        
+
                         <div className="p-4 bg-white border border-gray-200 rounded-xl shadow-sm">
-                            <img 
-                                src={`https://qr.sepay.vn/img?acc=${topupData.sepayAccount}&bank=${topupData.sepayBank}&amount=${topupData.topupRequest.amount}&des=${topupData.topupRequest.paymentCode}`} 
-                                alt="VietQR" 
+                            <img
+                                src={`https://qr.sepay.vn/img?acc=${topupData.sepayAccount}&bank=${topupData.sepayBank}&amount=${topupData.topupRequest.amount}&des=${topupData.topupRequest.paymentCode}`}
+                                alt="VietQR"
                                 className="w-64 h-64 object-contain"
                             />
                         </div>
@@ -490,7 +663,7 @@ const FinancePage = () => {
                         </div>
 
                         <Button onClick={handleCloseTopupModal} className="w-full mt-4 bg-[#1F7A54] hover:bg-[#186042] text-white">
-                            Đã thanh toán xong
+                            Hủy / Đóng
                         </Button>
                     </div>
                 )}

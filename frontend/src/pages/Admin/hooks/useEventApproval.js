@@ -74,6 +74,7 @@ export const useEventApproval = (defaultTab) => {
 	const confirmReject = async () => {
 		if (!rejectReason.trim()) return;
 		try {
+			setActionLoading(true);
 			await adminService.approveEvent(selectedEvent.id, false, rejectReason);
 			setEvents(events.map((e) => (e.id === selectedEvent.id ? { ...e, status: "draft" } : e)));
 		} catch (error) {
@@ -81,6 +82,7 @@ export const useEventApproval = (defaultTab) => {
 		}
 		setRejectModalOpen(false);
 		setSelectedEvent(null);
+		setActionLoading(false);
 	};
 
 	const handleSuspendClick = (event) => {
@@ -92,29 +94,32 @@ export const useEventApproval = (defaultTab) => {
 	const confirmSuspend = async () => {
 		if (!suspendReason.trim()) return;
 		try {
+			setActionLoading(true);
 			await adminService.toggleLockEvent(selectedEvent.id, true, suspendReason);
 			setEvents(events.map((e) => (e.id === selectedEvent.id ? { ...e, status: "locked" } : e)));
 			if (detailModalOpen) {
 				setSelectedEvent((prev) => ({ ...prev, status: "locked", raw: { ...prev.raw, lockedReason: suspendReason } }));
-			} else {
-				setSuspendModalOpen(false);
-				setSelectedEvent(null);
 			}
 		} catch (error) {
 			console.error("Failed to suspend", error);
 		}
 		setSuspendModalOpen(false);
+		setActionLoading(false);
 	};
 
 	const handleUnlock = async (event) => {
 		try {
+			setActionLoading(true);
 			await adminService.toggleLockEvent(event.id, false);
 			setEvents(events.map((e) => (e.id === event.id ? { ...e, status: "published" } : e)));
 			if (detailModalOpen) {
 				setSelectedEvent((prev) => ({ ...prev, status: "published" }));
 			}
+			toast.success("Đã mở khóa sự kiện");
 		} catch (error) {
 			console.error("Failed to unlock", error);
+		} finally {
+			setActionLoading(false);
 		}
 	};
 

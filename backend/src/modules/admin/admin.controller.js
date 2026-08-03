@@ -1759,10 +1759,18 @@ export const rejectEventCancellation = async (req, res) => {
         const { EventCancellationRequest } = await import("../events/eventCancellationRequest.model.js");
 
         const request = await EventCancellationRequest.findOne({ eventId, status: "pending" });
-        if (!request) return res.status(404).json({ success: false, message: "Không tìm thấy yêu cầu hủy đang chờ duyệt." });
-
+        
         const event = await Event.findById(eventId).populate("createdBy");
         if (!event) return res.status(404).json({ success: false, message: "Sự kiện không tồn tại." });
+
+        if (!request) {
+            if (event.status === "pending_cancellation") {
+                event.status = "published";
+                await event.save();
+                return res.status(200).json({ success: true, message: "Đã phục hồi trạng thái sự kiện (không tìm thấy yêu cầu hủy)." });
+            }
+            return res.status(404).json({ success: false, message: "Không tìm thấy yêu cầu hủy đang chờ duyệt." });
+        }
 
         event.status = "published";
         await event.save();

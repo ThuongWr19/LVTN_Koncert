@@ -110,7 +110,7 @@ export const createEvent = async (req, res) => {
             if (typeof artists === "string") {
                 try {
                     parsedArtists = JSON.parse(artists);
-                } catch (e) {}
+                } catch (e) { }
             } else if (Array.isArray(artists)) {
                 parsedArtists = artists;
             }
@@ -189,9 +189,9 @@ export const updateEvent = async (req, res) => {
         if (restrictedStatuses.includes(event.status)) {
             await session.abortTransaction();
             session.endSession();
-            return res.status(403).json({ 
-                success: false, 
-                message: "Không thể chỉnh sửa sự kiện đã hủy hoặc đang trong quá trình hủy." 
+            return res.status(403).json({
+                success: false,
+                message: "Không thể chỉnh sửa sự kiện đã hủy hoặc đang trong quá trình hủy."
             });
         }
 
@@ -213,7 +213,7 @@ export const updateEvent = async (req, res) => {
             if (typeof artists === "string") {
                 try {
                     parsedArtists = JSON.parse(artists);
-                } catch (e) {}
+                } catch (e) { }
             } else if (Array.isArray(artists)) {
                 parsedArtists = artists;
             }
@@ -801,11 +801,11 @@ export const getEventDashboard = async (req, res) => {
             .json({
                 success: true,
                 data: {
-                    metrics: { 
-                        grossRevenue, 
-                        netRevenue, 
-                        totalTicketsIssued, 
-                        totalTicketsSold, 
+                    metrics: {
+                        grossRevenue,
+                        netRevenue,
+                        totalTicketsIssued,
+                        totalTicketsSold,
                         checkedInTicketsCount,
                         escrowBalance: event.escrowBalance,
                         status: event.status
@@ -1010,7 +1010,7 @@ export const publishEvent = async (req, res) => {
         const setting = await SystemSetting.findOne();
         const DEPOSIT_AMOUNT = setting?.eventDepositFee ?? 500000;
         const org = await Organization.findById(orgId);
-        
+
         if (!org || (org.walletBalance || 0) < DEPOSIT_AMOUNT) {
             return res.status(400).json({
                 success: false,
@@ -1020,7 +1020,7 @@ export const publishEvent = async (req, res) => {
 
         // Trừ tiền ví
         await Organization.findByIdAndUpdate(orgId, { $inc: { walletBalance: -DEPOSIT_AMOUNT } });
-        
+
         // Tạo giao dịch ví
         await OrgWalletTransaction.create({
             orgId,
@@ -1061,10 +1061,10 @@ export const cancelEventByBTC = async (req, res) => {
         if (!reason) return res.status(400).json({ success: false, message: "Vui lòng nhập lý do hủy." });
 
         const event = req.event;
-        
+
         // Kiểm tra xem thời gian bắt đầu sự kiện đã qua chưa
         if (new Date() >= new Date(event.startDate)) {
-             return res.status(400).json({ success: false, message: "Sự kiện đã bắt đầu hoặc kết thúc, không thể yêu cầu hủy." });
+            return res.status(400).json({ success: false, message: "Sự kiện đã bắt đầu hoặc kết thúc, không thể yêu cầu hủy." });
         }
 
         if (event.status === "cancelled" || event.status === "pending_cancellation" || event.status === "cancelled_pending_refund") {
@@ -1084,7 +1084,7 @@ export const cancelEventByBTC = async (req, res) => {
             await event.save();
 
             const { EventCancellationRequest } = await import("./eventCancellationRequest.model.js");
-            
+
             await EventCancellationRequest.create({
                 eventId: event._id,
                 requestedBy: req.userId,
@@ -1121,7 +1121,7 @@ export const createDispute = async (req, res) => {
     try {
         const { eventId } = req.params;
         const { reason } = req.body;
-        
+
         if (!reason) return res.status(400).json({ success: false, message: "Vui lòng nhập lý do khiếu nại." });
 
         const ticket = await Ticket.findOne({ eventId, userId: req.userId, status: "active" });
@@ -1130,7 +1130,7 @@ export const createDispute = async (req, res) => {
         }
 
         const { Dispute } = await import("../disputes/dispute.model.js");
-        
+
         const existingDispute = await Dispute.findOne({ eventId, userId: req.userId });
         if (existingDispute) {
             return res.status(400).json({ success: false, message: "Bạn đã gửi khiếu nại cho sự kiện này rồi." });
@@ -1548,7 +1548,7 @@ export const deleteGuest = async (req, res) => {
 export const revokePublishRequest = async (req, res) => {
     try {
         const { eventId } = req.params;
-        const orgId = req.userId;
+        const { orgId } = req.organizer;
 
         const event = await Event.findOne({ _id: eventId, orgId });
         if (!event)
@@ -1568,6 +1568,29 @@ export const revokePublishRequest = async (req, res) => {
         event.status = "draft";
         event.updatedAt = Date.now();
         await event.save();
+
+        const depositTransaction = await OrgWalletTransaction.findOne({
+            orgId,
+            eventId,
+            type: "event_deposit",
+            status: "success",
+        }).sort({ createdAt: -1 });
+
+        if (depositTransaction) {
+            const refundAmount = Math.abs(depositTransaction.amount);
+
+            await Organization.findByIdAndUpdate(orgId, { $inc: { walletBalance: refundAmount } });
+
+            await OrgWalletTransaction.create({
+                orgId,
+                eventId,
+                amount: refundAmount,
+                type: "deposit_refund",
+                status: "success",
+                referenceId: eventId,
+                description: `Hoàn trả phí ký quỹ do rút yêu cầu xuất bản sự kiện: ${event.name}`,
+            });
+        }
 
         await AuditLog.create({
             actor_id: req.userId,
