@@ -524,7 +524,7 @@ export const cancelOrder = async (req, res) => {
 
         if (isResale) {
             const { TicketTransfer } = await import("../tickets/ticket.model.js");
-            await TicketTransfer.findByIdAndUpdate(order.ticketTransferId, { lockedUntil: null, status: "available" });
+            await TicketTransfer.findByIdAndUpdate(order.ticketTransferId, { lockedUntil: null, lockedByOrderId: null, status: "pending" });
             return res.status(200).json({ success: true, message: "Đã huỷ đơn mua vé bán lại và nhả vé thành công" });
         }
 
