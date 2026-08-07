@@ -5,6 +5,8 @@ import organizerService from "../../services/organizerService";
 import toast from "react-hot-toast";
 import { formatCurrency, formatDate } from "../../utils/formatters";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
+import Pagination from "../../components/common/Pagination";
+import { exportToExcel } from "../../utils/excelUtils";
 import Modal from "../../components/common/Modal";
 import Button from "../../components/common/Button";
 
@@ -84,6 +86,57 @@ const FinancePage = () => {
             setLoading(false);
         }
     }, []);
+
+    const handleExport = async () => {
+        try {
+            if (activeTab === "eventRevenues") {
+                if (!walletData?.eventRevenues || walletData.eventRevenues.length === 0) return toast.warning("Không có dữ liệu để xuất");
+                const dataToExport = walletData.eventRevenues.map((item, index) => ({
+                    "STT": index + 1,
+                    "Tên sự kiện": item.eventName,
+                    "Tổng doanh thu": item.totalRevenue,
+                    "Đã rút": item.withdrawn,
+                    "Có thể rút": item.availableToWithdraw
+                }));
+                exportToExcel(dataToExport, "Doanh_thu_su_kien");
+                toast.success("Xuất file thành công");
+            } else if (activeTab === "withdrawals") {
+                if (!withdrawals || withdrawals.length === 0) return toast.warning("Không có dữ liệu để xuất");
+                const dataToExport = withdrawals.map((item, index) => ({
+                    "STT": index + 1,
+                    "Thời gian": formatDate(item.createdAt),
+                    "Sự kiện": item.eventId?.name || "Tất cả",
+                    "Số tiền rút": item.amount,
+                    "Ngân hàng nhận": item.bankAccount?.bankName,
+                    "Số tài khoản": item.bankAccount?.accountNumber,
+                    "Trạng thái": item.status === "pending" ? "Chờ xử lý" : item.status === "approved" ? "Thành công" : "Bị từ chối",
+                    "Ghi chú (Admin)": item.adminNote || ""
+                }));
+                exportToExcel(dataToExport, "Lich_su_rut_tien");
+                toast.success("Xuất file thành công");
+            } else if (activeTab === "transactions") {
+                toast.loading("Đang chuẩn bị dữ liệu...", { id: "export" });
+                const res = await organizerService.getWalletTransactions({ page: 1, limit: 10000, type: txTypeFilter || undefined });
+                if (res.data.success) {
+                    const allTx = res.data.data.transactions;
+                    const dataToExport = allTx.map((item, index) => ({
+                        "STT": index + 1,
+                        "Mã giao dịch": item._id,
+                        "Ngày giờ": formatDate(item.createdAt),
+                        "Loại giao dịch": getTransactionTypeLabel(item.type),
+                        "Mô tả": item.description,
+                        "Sự kiện": item.eventId?.name || "Không có",
+                        "Biến động số dư": (getTransactionAmountPrefix(item.type) === "+" ? "+" : "-") + item.amount
+                    }));
+                    exportToExcel(dataToExport, "Lich_su_giao_dich");
+                    toast.success("Xuất file thành công", { id: "export" });
+                }
+            }
+        } catch (error) {
+            toast.error("Lỗi khi xuất file", { id: "export" });
+            console.error(error);
+        }
+    };
 
     useEffect(() => {
         if (!isLoadingOrg && orgRole === "owner") {
@@ -282,6 +335,16 @@ const FinancePage = () => {
                     >
                         Lịch sử giao dịch
                     </button>
+                    
+                    <div className="ml-auto p-2">
+                        <button 
+                            onClick={handleExport}
+                            className="flex items-center gap-2 px-4 py-2 bg-emerald-500 text-white rounded-lg hover:bg-emerald-600 transition-colors shadow-sm whitespace-nowrap"
+                        >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+                            Xuất Excel
+                        </button>
+                    </div>
                 </div>
 
                 <div className="p-0">

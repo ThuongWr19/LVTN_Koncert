@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 import Pagination from "../../components/common/Pagination";
+import { exportToExcel } from '../../utils/excelUtils';
 
 const FinanceManagement = () => {
     const [stats, setStats] = useState({ pending: { totalAmount: 0, count: 0 }, approved: { totalAmount: 0, count: 0 } });
@@ -73,6 +74,33 @@ const FinanceManagement = () => {
     const handleTabChange = (tab) => {
         setActiveTab(tab);
         setPagination(prev => ({ ...prev, page: 1 }));
+    };
+
+    const handleExport = async () => {
+        try {
+            toast.loading("Đang chuẩn bị dữ liệu...", { id: "export" });
+            const res = await adminService.getWithdrawals({ page: 1, limit: 10000, status: activeTab });
+            if (res.success) {
+                const allData = res.data.withdrawals;
+                const dataToExport = allData.map((item, index) => ({
+                    "STT": index + 1,
+                    "Mã giao dịch": item._id,
+                    "Ngày tạo": formatDate(item.createdAt),
+                    "Tổ chức": item.organizerId?.name || "Không rõ",
+                    "Số tiền (VND)": item.amount,
+                    "Ngân hàng": item.bankAccount?.bankName,
+                    "Số tài khoản": item.bankAccount?.accountNumber,
+                    "Chủ tài khoản": item.bankAccount?.accountHolder,
+                    "Trạng thái": item.status === "pending" ? "Chờ duyệt" : item.status === "approved" ? "Đã duyệt" : "Từ chối",
+                    "Ghi chú (Admin)": item.adminNote || "",
+                }));
+                exportToExcel(dataToExport, `Lich_su_rut_tien_${activeTab}`);
+                toast.success("Xuất file thành công", { id: "export" });
+            }
+        } catch (error) {
+            toast.error("Lỗi khi xuất file", { id: "export" });
+            console.error(error);
+        }
     };
 
     const handleApproveClick = (req) => {
@@ -229,6 +257,16 @@ const FinanceManagement = () => {
                             )}
                         </button>
                     ))}
+                </div>
+                
+                <div className="p-4 border-b border-gray-100 flex justify-end">
+                    <button 
+                        onClick={handleExport}
+                        className="flex items-center gap-2 px-4 py-2 bg-emerald-500 text-white rounded-xl hover:bg-emerald-600 transition-colors shadow-sm whitespace-nowrap"
+                    >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+                        Xuất Excel
+                    </button>
                 </div>
 
                 <div className="overflow-x-auto">

@@ -4,8 +4,12 @@ import { Event, RefundRequest, TicketType } from "../events/event.model.js";
 import { Notification } from "../notifications/notification.model.js";
 import { sendTicketGiftInvitation, sendTicketGiftConfirmation, sendTicketGiftResultEmail } from "../../utils/utils.js";
 import { PlatformFee, SystemSetting, AuditLog } from "../admin/admin.model.js";
-import { ResaleOrder } from "../orders/order.model.js";
+import { Order, ResaleOrder } from "../orders/order.model.js";
 import mongoose from "mongoose";
+import { authenticator } from "otplib";
+
+// Configure otplib to allow a slightly larger window if needed
+authenticator.options = { window: 1 };
 // [GET] /api/tickets/my-tickets
 export const getMyTickets = async (req, res) => {
     try {
@@ -111,9 +115,11 @@ export const getTicketDetail = async (req, res) => {
                     qrCodeUrl:
                         ticket.qrCodeUrl ||
                         "https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=" + ticket.ticketCode,
+                    totpSecret: ticket.totpSecret,
                     status: ticket.status,
                     seat: ticket.seat,
                     ticketType: ticket.ticketTypeId,
+                    purchasePrice: ticket.purchasePrice,
                     event: ticket.eventId,
                 },
             });
@@ -410,13 +416,34 @@ export const checkinTicket = async (req, res) => {
             return res.status(400).json({ success: false, message: "Vui lòng cung cấp mã vé và mã sự kiện." });
         }
 
-        const ticket = await Ticket.findOne({ ticketCode })
+        const [actualTicketCode, totpCode] = ticketCode.split(":");
+
+        const ticket = await Ticket.findOne({ ticketCode: actualTicketCode })
             .populate("ticketTypeId", "name")
             .populate("userId", "full_name email")
             .populate("eventId", "name orgId assignedStaff gates");
 
         if (!ticket) {
             return res.status(404).json({ success: false, message: "Vé không tồn tại hoặc sai mã." });
+        }
+
+        // Validate TOTP if it's provided and the ticket has a secret
+        if (ticket.totpSecret) {
+            if (!totpCode) {
+                return res.status(400).json({ success: false, message: "Mã vé không đúng định dạng bảo mật (Thiếu mã TOTP)." });
+            }
+            const isValid = authenticator.verify({ token: totpCode, secret: ticket.totpSecret });
+            if (!isValid) {
+                await CheckinLog.create({
+                    ticketId: ticket._id,
+                    eventId,
+                    checkedBy: staffId,
+                    gate: gateId || "Unknown",
+                    result: "failed",
+                    failReason: "Mã QR đã hết hạn hoặc không hợp lệ (Lỗi TOTP)",
+                });
+                return res.status(400).json({ success: false, message: "Mã QR đã hết hạn. Yêu cầu khách hàng mở lại ứng dụng để lấy mã mới." });
+            }
         }
 
         if (ticket.eventId._id.toString() !== eventId) {

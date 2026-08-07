@@ -9,6 +9,7 @@ import { Organization, OrgWalletTransaction, OrganizerMember } from "../organize
 import { AuditLog } from "../admin/admin.model.js";
 import { Notification } from "../notifications/notification.model.js";
 import QRCode from "qrcode";
+import { authenticator } from "otplib";
 import { sendOrderConfirmationEmail } from "../../utils/utils.js";
 
 const SECRET_KEY = process.env.SEPAY_WEBHOOK_SECRET;
@@ -62,6 +63,7 @@ const generateTicketsForOrder = async (order) => {
 
             const ticketCode = `KNC-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`.toUpperCase();
             const qrDataUrl = await QRCode.toDataURL(ticketCode);
+            const totpSecret = authenticator.generateSecret();
             const ticket = new Ticket({
                 userId: order.userId,
                 eventId: order.eventId,
@@ -70,6 +72,7 @@ const generateTicketsForOrder = async (order) => {
                 orderItemId: item._id,
                 ticketCode,
                 qrCodeUrl: qrDataUrl,
+                totpSecret: totpSecret,
                 status: "active",
                 purchasePrice: item.unitPrice,
                 issuedAt: new Date(),
@@ -255,11 +258,13 @@ export const sepayWebhook = async (req, res) => {
 
         const ticket = await Ticket.findById(transfer.ticketId);
         const newTicketCode = `KNC-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`.toUpperCase();
+        const totpSecret = authenticator.generateSecret();
 
         ticket.userId = order.buyerId;
         ticket.status = "active";
         ticket.qrCodeUrl = await QRCode.toDataURL(newTicketCode);
         ticket.ticketCode = newTicketCode;
+        ticket.totpSecret = totpSecret;
         ticket.purchasePrice = order.amount;
         await ticket.save();
 

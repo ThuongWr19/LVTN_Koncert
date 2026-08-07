@@ -3,6 +3,7 @@ import { Search, CheckCircle, Ban, X, Eye, Star, Calendar, FileText, ChevronLeft
 import { useLocation } from "react-router-dom";
 import { useEventApproval } from "./hooks/useEventApproval";
 import { formatDate } from "../../utils/formatters";
+import { exportToExcel } from '../../utils/excelUtils';
 
 const EventApprovalPage = () => {
 	const location = useLocation();
@@ -141,6 +142,23 @@ const EventApprovalPage = () => {
 						</button>
 					))}
 				</div>
+                <button 
+                    onClick={() => {
+                        const dataToExport = filteredEvents.map((e, index) => ({
+                            "STT": index + 1,
+                            "Tên sự kiện": e.name,
+                            "Ban tổ chức": e.organizer,
+                            "Người tạo": e.creator,
+                            "Ngày bắt đầu": formatDate(e.startDate),
+                            "Trạng thái": e.status === "pending" ? "Chờ duyệt" : e.status === "pending_cancellation" ? "Chờ hủy" : e.status === "published" ? "Đang diễn ra" : e.status === "locked" ? "Bị khóa" : e.status === "draft" ? "Bản nháp" : "Đã hủy"
+                        }));
+                        exportToExcel(dataToExport, "Danh_sach_su_kien");
+                    }}
+                    className="flex items-center gap-2 px-4 py-2.5 bg-emerald-500 text-white rounded-xl hover:bg-emerald-600 transition-colors shadow-sm whitespace-nowrap h-full"
+                >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+                    Xuất Excel
+                </button>
 			</div>
 
 			{error && (

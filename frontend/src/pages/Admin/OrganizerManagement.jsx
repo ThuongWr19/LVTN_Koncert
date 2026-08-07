@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Building2, FileText, CheckCircle, XCircle, Search, Ban, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { adminService } from '../../services/adminService';
+import { exportToExcel } from '../../utils/excelUtils';
 
 const OrganizerManagementPage = () => {
     const [activeTab, setActiveTab] = useState('requests'); 
@@ -267,7 +268,8 @@ const OrganizerManagementPage = () => {
 
             {activeTab === 'active' && (
                 <div className="space-y-4">
-                    <div className="relative max-w-md">
+                    <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
+                        <div className="relative w-full max-w-md">
                         <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                             <Search className="text-gray-400 w-5 h-5" />
                         </div>
@@ -278,6 +280,24 @@ const OrganizerManagementPage = () => {
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                         />
+                        </div>
+                        <button 
+                            onClick={() => {
+                                const dataToExport = filteredOrganizers.map((o, index) => ({
+                                    "STT": index + 1,
+                                    "Tên tổ chức": o.name,
+                                    "Mã số thuế": o.taxId,
+                                    "Người đại diện": o.representative,
+                                    "Số sự kiện": o.eventsCount,
+                                    "Trạng thái": o.status === "Active" ? "Hoạt động" : o.status === "Suspended" ? "Bị đình chỉ" : o.status
+                                }));
+                                exportToExcel(dataToExport, "Danh_sach_ban_to_chuc");
+                            }}
+                            className="flex items-center gap-2 px-4 py-2.5 bg-emerald-500 text-white rounded-xl hover:bg-emerald-600 transition-colors shadow-sm whitespace-nowrap"
+                        >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+                            Xuất Excel
+                        </button>
                     </div>
                     <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
                         <div className="overflow-x-auto">

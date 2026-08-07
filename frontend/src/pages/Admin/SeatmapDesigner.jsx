@@ -150,8 +150,14 @@ const SeatmapDesigner = () => {
         const mousePointTo = { x: (pointer.x - stage.x()) / oldScale, y: (pointer.y - stage.y()) / oldScale };
 
         const newScale = e.evt.deltaY > 0 ? oldScale * 0.9 : oldScale * 1.1;
+        const newPos = { x: pointer.x - mousePointTo.x * newScale, y: pointer.y - mousePointTo.y * newScale };
+        
+        stage.scale({ x: newScale, y: newScale });
+        stage.position(newPos);
+        stage.batchDraw();
+        
         setScale(newScale);
-        setPosition({ x: pointer.x - mousePointTo.x * newScale, y: pointer.y - mousePointTo.y * newScale });
+        setPosition(newPos);
     };
 
     const handleMouseDown = (e) => {
@@ -304,7 +310,7 @@ const SeatmapDesigner = () => {
 
     const addStage = () => {
         const id = `stage-${Date.now()}`;
-        setStages([...stages, { id, x: 100, y: 50, width: 400, height: 80, text: "STAGE" }]);
+        setStages([...stages, { id, x: 100, y: 50, width: 400, height: 80, text: "SÂN KHẤU" }]);
         setActiveTool("pointer");
     };
 
@@ -387,6 +393,34 @@ const SeatmapDesigner = () => {
             }
 
             for (let r = 0; r < block.rows; r++) {
+                const rowLabel = String.fromCharCode(65 + r);
+                let hasActiveSeat = false;
+                for (let c = 0; c < block.cols; c++) {
+                    const seatData = block.seats[`${r}_${c}`] || { status: "active" };
+                    if (seatData.status !== "disabled") {
+                        hasActiveSeat = true;
+                        break;
+                    }
+                }
+                
+                if (hasActiveSeat) {
+                    elements.push(
+                        <Text
+                            key={`row-label-${block.id}-${r}`}
+                            x={-30}
+                            y={r * totalCellSize + config.seatSize / 2}
+                            text={rowLabel}
+                            fill="#9CA3AF"
+                            fontSize={Math.max(10, config.seatSize / 2.5)}
+                            fontStyle="bold"
+                            align="right"
+                            verticalAlign="middle"
+                            offsetY={config.seatSize / 4}
+                            listening={false}
+                        />
+                    );
+                }
+
                 for (let c = 0; c < block.cols; c++) {
                     const seatId = `${block.id}_${r}_${c}`;
                     const seatData = block.seats[`${r}_${c}`] || { status: "active" };
@@ -577,7 +611,7 @@ const SeatmapDesigner = () => {
                             >
                                 <Rect width={s.width} height={s.height} fill="#475569" cornerRadius={8} />
                                 <Text
-                                    text={s.text}
+                                    text={s.text === "STAGE" ? "SÂN KHẤU" : s.text}
                                     width={s.width}
                                     height={s.height}
                                     align="center"

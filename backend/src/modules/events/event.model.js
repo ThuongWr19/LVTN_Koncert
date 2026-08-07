@@ -54,6 +54,8 @@ const ticketTypeSchema = new mongoose.Schema(
     { typeKey: "$type" },
 );
 
+ticketTypeSchema.index({ eventId: 1, status: 1 });
+
 const seatingChartSchema = new mongoose.Schema({
     eventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event", required: true, unique: true },
     venueId: { type: mongoose.Schema.Types.ObjectId, ref: "Venue" },

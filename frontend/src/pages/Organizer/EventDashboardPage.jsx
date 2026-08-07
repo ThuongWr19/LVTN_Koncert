@@ -6,7 +6,10 @@ import {
     CheckCircle2,
     Activity,
     CreditCard,
-    ArrowLeft
+    ArrowLeft,
+    Download,
+    FileSpreadsheet,
+    FileIcon
 } from "lucide-react";
 import { 
     AreaChart, 
@@ -22,6 +25,9 @@ import {
 } from "recharts";
 import { formatCurrency, formatDate } from "../../utils/formatters";
 import eventService from "../../services/eventService";
+import { exportMultipleSheetsToExcel } from "../../utils/excelUtils";
+import { generateEventDashboardPDF } from "../../utils/pdfUtils";
+import toast from "react-hot-toast";
 
 export default function EventDashboardPage() {
     const { id } = useParams();
@@ -29,6 +35,7 @@ export default function EventDashboardPage() {
     const { orgRole } = useOutletContext() || {};
     const [stats, setStats] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
 
     useEffect(() => {
         const fetchDashboardData = async () => {
@@ -58,6 +65,66 @@ export default function EventDashboardPage() {
 
     if (!stats) return <div className="text-center mt-10 text-gray-500">Không có dữ liệu cho sự kiện này.</div>;
 
+    const handleExportExcel = () => {
+        toast.loading("Đang xuất Excel...", { id: "export" });
+        const sheetsData = [
+            {
+                sheetName: "Tổng quan",
+                data: [
+                    { "Chỉ số": "Doanh thu thuần dự kiến", "Giá trị": stats.metrics.netRevenue },
+                    { "Chỉ số": "Số dư Escrow (Đang giữ)", "Giá trị": stats.metrics.escrowBalance || 0 },
+                    { "Chỉ số": "Tổng thu (Gross)", "Giá trị": stats.metrics.grossRevenue },
+                    { "Chỉ số": "Tổng vé phát hành", "Giá trị": stats.metrics.totalTicketsIssued },
+                    { "Chỉ số": "Số vé đã bán", "Giá trị": stats.metrics.totalTicketsSold },
+                    { "Chỉ số": "Số vé đã Check-in", "Giá trị": stats.metrics.checkedInTicketsCount }
+                ]
+            },
+            {
+                sheetName: "Theo Hạng Vé",
+                data: stats.ticketClassDistribution.map(t => ({
+                    "Hạng vé": t.name,
+                    "Đã bán": t.sold,
+                    "Doanh thu": (t.sold || 0) * (t.price || 0)
+                }))
+            },
+            {
+                sheetName: "Doanh thu 30 Ngày",
+                data: stats.salesVelocity.map(s => ({
+                    "Ngày": s.date,
+                    "Doanh thu": s.revenue,
+                    "Số đơn hàng": s.orders
+                }))
+            },
+            {
+                sheetName: "Khách Hàng Mới Nhất",
+                data: stats.recentOrders.map(o => ({
+                    "Khách hàng": o.userId?.full_name || o.userId?.email || 'N/A',
+                    "Ngày mua": formatDate(o.createdAt),
+                    "Tổng tiền": o.totalAmount
+                }))
+            }
+        ];
+        
+        // We use recentOrders[0].eventId.name if available, otherwise just ID
+        const eventName = stats.recentOrders?.[0]?.eventId?.name || id;
+        exportMultipleSheetsToExcel(sheetsData, `BaoCao_SuKien_${eventName.replace(/\s+/g, '_')}`);
+        toast.success("Xuất file Excel thành công", { id: "export" });
+        setIsExportMenuOpen(false);
+    };
+
+    const handleExportPDF = () => {
+        toast.loading("Đang tạo file báo cáo PDF...", { id: "export-pdf" });
+        try {
+            const eventName = stats.recentOrders?.[0]?.eventId?.name || id;
+            generateEventDashboardPDF(stats, eventName);
+            toast.success("Xuất báo cáo PDF thành công", { id: "export-pdf" });
+        } catch (error) {
+            toast.error("Lỗi khi xuất PDF", { id: "export-pdf" });
+            console.error(error);
+        }
+        setIsExportMenuOpen(false);
+    };
+
     const { metrics, ticketClassDistribution, salesVelocity, recentOrders } = stats;
 
     const sellThroughRate = metrics.totalTicketsIssued > 0 
@@ -77,13 +144,45 @@ export default function EventDashboardPage() {
                     <h1 className="text-xl font-bold text-gray-900 font-montserrat">Tổng quan Sự kiện</h1>
                     <p className="text-sm text-gray-500 mt-1">Các chỉ số hiệu suất và doanh thu</p>
                 </div>
-                <button 
-                    onClick={() => navigate(`/organizer/events/${id}/scanner`)}
-                    className="flex items-center gap-2 bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-lg font-medium transition-colors"
-                >
-                    <CheckCircle2 className="w-5 h-5" />
-                    Mở Hệ thống Soát vé
-                </button>
+                
+                <div className="flex items-center gap-3">
+                    <div className="relative">
+                        <button 
+                            onClick={() => setIsExportMenuOpen(!isExportMenuOpen)}
+                            className="flex items-center gap-2 bg-[#2EB87E] text-white px-4 py-2 rounded-lg shadow-sm hover:bg-[#259767] transition-colors font-medium text-sm"
+                        >
+                            <Download size={18} />
+                            Xuất Báo Cáo
+                        </button>
+                        
+                        {isExportMenuOpen && (
+                            <div className="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-lg border border-gray-100 py-1 z-50 animate-in fade-in slide-in-from-top-2">
+                                <button 
+                                    onClick={handleExportExcel}
+                                    className="w-full flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors text-left"
+                                >
+                                    <FileSpreadsheet size={16} className="text-green-600" />
+                                    Xuất ra Excel
+                                </button>
+                                <button 
+                                    onClick={handleExportPDF}
+                                    className="w-full flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors text-left"
+                                >
+                                    <FileIcon size={16} className="text-red-500" />
+                                    Xuất ra PDF
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                    
+                    <button 
+                        onClick={() => navigate(`/organizer/events/${id}/scanner`)}
+                        className="flex items-center gap-2 bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-lg font-medium transition-colors text-sm"
+                    >
+                        <CheckCircle2 className="w-5 h-5" />
+                        Soát vé
+                    </button>
+                </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">

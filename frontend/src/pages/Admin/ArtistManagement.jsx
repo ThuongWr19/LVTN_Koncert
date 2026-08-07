@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Plus, Edit2, Trash2, Search, Image as ImageIcon, ChevronLeft, ChevronRight, X, Users, CheckCircle, FileText, Star } from "lucide-react";
+import { Plus, Edit2, Trash2, Search, Image as ImageIcon, ChevronLeft, ChevronRight, X, Users, CheckCircle, FileText, Star, Download } from "lucide-react";
 import artistService from "../../services/artistService";
 import toast from "react-hot-toast";
 import ConfirmModal from "../../components/common/ConfirmModal";
 import { DEFAULT_AVATAR } from "../../utils/constants";
+import { exportToExcel } from "../../utils/excelUtils";
 
 const ArtistManagement = () => {
     const [artists, setArtists] = useState([]);
@@ -235,18 +236,45 @@ const ArtistManagement = () => {
                         />
                     </div>
                     {activeTab === "approved" && (
-                        <button
-                            onClick={() => {
-                                setEditingId(null);
-                                setFormData({ name: "", description: "", imageUrl: "" });
-                                setImageFile(null);
-                                setExistingImageUrl("");
-                                setShowForm(!showForm);
-                            }}
-                            className="inline-flex items-center justify-center px-4 py-2 bg-[#1F7A54] text-white rounded-xl text-sm font-medium hover:bg-[#155d3e] transition-colors shadow-sm"
-                        >
-                            <Plus className="w-4 h-4 mr-2" /> {showForm && !editingId ? "Hủy thêm" : "Thêm nghệ sĩ"}
-                        </button>
+                        <div className="flex gap-2">
+                            <button
+                                onClick={async () => {
+                                    try {
+                                        toast.loading("Đang chuẩn bị dữ liệu...", { id: "export" });
+                                        const res = await artistService.getArtists({ page: 1, limit: 10000, search });
+                                        if (res.success) {
+                                            const allData = res.data.artists;
+                                            const dataToExport = allData.map((item, index) => ({
+                                                "STT": index + 1,
+                                                "Tên nghệ sĩ": item.name,
+                                                "Giới thiệu": item.description || "Không có",
+                                                "Trạng thái": item.status === "approved" ? "Đã duyệt" : item.status === "pending" ? "Chờ duyệt" : item.status
+                                            }));
+                                            exportToExcel(dataToExport, "Danh_sach_nghe_si");
+                                            toast.success("Xuất file thành công", { id: "export" });
+                                        }
+                                    } catch (error) {
+                                        toast.error("Lỗi khi xuất file", { id: "export" });
+                                    }
+                                }}
+                                className="flex items-center gap-2 px-4 py-2 bg-emerald-500 text-white rounded-xl hover:bg-emerald-600 transition-colors shadow-sm whitespace-nowrap"
+                            >
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+                                Xuất Excel
+                            </button>
+                            <button
+                                onClick={() => {
+                                    setEditingId(null);
+                                    setFormData({ name: "", description: "", imageUrl: "" });
+                                    setImageFile(null);
+                                    setExistingImageUrl("");
+                                    setShowForm(!showForm);
+                                }}
+                                className="inline-flex items-center justify-center px-4 py-2 bg-[#1F7A54] text-white rounded-xl text-sm font-medium hover:bg-[#155d3e] transition-colors shadow-sm whitespace-nowrap"
+                            >
+                                <Plus className="w-4 h-4 mr-2" /> {showForm && !editingId ? "Hủy thêm" : "Thêm nghệ sĩ"}
+                            </button>
+                        </div>
                     )}
                 </div>
             </div>

@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useSelector } from "react-redux";
 import { useOutletContext } from "react-router-dom";
-import { Search, UserPlus, Edit, Trash2, Mail, ShieldCheck, ChevronLeft, ChevronRight, CalendarPlus, AlertCircle } from "lucide-react";
+import { Search, UserPlus, Edit, Trash2, Mail, ShieldCheck, ChevronLeft, ChevronRight, CalendarPlus, AlertCircle, Info } from "lucide-react";
 import toast from "react-hot-toast";
 import organizerService from "../../services/organizerService";
 import eventService from "../../services/eventService";
@@ -11,6 +11,7 @@ import Modal from "../../components/common/Modal";
 import ConfirmModal from "../../components/common/ConfirmModal";
 import Select from "../../components/common/Select";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
+import { importFromExcel, exportToExcel } from "../../utils/excelUtils";
 
 const StaffPage = () => {
 	const { orgRole, isLoadingOrg } = useOutletContext();
@@ -20,7 +21,8 @@ const StaffPage = () => {
 
 	const [searchTerm, setSearchTerm] = useState("");
 	const [filterRole, setFilterRole] = useState("all");
-
+	const [deleteModal, setDeleteModal] = useState({ isOpen: false, id: null });
+	const [isImportInfoModalOpen, setIsImportInfoModalOpen] = useState(false);
 	const [currentPage, setCurrentPage] = useState(1);
 	const itemsPerPage = 5;
 
@@ -87,6 +89,42 @@ const StaffPage = () => {
 		}
 	};
 
+	const handleImport = async (e) => {
+		const file = e.target.files[0];
+		if (!file) return;
+		try {
+			toast.loading("Đang xử lý import...", { id: "import" });
+			const data = await importFromExcel(file);
+			if (!data || data.length === 0) {
+				return toast.error("File trống", { id: "import" });
+			}
+			
+			let successCount = 0;
+			let errorCount = 0;
+			
+			for (const item of data) {
+				try {
+					const email = item["Email"] || item["email"];
+					const role = item["Vai trò"] || item["Role"] || "staff";
+					if (email) {
+						await organizerService.inviteStaff({ email, role: role.toLowerCase() });
+						successCount++;
+					} else {
+						errorCount++;
+					}
+				} catch (err) {
+					errorCount++;
+				}
+			}
+			toast.success(`Import xong: ${successCount} thành công, ${errorCount} lỗi`, { id: "import" });
+			fetchMembers();
+		} catch (error) {
+			toast.error("Lỗi đọc file Excel", { id: "import" });
+		} finally {
+			e.target.value = "";
+		}
+	};
+
 	const handleEditRole = async (e) => {
 		e.preventDefault();
 		try {
@@ -102,6 +140,20 @@ const StaffPage = () => {
 		} finally {
 			setIsSubmitting(false);
 		}
+	};
+
+	const handleDownloadSample = () => {
+		const sampleData = [
+			{
+				"Email": "nguyenvana@gmail.com",
+				"Vai trò": "manager"
+			},
+			{
+				"Email": "tranvanb@gmail.com",
+				"Vai trò": "staff"
+			}
+		];
+		exportToExcel(sampleData, "Mau_Nhap_Nhan_Su");
 	};
 
 	const handleDelete = async () => {
@@ -189,12 +241,26 @@ const StaffPage = () => {
 					<p className="text-gray-500 mt-1">Thêm, chỉnh sửa và phân quyền cho đội ngũ vận hành sự kiện của bạn.</p>
 				</div>
 				{["owner", "manager"].includes(currentUserRole) && (
-					<Button
-						onClick={() => setIsInviteModalOpen(true)}
-						className="w-fit! px-3 py-1.5 mt-0 bg-[#2EB87E] hover:bg-[#259767] text-white rounded-lg flex items-center justify-center gap-2 shadow-sm font-medium">
-						<UserPlus className="w-4 h-4" />
-						Thêm nhân viên
-					</Button>
+					<div className="flex gap-2 items-center">
+						<button
+                            onClick={() => setIsImportInfoModalOpen(true)}
+                            className="p-1.5 text-gray-400 hover:text-[#2EB87E] hover:bg-emerald-50 rounded-lg transition-colors border border-transparent hover:border-[#2EB87E]"
+                            title="Hướng dẫn nhập file"
+                        >
+                            <Info size={20} />
+                        </button>
+						<label className="cursor-pointer w-fit px-3 py-1.5 mt-0 border border-[#2EB87E] text-[#2EB87E] hover:bg-emerald-50 rounded-lg flex items-center justify-center gap-2 shadow-sm font-medium text-sm">
+							<svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
+							Nhập Excel
+							<input type="file" accept=".xlsx, .xls, .csv" className="hidden" onChange={handleImport} />
+						</label>
+						<Button
+							onClick={() => setIsInviteModalOpen(true)}
+							className="w-fit! px-3 py-1.5 mt-0 bg-[#2EB87E] hover:bg-[#259767] text-white rounded-lg flex items-center justify-center gap-2 shadow-sm font-medium">
+							<UserPlus className="w-4 h-4" />
+							Thêm nhân viên
+						</Button>
+					</div>
 				)}
 			</div>
 
@@ -366,6 +432,45 @@ const StaffPage = () => {
 				)}
 			</div>
 
+            <Modal isOpen={isImportInfoModalOpen} onClose={() => setIsImportInfoModalOpen(false)} title="Hướng dẫn nhập file Excel">
+				<div className="space-y-4 text-gray-600 text-sm p-2">
+					<p>Để thêm nhiều nhân sự cùng lúc, hãy tải lên file Excel (.xlsx, .xls) hoặc CSV với các cột sau:</p>
+					
+					<div className="border border-gray-200 rounded-lg overflow-hidden">
+						<table className="w-full text-left border-collapse text-xs">
+							<thead className="bg-gray-50 text-gray-700">
+								<tr>
+									<th className="px-3 py-2 font-medium border-b">Tên Cột</th>
+									<th className="px-3 py-2 font-medium border-b w-20">Bắt buộc</th>
+									<th className="px-3 py-2 font-medium border-b">Mô tả & Ví dụ</th>
+								</tr>
+							</thead>
+							<tbody className="divide-y divide-gray-100">
+								<tr>
+									<td className="px-3 py-2 font-semibold text-gray-900">Email</td>
+									<td className="px-3 py-2 text-red-500 font-medium">Có</td>
+									<td className="px-3 py-2">Địa chỉ email của nhân viên. VD: <code>nguyenvana@gmail.com</code></td>
+								</tr>
+								<tr>
+									<td className="px-3 py-2 font-semibold text-gray-900">Vai trò / Role</td>
+									<td className="px-3 py-2 text-gray-500">Không</td>
+									<td className="px-3 py-2"><code>owner</code>, <code>manager</code> hoặc <code>staff</code>. Mặc định là <code>staff</code></td>
+								</tr>
+							</tbody>
+						</table>
+					</div>
+
+					<div className="flex justify-end pt-2">
+						<button 
+							onClick={handleDownloadSample}
+							className="px-4 py-2 bg-[#2EB87E] text-white rounded-lg font-medium hover:bg-[#259767] transition-colors flex items-center gap-2 text-sm"
+						>
+							<svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+							Tải file mẫu
+						</button>
+					</div>
+				</div>
+			</Modal>
 			
 			<Modal
 				isOpen={isInviteModalOpen}

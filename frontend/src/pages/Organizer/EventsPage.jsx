@@ -287,13 +287,13 @@ const EventsPage = () => {
                                             <div className="flex justify-between items-center text-xs text-gray-500 mb-1.5">
                                                 <span>Tiến độ bán vé</span>
                                                 <span className="font-medium text-gray-900">
-                                                    - <span className="text-gray-400">/ -</span>
+                                                    {event.soldTickets || 0} <span className="text-gray-400">/ {event.totalTickets || 0}</span>
                                                 </span>
                                             </div>
                                             <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden mb-3">
                                                 <div
                                                     className="h-full bg-[#2EB87E] rounded-full"
-                                                    style={{ width: `0%` }}
+                                                    style={{ width: `${event.totalTickets ? Math.round(((event.soldTickets || 0) / event.totalTickets) * 100) : 0}%` }}
                                                 ></div>
                                             </div>
                                             <div className="text-xs text-gray-500 mt-2">Trạng thái</div>

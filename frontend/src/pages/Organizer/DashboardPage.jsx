@@ -6,7 +6,10 @@ import {
     Activity,
     CreditCard,
     CheckCircle2,
-    TrendingUp
+    TrendingUp,
+    Download,
+    FileSpreadsheet,
+    FileIcon
 } from "lucide-react";
 import { 
     AreaChart, 
@@ -23,13 +26,17 @@ import {
     Bar
 } from "recharts";
 import { formatCurrency, formatDate } from "../../utils/formatters";
+import { exportMultipleSheetsToExcel } from "../../utils/excelUtils";
+import { generateOrganizerDashboardPDF } from "../../utils/pdfUtils";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import organizerService from "../../services/organizerService";
+import toast from "react-hot-toast";
 
 export default function DashboardPage() {
     const { orgRole, isLoadingOrg } = useOutletContext();
     const [stats, setStats] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
     const navigate = useNavigate();
 
     useEffect(() => {
@@ -56,6 +63,60 @@ export default function DashboardPage() {
         }
     }, [isLoadingOrg, orgRole, navigate]);
 
+    const handleExportExcel = () => {
+        toast.loading("Đang xuất Excel...", { id: "export" });
+        const sheetsData = [
+            {
+                sheetName: "KPI",
+                data: [
+                    { "Chỉ số": "Doanh thu thuần", "Giá trị": stats.metrics.netRevenue },
+                    { "Chỉ số": "Tổng thu (Gross)", "Giá trị": stats.metrics.grossRevenue },
+                    { "Chỉ số": "Vé đã bán", "Giá trị": stats.metrics.totalTicketsSold },
+                    { "Chỉ số": "Số vé đã Check-in", "Giá trị": stats.metrics.checkedInTicketsCount },
+                    { "Chỉ số": "Sự Kiện Hoạt Động", "Giá trị": stats.metrics.activeEventsCount }
+                ]
+            },
+            {
+                sheetName: "Doanh Thu 30 Ngày",
+                data: stats.revenueByDay.map(r => ({
+                    "Ngày": r.date,
+                    "Doanh Thu Thuần": r.net
+                }))
+            },
+            {
+                sheetName: "Top Sự Kiện",
+                data: stats.topEvents.map(e => ({
+                    "Tên sự kiện": e.name,
+                    "Tổng vé": e.totalTickets,
+                    "Tổng doanh thu": e.totalRevenue
+                }))
+            },
+            {
+                sheetName: "Giao Dịch Gần Đây",
+                data: stats.recentOrders.map(o => ({
+                    "Khách hàng": o.userId?.full_name || o.userId?.email,
+                    "Sự kiện": o.eventId?.name,
+                    "Tổng tiền": o.totalAmount
+                }))
+            }
+        ];
+        exportMultipleSheetsToExcel(sheetsData, "BaoCao_Organizer_Dashboard");
+        toast.success("Xuất file Excel thành công", { id: "export" });
+        setIsExportMenuOpen(false);
+    };
+
+    const handleExportPDF = () => {
+        toast.loading("Đang tạo file báo cáo PDF...", { id: "export-pdf" });
+        try {
+            generateOrganizerDashboardPDF(stats);
+            toast.success("Xuất báo cáo PDF thành công", { id: "export-pdf" });
+        } catch (error) {
+            toast.error("Lỗi khi xuất PDF", { id: "export-pdf" });
+            console.error(error);
+        }
+        setIsExportMenuOpen(false);
+    };
+
     if (loading) {
         return (
             <div className="flex justify-center items-center h-full min-h-100">
@@ -79,14 +140,46 @@ export default function DashboardPage() {
     ].filter(item => item.value > 0);
 
     return (
-        <div className="space-y-6 animate-fade-in pb-10 bg-gray-50/30 min-h-screen">
-            <div className="mb-8">
-                <h1 className="text-xl font-semibold text-gray-900 tracking-tight">Tổng quan tổ chức</h1>
-                <p className="mt-1 text-sm text-gray-500 font-light">
-                    Hiệu suất kinh doanh và quản lý sự kiện
-                </p>
+        <div className="space-y-6 animate-fade-in pb-10 bg-gray-50/30 min-h-screen relative">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+                <div>
+                    <h1 className="text-xl font-semibold text-gray-900 tracking-tight">Tổng quan tổ chức</h1>
+                    <p className="mt-1 text-sm text-gray-500 font-light">
+                        Hiệu suất kinh doanh và quản lý sự kiện
+                    </p>
+                </div>
+                
+                <div className="relative">
+                    <button 
+                        onClick={() => setIsExportMenuOpen(!isExportMenuOpen)}
+                        className="flex items-center gap-2 bg-[#2EB87E] text-white px-4 py-2 rounded-xl shadow-sm hover:bg-[#259767] transition-colors text-sm font-medium"
+                    >
+                        <Download size={16} />
+                        Xuất Báo Cáo
+                    </button>
+                    
+                    {isExportMenuOpen && (
+                        <div className="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-lg border border-gray-100 py-1 z-50 animate-in fade-in slide-in-from-top-2">
+                            <button 
+                                onClick={handleExportExcel}
+                                className="w-full flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors text-left"
+                            >
+                                <FileSpreadsheet size={16} className="text-green-600" />
+                                Xuất ra Excel
+                            </button>
+                            <button 
+                                onClick={handleExportPDF}
+                                className="w-full flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors text-left"
+                            >
+                                <FileIcon size={16} className="text-red-500" />
+                                Xuất ra PDF
+                            </button>
+                        </div>
+                    )}
+                </div>
             </div>
 
+            <div id="dashboard-content" className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
                 <div className="bg-white p-5 rounded-xl border border-gray-100 flex flex-col justify-between">
                     <div className="flex items-center gap-2 text-gray-500 mb-3">
@@ -143,7 +236,7 @@ export default function DashboardPage() {
                 <div className="lg:col-span-2 bg-white p-6 rounded-xl border border-gray-100">
                     <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-wider mb-6">Doanh thu 30 ngày</h3>
                     <div className="h-72">
-                        <ResponsiveContainer width="100%" height="100%">
+                        <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
                             <AreaChart data={revenueByDay} margin={{ top: 5, right: 0, left: -20, bottom: 0 }}>
                                 <defs>
                                     <linearGradient id="colorNet" x1="0" y1="0" x2="0" y2="1">
@@ -191,7 +284,7 @@ export default function DashboardPage() {
                         {pieData.length > 0 ? (
                             <>
                                 <div className="h-48 w-full">
-                                    <ResponsiveContainer width="100%" height="100%">
+                                    <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
                                         <PieChart>
                                             <Pie
                                                 data={pieData}
@@ -323,6 +416,7 @@ export default function DashboardPage() {
                         </div>
                     </div>
                 </div>
+            </div>
             </div>
         </div>
     );

@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
-import { ArrowLeft, ShoppingCart, ZoomIn, ZoomOut, Move, X, Info } from "lucide-react";
+import { ArrowLeft, ShoppingCart, ZoomIn, ZoomOut, Move, X, Info, HelpCircle, Image as ImageIcon } from "lucide-react";
 import toast from "react-hot-toast";
 import publicService from "../../services/publicService";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 import Button from "../../components/common/Button";
+import Modal from "../../components/common/Modal";
 import { io } from "socket.io-client";
 import { API_BASE_URL } from "../../utils/constants";
 import { Stage, Layer, Rect, Circle, Text, Group } from "react-konva";
@@ -34,7 +35,6 @@ const SeatingChartPage = () => {
 
     const [selectedSeats, setSelectedSeats] = useState([]);
     const [standingTickets, setStandingTickets] = useState({});
-    const [hoveredSeat, setHoveredSeat] = useState(null);
     const [dbSeats, setDbSeats] = useState({});
 
     const standingTicketTypes = useMemo(() => {
@@ -46,6 +46,8 @@ const SeatingChartPage = () => {
     const [position, setPosition] = useState({ x: 0, y: 0 });
     const [isSpaceDown, setIsSpaceDown] = useState(false);
     const [isMobileCartOpen, setIsMobileCartOpen] = useState(false);
+    const [isGuideModalOpen, setIsGuideModalOpen] = useState(false);
+    const [isImageModalOpen, setIsImageModalOpen] = useState(false);
 
     useEffect(() => {
         const handleKeyDown = (e) => {
@@ -271,8 +273,18 @@ const SeatingChartPage = () => {
         const newScale = e.evt.deltaY < 0 ? oldScale * scaleBy : oldScale / scaleBy;
         const clampedScale = Math.max(0.2, Math.min(newScale, 5));
 
+        const newPos = { 
+            x: pointer.x - mousePointTo.x * clampedScale, 
+            y: pointer.y - mousePointTo.y * clampedScale 
+        };
+        
+        // Cập nhật node trực tiếp để zoom mượt tức thì mà không cần đợi React render
+        stage.scale({ x: clampedScale, y: clampedScale });
+        stage.position(newPos);
+        stage.batchDraw();
+
         setScale(clampedScale);
-        setPosition({ x: pointer.x - mousePointTo.x * clampedScale, y: pointer.y - mousePointTo.y * clampedScale });
+        setPosition(newPos);
     };
 
     const handleSeatClick = (seatId, blockId, r, c) => {
@@ -444,6 +456,36 @@ const SeatingChartPage = () => {
             let blockZoneColor = null;
 
             for (let r = 0; r < block.rows; r++) {
+                const rowLabel = String.fromCharCode(65 + r);
+                let hasActiveSeat = false;
+                for (let c = 0; c < block.cols; c++) {
+                    const seatData = block.seats[`${r}_${c}`];
+                    if (seatData && seatData.status === "active") {
+                        if (getTicketTypeForZone(seatData.zoneId)) {
+                            hasActiveSeat = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (hasActiveSeat) {
+                    elements.push(
+                        <Text
+                            key={`row-label-${block.id}-${r}`}
+                            x={-30}
+                            y={r * totalCellSize + seatSize / 2}
+                            text={rowLabel}
+                            fill="#9CA3AF"
+                            fontSize={Math.max(10, seatSize / 2.5)}
+                            fontStyle="bold"
+                            align="right"
+                            verticalAlign="middle"
+                            offsetY={seatSize / 4}
+                            listening={false}
+                        />,
+                    );
+                }
+
                 for (let c = 0; c < block.cols; c++) {
                     const seatId = `${block.id}_${r}_${c}`;
                     const seatData = block.seats[`${r}_${c}`] || { status: "active" };
@@ -499,11 +541,7 @@ const SeatingChartPage = () => {
                         textColor = "#000000";
                     }
 
-                    const isHovered = hoveredSeat === seatId;
-                    if (isHovered && seatStatus === "available") {
-                        fill = "#f3f4f6";
-                        strokeWidth = 2;
-                    }
+                    // Hover is handled directly in onMouseEnter/onMouseLeave to avoid React re-renders
 
                     elements.push(
                         <Group
@@ -515,12 +553,26 @@ const SeatingChartPage = () => {
                             onMouseEnter={(e) => {
                                 const container = e.target.getStage().container();
                                 container.style.cursor = cursor;
-                                setHoveredSeat(seatId);
+                                if (seatStatus === "available" && !isSelected && !isHeldByMe) {
+                                    const circle = e.target.findOne('Circle');
+                                    if (circle) {
+                                        circle.fill("#f3f4f6");
+                                        circle.strokeWidth(2);
+                                        circle.getLayer().batchDraw();
+                                    }
+                                }
                             }}
                             onMouseLeave={(e) => {
                                 const container = e.target.getStage().container();
                                 container.style.cursor = "default";
-                                setHoveredSeat(null);
+                                if (seatStatus === "available" && !isSelected && !isHeldByMe) {
+                                    const circle = e.target.findOne('Circle');
+                                    if (circle) {
+                                        circle.fill(fill);
+                                        circle.strokeWidth(strokeWidth);
+                                        circle.getLayer().batchDraw();
+                                    }
+                                }
                             }}
                         >
                             <Circle
@@ -579,6 +631,22 @@ const SeatingChartPage = () => {
                     >
                         <ArrowLeft className="w-5 h-5" />
                     </button>
+                    <button
+                        onClick={() => setIsGuideModalOpen(true)}
+                        className="bg-[#1F7A54] hover:bg-[#165a3d] text-white p-3 rounded-xl transition-all shadow-lg flex items-center justify-center gap-2 font-semibold border border-white/10"
+                        title="Hướng dẫn đặt vé"
+                    >
+                        <HelpCircle className="w-5 h-5" /> <span className="hidden sm:inline text-sm">Hướng dẫn</span>
+                    </button>
+                    {(event?.seatmapImage || event?.imageUrl) && (
+                        <button
+                            onClick={() => setIsImageModalOpen(true)}
+                            className="bg-[#3B82F6] hover:bg-[#2563EB] text-white p-3 rounded-xl transition-all shadow-lg flex items-center justify-center gap-2 font-semibold border border-white/10"
+                            title="Sơ đồ tham khảo"
+                        >
+                            <ImageIcon className="w-5 h-5" /> <span className="hidden sm:inline text-sm">Sơ đồ ảnh</span>
+                        </button>
+                    )}
                     <div className="bg-[#1E293B]/80 backdrop-blur-md flex items-center rounded-xl overflow-hidden shadow-lg border border-white/10">
                         <button
                             onClick={() => setScale(scale * 1.2)}
@@ -621,7 +689,7 @@ const SeatingChartPage = () => {
                                 <Group key={s.id} x={s.x} y={s.y}>
                                     <Rect width={s.width} height={s.height} fill="#1E293B" cornerRadius={8} />
                                     <Text
-                                        text={s.text}
+                                        text={s.text === "STAGE" ? "SÂN KHẤU" : s.text}
                                         width={s.width}
                                         height={s.height}
                                         align="center"
@@ -688,6 +756,22 @@ const SeatingChartPage = () => {
                                 <span className="text-gray-300">Không bán</span>
                             </div>
                         </div>
+                        {zones && zones.length > 0 && (
+                            <div className="space-y-1.5 md:space-y-2 border-l border-white/10 pl-3 md:pl-4 ml-1">
+                                <span className="text-gray-400 text-xs uppercase font-bold block mb-1">Khu vực</span>
+                                {zones.filter((zone) => getTicketTypeForZone(zone.id)).map((zone) => (
+                                    <div key={zone.id} className="flex items-center gap-2">
+                                        <div
+                                            className="w-3 h-3 md:w-4 md:h-4 rounded-full"
+                                            style={{ backgroundColor: zone.color }}
+                                        ></div>
+                                        <span className="text-gray-300 truncate max-w-20" title={zone.name}>
+                                            {zone.name}
+                                        </span>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
                     </div>
                 </div>
             </div>
@@ -727,7 +811,7 @@ const SeatingChartPage = () => {
 
             <div
                 className={`
-                fixed inset-x-0 bottom-0 z-50 flex flex-col bg-[#0F172A] shadow-2xl transition-transform duration-300 transform rounded-t-3xl border-t border-white/10 max-h-[85dvh] h-[85dvh]
+                fixed inset-x-0 bottom-0 z-50 flex flex-col bg-[#0F172A] shadow-2xl transition-transform duration-300 transform rounded-t-3xl border-t border-white/10 h-full
                 ${isMobileCartOpen ? "translate-y-0" : "translate-y-full"}
                 md:static md:translate-y-0 md:w-95 md:h-full md:rounded-none md:border-l md:border-t-0 md:border-white/10 md:z-20
             `}
@@ -904,6 +988,77 @@ const SeatingChartPage = () => {
                     </Button>
                 </div>
             </div>
+            {/* Guide Modal */}
+            <Modal
+                isOpen={isGuideModalOpen}
+                onClose={() => setIsGuideModalOpen(false)}
+                title="Hướng dẫn đặt vé trực tuyến"
+                icon={HelpCircle}
+                iconColor="text-blue-500"
+                footer={
+                    <button
+                        onClick={() => setIsGuideModalOpen(false)}
+                        className="px-6 py-2.5 bg-[#1F7A54] hover:bg-[#165a3d] text-white font-bold rounded-xl w-full sm:w-auto transition-colors shadow-sm"
+                    >
+                        Đã hiểu
+                    </button>
+                }
+            >
+                <div className="space-y-5 p-4 md:p-6 text-gray-700 bg-white">
+                    <div className="flex gap-4 items-start">
+                        <div className="bg-blue-100 text-blue-600 font-bold w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-0.5">
+                            1
+                        </div>
+                        <div>
+                            <h4 className="font-bold text-gray-900 mb-1">Chọn ghế hoặc khu vực</h4>
+                            <p className="text-sm">
+                                Bạn có thể phóng to sơ đồ (dùng nút <strong>+</strong> / <strong>-</strong>, hoặc cuộn
+                                chuột) và bấm vào các ghế trống (màu trắng viền đen) để chọn vé có chỗ ngồi.
+                            </p>
+                        </div>
+                    </div>
+                    <div className="flex gap-4 items-start">
+                        <div className="bg-blue-100 text-blue-600 font-bold w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-0.5">
+                            2
+                        </div>
+                        <div>
+                            <h4 className="font-bold text-gray-900 mb-1">Vé khu vực đứng (Standing)</h4>
+                            <p className="text-sm">
+                                Với vé đứng không có ghế cố định, bạn có thể thêm số lượng ở bảng phía bên phải bằng nút{" "}
+                                <strong>+</strong> / <strong>-</strong>.
+                            </p>
+                        </div>
+                    </div>
+                    <div className="flex gap-4 items-start">
+                        <div className="bg-blue-100 text-blue-600 font-bold w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-0.5">
+                            3
+                        </div>
+                        <div>
+                            <h4 className="font-bold text-gray-900 mb-1">Tiến hành thanh toán</h4>
+                            <p className="text-sm">
+                                Sau khi chọn xong, kiểm tra lại số tiền ở góc dưới (hoặc trên bảng bên phải) và nhấn nút{" "}
+                                <strong>Tiếp tục</strong> để chuyển sang bước thanh toán. Thời gian giữ ghế tối đa cho
+                                mỗi phiên giao dịch thường là 10 phút.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </Modal>
+
+            <Modal
+                isOpen={isImageModalOpen}
+                onClose={() => setIsImageModalOpen(false)}
+                title="Sơ đồ sân khấu tham khảo"
+                size="4xl"
+            >
+                <div className="p-2 md:p-4 bg-white overflow-y-auto max-h-[70vh]">
+                    <img 
+                        src={event?.seatmapImage || event?.imageUrl} 
+                        alt="Sơ đồ sân khấu" 
+                        className="w-full h-auto object-contain rounded-lg"
+                    />
+                </div>
+            </Modal>
         </div>
     );
 };

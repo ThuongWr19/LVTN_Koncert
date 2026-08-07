@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { Users, CheckSquare, Clock, FileText, Calendar, ArrowUpRight, ArrowDownRight, Activity, DollarSign } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { Users, CheckSquare, Clock, FileText, Calendar, ArrowUpRight, ArrowDownRight, Activity, DollarSign, Download, FileSpreadsheet, FileIcon } from "lucide-react";
 import { PieChart, Pie, Cell, Tooltip as RechartsTooltip, ResponsiveContainer, Line, XAxis, YAxis, CartesianGrid, Area, ComposedChart } from "recharts";
 import { useNavigate } from "react-router-dom";
 
@@ -7,6 +7,9 @@ import { adminService } from "../../services/adminService";
 import artistService from "../../services/artistService";
 import { formatDate } from "../../utils/formatters";
 import { DEFAULT_AVATAR } from "../../utils/constants";
+import { exportMultipleSheetsToExcel } from "../../utils/excelUtils";
+import { generateAdminDashboardPDF } from "../../utils/pdfUtils";
+import toast from "react-hot-toast";
 
 const StatCard = ({ title, value, icon: Icon, trend, trendUp, onClick, colorClass, bgClass, isLoading }) => (
     <div 
@@ -67,6 +70,7 @@ const CustomTooltip = ({ active, payload, label }) => {
 
 const DashboardPage = () => {
     const navigate = useNavigate();
+    const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
 
     const [isLoading, setIsLoading] = useState(true);
     const [stats, setStats] = useState({
@@ -185,8 +189,59 @@ const DashboardPage = () => {
         fetchStats();
     }, []);
 
+    const handleExportExcel = () => {
+        toast.loading("Đang xuất Excel...", { id: "export" });
+        const sheetsData = [
+            {
+                sheetName: "Tổng Quan",
+                data: [
+                    { "Chỉ số": "Tổng Giao Dịch (GMV)", "Giá trị": stats.revenueInfo.gmv },
+                    { "Chỉ số": "Doanh Thu Thuần Của Sàn", "Giá trị": stats.revenueInfo.net },
+                    { "Chỉ số": "Tiền Chờ Đối Soát", "Giá trị": stats.revenueInfo.payout },
+                    { "Chỉ số": "Tổng Người Dùng", "Giá trị": stats.users.total },
+                    { "Chỉ số": "Sự Kiện Chờ Duyệt", "Giá trị": stats.events.pending },
+                    { "Chỉ số": "Sự Kiện Đang Diễn Ra", "Giá trị": stats.events.active },
+                    { "Chỉ số": "Yêu Cầu Từ BTC", "Giá trị": stats.organizerRequests }
+                ]
+            },
+            {
+                sheetName: "Doanh Thu Theo Tháng",
+                data: stats.revenueData.map(r => ({
+                    "Tháng": r.month,
+                    "Tổng Giao Dịch": r.gmv,
+                    "Doanh Thu Thuần": r.netRevenue
+                }))
+            },
+            {
+                sheetName: "Yêu Cầu Chờ Xử Lý",
+                data: stats.recentPendingTasks.map((t, i) => ({
+                    "STT": i + 1,
+                    "Tên yêu cầu": t.name,
+                    "Loại": t.type,
+                    "Người yêu cầu": t.requester,
+                    "Ngày yêu cầu": t.date
+                }))
+            }
+        ];
+        exportMultipleSheetsToExcel(sheetsData, "BaoCao_Admin_Dashboard");
+        toast.success("Xuất file Excel thành công", { id: "export" });
+        setIsExportMenuOpen(false);
+    };
+
+    const handleExportPDF = () => {
+        toast.loading("Đang tạo file báo cáo PDF...", { id: "export-pdf" });
+        try {
+            generateAdminDashboardPDF(stats);
+            toast.success("Xuất báo cáo PDF thành công", { id: "export-pdf" });
+        } catch (error) {
+            toast.error("Lỗi khi xuất PDF", { id: "export-pdf" });
+            console.error(error);
+        }
+        setIsExportMenuOpen(false);
+    };
+
     return (
-        <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 relative">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                 <div>
                     <h1 className="text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
@@ -194,13 +249,45 @@ const DashboardPage = () => {
                     </h1>
                     
                 </div>
-                <div className="flex items-center gap-2 bg-white px-4 py-2 rounded-xl shadow-sm border border-gray-100 text-sm font-medium text-gray-600">
-                    <Calendar size={16} className="text-[#1F7A54]" />
-                    {new Date().toLocaleDateString('vi-VN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+                <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2 bg-white px-4 py-2 rounded-xl shadow-sm border border-gray-100 text-sm font-medium text-gray-600">
+                        <Calendar size={16} className="text-[#1F7A54]" />
+                        {new Date().toLocaleDateString('vi-VN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+                    </div>
+                    
+                    <div className="relative">
+                        <button 
+                            onClick={() => setIsExportMenuOpen(!isExportMenuOpen)}
+                            className="flex items-center gap-2 bg-[#1F7A54] text-white px-4 py-2 rounded-xl shadow-sm hover:bg-[#155d3e] transition-colors text-sm font-medium"
+                        >
+                            <Download size={16} />
+                            Xuất Báo Cáo
+                        </button>
+                        
+                        {isExportMenuOpen && (
+                            <div className="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-lg border border-gray-100 py-1 z-50 animate-in fade-in slide-in-from-top-2">
+                                <button 
+                                    onClick={handleExportExcel}
+                                    className="w-full flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors text-left"
+                                >
+                                    <FileSpreadsheet size={16} className="text-green-600" />
+                                    Xuất ra Excel
+                                </button>
+                                <button 
+                                    onClick={handleExportPDF}
+                                    className="w-full flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors text-left"
+                                >
+                                    <FileIcon size={16} className="text-red-500" />
+                                    Xuất ra PDF
+                                </button>
+                            </div>
+                        )}
+                    </div>
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div id="dashboard-content" className="space-y-8 p-1 -m-1">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <StatCard
                     title="Tổng Giao Dịch (GMV)"
                     value={new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(stats.revenueInfo.gmv)}
@@ -276,7 +363,7 @@ const DashboardPage = () => {
                         </div>
                     </div>
                     <div className="w-full h-80">
-                        <ResponsiveContainer width="100%" height="100%">
+                        <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
                             <ComposedChart data={stats.revenueData} margin={{ top: 20, right: 10, left: 10, bottom: 0 }}>
                                 <defs>
                                     <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
@@ -345,7 +432,7 @@ const DashboardPage = () => {
                         <p className="text-xs text-gray-500 mt-1">Phân bố vai trò trên nền tảng</p>
                     </div>
                     <div className="flex-1 w-full min-h-62.5 mt-4 relative">
-                        <ResponsiveContainer width="100%" height="100%">
+                        <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
                             <PieChart>
                                 <Pie
                                     data={[
@@ -454,6 +541,7 @@ const DashboardPage = () => {
                         </tbody>
                     </table>
                 </div>
+            </div>
             </div>
 
         </div>

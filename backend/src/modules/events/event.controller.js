@@ -10,6 +10,7 @@ import mongoose from "mongoose";
 import { User } from "../users/user.model.js";
 import { sendGuestTicketEmail, sendRevokeGuestTicketEmail, sendTicketStatusEmail } from "../../utils/utils.js";
 import QRCode from "qrcode";
+import { authenticator } from "otplib";
 
 //[GET] /organizer/events/
 export const getOrgEvents = async (req, res) => {
@@ -30,9 +31,32 @@ export const getOrgEvents = async (req, res) => {
             .populate("venueId", "name")
             .sort({ createdAt: -1 })
             .skip(skip)
-            .limit(limit);
+            .limit(limit)
+            .lean();
+            
+        const eventIdsForStats = events.map(e => e._id);
+        const ticketTypes = await TicketType.find({ eventId: { $in: eventIdsForStats } });
+        const ticketStats = await Ticket.aggregate([
+            { $match: { eventId: { $in: eventIdsForStats }, status: { $in: ["active", "checked_in"] } } },
+            { $group: { _id: "$eventId", count: { $sum: 1 } } }
+        ]);
+
+        const eventsWithStats = events.map(event => {
+            const types = ticketTypes.filter(t => t.eventId.toString() === event._id.toString());
+            const totalTickets = types.reduce((acc, t) => acc + (t.quantity || 0), 0);
+            
+            const stat = ticketStats.find(s => s._id.toString() === event._id.toString());
+            const soldTickets = stat ? stat.count : 0;
+            
+            return {
+                ...event,
+                totalTickets,
+                soldTickets
+            };
+        });
+
         const total = await Event.countDocuments(query);
-        return res.status(200).json({ success: true, data: { events, total, page, limit } });
+        return res.status(200).json({ success: true, data: { events: eventsWithStats, total, page, limit } });
     } catch (error) {
         return res.status(500).json({ success: false, message: "Lỗi lấy danh sách sự kiện.", error: error.message });
     }
@@ -1437,6 +1461,7 @@ export const issueGuestTicket = async (req, res) => {
         const qrData = JSON.stringify({ ticketCode, eventId });
         const qrCodeUrl = await QRCode.toDataURL(qrData);
 
+        const totpSecret = authenticator.generateSecret();
         const ticket = await Ticket.create({
             userId: user._id,
             eventId,
@@ -1444,6 +1469,7 @@ export const issueGuestTicket = async (req, res) => {
             seat: "Khu vực tự do dành cho Khách mời (Không đánh số)",
             ticketCode,
             qrCodeUrl,
+            totpSecret,
             status: "active",
         });
 

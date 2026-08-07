@@ -22,6 +22,9 @@ import ticketService from "../../../services/ticketService";
 import toast from "react-hot-toast";
 import { useSelector } from "react-redux";
 import Modal from "../../../components/common/Modal";
+import { QRCodeSVG } from "qrcode.react";
+import * as otplib from "otplib";
+const authenticator = otplib.authenticator || otplib.default?.authenticator || otplib;
 import { formatCurrency, formatDateTime } from "../../../utils/formatters";
 
 const TicketsContent = () => {
@@ -47,6 +50,10 @@ const TicketsContent = () => {
 
     const [isQrModalOpen, setIsQrModalOpen] = useState(false);
     const [qrCodeUrl, setQrCodeUrl] = useState("");
+    const [qrTicketDetail, setQrTicketDetail] = useState(null);
+    const [showTotpQr, setShowTotpQr] = useState(false);
+    const [totpCode, setTotpCode] = useState("");
+    const [totpProgress, setTotpProgress] = useState(30);
 
     const [isResaleModalOpen, setIsResaleModalOpen] = useState(false);
     const [resalePrice, setResalePrice] = useState("");
@@ -79,6 +86,34 @@ const TicketsContent = () => {
             console.error("Lỗi làm mới vé ngầm:", error);
         }
     }, [debouncedSearch, statusFilter, currentPage]);
+
+    useEffect(() => {
+        let interval;
+        if (showTotpQr && qrTicketDetail?.totpSecret) {
+            const generateCode = () => {
+                try {
+                    const code = authenticator.generate(qrTicketDetail.totpSecret);
+                    setTotpCode(`${qrTicketDetail.ticketCode}:${code}`);
+                } catch (e) {
+                    console.error("Lỗi tạo TOTP:", e);
+                    setTotpCode(qrTicketDetail.ticketCode); // Fallback
+                }
+            };
+
+            generateCode();
+            interval = setInterval(() => {
+                const epoch = Math.floor(Date.now() / 1000);
+                const step = 30;
+                const remaining = step - (epoch % step);
+                setTotpProgress(remaining);
+
+                if (remaining === step) {
+                    generateCode();
+                }
+            }, 1000);
+        }
+        return () => clearInterval(interval);
+    }, [showTotpQr, qrTicketDetail]);
 
     useEffect(() => {
         const handler = setTimeout(() => {
@@ -231,6 +266,8 @@ const TicketsContent = () => {
         setIsQrModalOpen(false);
         setGiftEmail("");
         setIsResaleModalOpen(false);
+        setShowTotpQr(false);
+        setTotpCode("");
     };
 
     const confirmGiftTicket = async () => {
@@ -299,6 +336,9 @@ const TicketsContent = () => {
             const res = await ticketService.getTicketDetail(ticketId);
             if (res.data.success) {
                 setQrCodeUrl(res.data.data.qrCodeUrl);
+                setQrTicketDetail(res.data.data);
+                setShowTotpQr(false);
+                setTotpCode("");
                 setIsQrModalOpen(true);
             }
         } catch (error) {
@@ -308,13 +348,13 @@ const TicketsContent = () => {
         }
     };
 
-    const renderBarcode = () => (
-        <div className="flex h-12 w-full justify-center items-center gap-0.5 opacity-80 overflow-hidden">
-            {Array.from({ length: 45 }).map((_, i) => (
-                <div key={i} className={`bg-gray-800 h-full ${Math.random() > 0.6 ? "w-0.75" : "w-px"}`}></div>
-            ))}
-        </div>
-    );
+    // const renderBarcode = () => (
+    //     <div className="flex h-12 w-full justify-center items-center gap-0.5 opacity-80 overflow-hidden">
+    //         {Array.from({ length: 45 }).map((_, i) => (
+    //             <div key={i} className={`bg-gray-800 h-full ${Math.random() > 0.6 ? "w-0.75" : "w-px"}`}></div>
+    //         ))}
+    //     </div>
+    // );
 
     // const handleTestBuyTicket = async () => {
     // 	try {
@@ -337,7 +377,6 @@ const TicketsContent = () => {
     const hasNoTickets = Object.keys(groupedTickets).length === 0;
 
     return (
-
         <div className="w-full relative">
             <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
@@ -461,7 +500,7 @@ const TicketsContent = () => {
                                                         <div className="flex items-center justify-center text-center">
                                                             <div className="">
                                                                 <h4
-                                                                    className="font-bold text-gray-900 text-sm leading-tight line-clamp-2"
+                                                                    className="font-semibold text-gray-800 text-sm md:text-base max-w-50 truncate"
                                                                     title={ticket.event?.name}
                                                                 >
                                                                     {ticket.event?.name}
@@ -480,7 +519,7 @@ const TicketsContent = () => {
                                                             <div className="absolute rounded-full w-5 h-5 bg-[#1F7A54] -mt-2.5 -right-1.5"></div>
                                                         </div>
 
-                                                        <div className="flex flex-wrap items-center justify-between gap-y-2 text-[11px] px-1">
+                                                        <div className="flex flex-wrap items-center justify-between gap-y-2 text-[11px] px-1 pb-2">
                                                             <div className="flex flex-col">
                                                                 <span className="text-gray-400 mb-0.5">Hạng vé</span>
                                                                 <div className="font-bold text-gray-800">
@@ -505,16 +544,16 @@ const TicketsContent = () => {
                                                                 {ticket.status === "active"
                                                                     ? "Hợp lệ"
                                                                     : ticket.status === "transferred"
-                                                                        ? "Đang tặng"
-                                                                        : ticket.status === "listed"
-                                                                            ? "Đang đăng bán"
-                                                                            : "Đã dùng"}
+                                                                      ? "Đang tặng"
+                                                                      : ticket.status === "listed"
+                                                                        ? "Đang đăng bán"
+                                                                        : "Đã dùng"}
                                                             </span>
                                                         </div>
 
-                                                        <div className="flex flex-col py-3 justify-center">
+                                                        {/* <div className="flex flex-col py-3 justify-center">
                                                             {renderBarcode()}
-                                                        </div>
+                                                        </div> */}
 
                                                         {isActive && (
                                                             <div className="flex gap-2 mt-1">
@@ -522,7 +561,7 @@ const TicketsContent = () => {
                                                                     onClick={() => showQR(ticket._id)}
                                                                     className="flex-1 bg-gray-900 hover:bg-black text-white font-bold py-1.5 rounded-lg text-[11px] transition-colors flex items-center justify-center gap-1 shadow-sm"
                                                                 >
-                                                                    <QrCode className="w-3.5 h-3.5" /> Mã QR
+                                                                    <QrCode className="w-3.5 h-3.5" /> Chi tiết vé
                                                                 </button>
                                                                 <button
                                                                     onClick={() => openGiftModal(ticket._id)}
@@ -593,10 +632,10 @@ const TicketsContent = () => {
                                                                     {ticket.status === "active"
                                                                         ? "Hợp lệ"
                                                                         : ticket.status === "transferred"
-                                                                            ? "Đang tặng"
-                                                                            : ticket.status === "listed"
-                                                                                ? "Đang đăng bán"
-                                                                                : "Đã dùng"}
+                                                                          ? "Đang tặng"
+                                                                          : ticket.status === "listed"
+                                                                            ? "Đang đăng bán"
+                                                                            : "Đã dùng"}
                                                                 </span>
                                                             </td>
                                                             <td className="px-6 py-4 text-right">
@@ -605,7 +644,7 @@ const TicketsContent = () => {
                                                                         <button
                                                                             onClick={() => showQR(ticket._id)}
                                                                             className="p-1.5 text-gray-700 hover:text-black bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
-                                                                            title="Xem mã QR"
+                                                                            title="Xem chi tiết vé"
                                                                         >
                                                                             <QrCode className="w-4 h-4" />
                                                                         </button>
@@ -628,13 +667,13 @@ const TicketsContent = () => {
                                                                 {["pending", "transferred", "listed"].includes(
                                                                     ticket.status,
                                                                 ) && (
-                                                                        <button
-                                                                            onClick={() => openRevokeModal(ticket._id)}
-                                                                            className="w-full mt-1 py-1.5 bg-red-100 text-red-600 rounded-lg text-xs font-bold hover:bg-red-200 transition-colors flex items-center justify-center gap-1 max-w-30"
-                                                                        >
-                                                                            Thu hồi vé
-                                                                        </button>
-                                                                    )}
+                                                                    <button
+                                                                        onClick={() => openRevokeModal(ticket._id)}
+                                                                        className="w-full mt-1 py-1.5 bg-red-100 text-red-600 rounded-lg text-xs font-bold hover:bg-red-200 transition-colors flex items-center justify-center gap-1 max-w-30"
+                                                                    >
+                                                                        Thu hồi vé
+                                                                    </button>
+                                                                )}
 
                                                                 {!isActive &&
                                                                     !["pending", "transferred", "listed"].includes(
@@ -729,8 +768,8 @@ const TicketsContent = () => {
             <Modal
                 isOpen={isQrModalOpen}
                 onClose={executeClose}
-                title="Mã QR Check-in"
-                icon={QrCode}
+                title="Chi tiết vé"
+                icon={Ticket}
                 iconColor="text-gray-900"
                 footer={
                     <>
@@ -738,24 +777,120 @@ const TicketsContent = () => {
                             onClick={executeClose}
                             className="px-4 py-2.5 text-sm font-bold text-gray-600 hover:bg-gray-400 bg-gray-300 rounded-xl transition-colors"
                         >
-                            Đóng lại
+                            Đóng
                         </button>
                     </>
                 }
             >
                 <div className="flex flex-col items-center justify-center p-4">
-                    <p className="text-sm text-gray-500 mb-6 text-center leading-relaxed">
-                        Vui lòng đưa mã QR này cho nhân viên soát vé tại cổng sự kiện để làm thủ tục Check-in.
-                    </p>
-                    <div className="bg-white p-4 rounded-2xl border-2 border-gray-100 shadow-sm flex items-center justify-center">
-                        {qrCodeUrl ? (
-                            <img src={qrCodeUrl} alt="Ticket QR Code" className="w-48 h-48 object-contain" />
-                        ) : (
-                            <div className="w-48 h-48 flex items-center justify-center text-gray-400">
-                                Đang tải mã...
+                    {!showTotpQr ? (
+                        <div className="w-full bg-white border border-gray-200 rounded-2xl p-5 shadow-sm">
+                            <h3 className="font-bold text-lg text-gray-900 mb-4 border-b pb-2">Thông tin vé</h3>
+                            <div className="space-y-3 text-sm text-gray-700">
+                                <div className="flex justify-between">
+                                    <span className="text-gray-500">Mã vé:</span>
+                                    <span className="font-bold text-[#1F7A54]">{qrTicketDetail?.ticketCode}</span>
+                                </div>
+                                <div className="flex justify-between items-start gap-4">
+                                    <span className="text-gray-500 whitespace-nowrap">Sự kiện:</span>
+                                    <span className="font-semibold text-right">{qrTicketDetail?.event?.name}</span>
+                                </div>
+                                {qrTicketDetail?.event?.startDate && (
+                                    <div className="flex justify-between items-start gap-4">
+                                        <span className="text-gray-500 whitespace-nowrap">Thời gian:</span>
+                                        <span className="font-semibold text-right">
+                                            {formatDateTime(qrTicketDetail.event.startDate)}
+                                        </span>
+                                    </div>
+                                )}
+                                {qrTicketDetail?.event?.venueId && (
+                                    <div className="flex justify-between items-start gap-4">
+                                        <span className="text-gray-500 whitespace-nowrap">Địa điểm:</span>
+                                        <div className="text-right">
+                                            <div className="font-semibold">{qrTicketDetail.event.venueId.name}</div>
+                                            <div className="text-xs text-gray-500 mt-0.5">
+                                                {qrTicketDetail.event.venueId.address}
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+                                <div className="flex justify-between">
+                                    <span className="text-gray-500">Hạng vé:</span>
+                                    <span className="font-semibold">{qrTicketDetail?.ticketType?.name}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                    <span className="text-gray-500">Giá vé:</span>
+                                    <span className="font-semibold">
+                                        {formatCurrency(
+                                            qrTicketDetail?.purchasePrice || qrTicketDetail?.ticketType?.price || 0,
+                                        )}
+                                        đ
+                                    </span>
+                                </div>
+                                <div className="flex justify-between">
+                                    <span className="text-gray-500">Khu vực / Ghế:</span>
+                                    <span className="font-semibold">{qrTicketDetail?.seat}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                    <span className="text-gray-500">Trạng thái:</span>
+                                    <span
+                                        className={`font-semibold ${qrTicketDetail?.status === "active" ? "text-green-600" : "text-red-500"}`}
+                                    >
+                                        {qrTicketDetail?.status === "active" ? "Hợp lệ" : "Không hợp lệ"}
+                                    </span>
+                                </div>
                             </div>
-                        )}
-                    </div>
+
+                            <button
+                                onClick={() => setShowTotpQr(true)}
+                                className="w-full mt-6 bg-[#1F7A54] hover:bg-[#165a3d] text-white font-bold py-3 rounded-xl transition-colors flex items-center justify-center gap-2 shadow-sm"
+                            >
+                                <QrCode className="w-5 h-5" /> Hiển thị mã QR vé
+                            </button>
+                        </div>
+                    ) : (
+                        <div className="w-full flex flex-col items-center">
+                            <p className="text-sm text-gray-500 mb-4 text-center leading-relaxed">
+                                Vui lòng đưa mã QR này cho nhân viên soát vé tại cổng sự kiện để làm thủ tục Check-in.
+                            </p>
+
+                            <div className="bg-white p-4 rounded-2xl border-2 border-gray-100 shadow-sm flex items-center justify-center mb-4 relative">
+                                {qrTicketDetail?.totpSecret ? (
+                                    totpCode ? (
+                                        <QRCodeSVG value={totpCode} size={200} level="M" />
+                                    ) : (
+                                        <div className="w-48 h-48 flex items-center justify-center text-gray-400">
+                                            Đang tạo mã...
+                                        </div>
+                                    )
+                                ) : (
+                                    <img src={qrCodeUrl} alt="Ticket QR Code" className="w-48 h-48 object-contain" />
+                                )}
+                            </div>
+
+                            {qrTicketDetail?.totpSecret && (
+                                <div className="w-full max-w-xs mb-4">
+                                    <div className="flex justify-between text-xs text-gray-500 mb-1 font-medium">
+                                        <span>Mã tự động làm mới sau:</span>
+                                        <span className="text-[#1F7A54] font-bold">{totpProgress}s</span>
+                                    </div>
+                                    <div className="w-full bg-gray-200 rounded-full h-1.5 overflow-hidden">
+                                        <div
+                                            className="bg-[#1F7A54] h-1.5 rounded-full transition-all duration-1000 ease-linear"
+                                            style={{ width: `${(totpProgress / 30) * 100}%` }}
+                                        ></div>
+                                    </div>
+                                </div>
+                            )}
+
+                            <button
+                                onClick={() => setShowTotpQr(false)}
+                                className="text-gray-500 font-medium text-sm hover:text-gray-800 underline"
+                            >
+                                Quay lại chi tiết
+                            </button>
+                        </div>
+                    )}
                 </div>
             </Modal>
             <Modal
@@ -911,7 +1046,8 @@ const TicketsContent = () => {
             >
                 <div className="space-y-4">
                     <p className="text-sm text-gray-600">
-                        Nếu bạn gặp vấn đề với sự kiện (ví dụ: sự kiện không diễn ra, sai cam kết...), bạn có thể gửi yêu cầu khiếu nại. Quản trị viên sẽ xem xét để quyết định hoàn tiền.
+                        Nếu bạn gặp vấn đề với sự kiện (ví dụ: sự kiện không diễn ra, sai cam kết...), bạn có thể gửi
+                        yêu cầu khiếu nại. Quản trị viên sẽ xem xét để quyết định hoàn tiền.
                     </p>
                     <div>
                         <label className="block text-sm font-medium text-gray-700 mb-1">

@@ -21,6 +21,7 @@ const ticketSchema = new mongoose.Schema({
     ticketCode: { type: String, required: true, unique: true },
     qrCodeUrl: String,
     qrCodeEncrypted: String,
+    totpSecret: String,
     status: {
         type: String,
         enum: [
@@ -40,6 +41,8 @@ const ticketSchema = new mongoose.Schema({
     purchasePrice: { type: Number, default: 0 },
     issuedAt: { type: Date, default: Date.now },
 });
+
+ticketSchema.index({ eventId: 1, status: 1 });
 
 const ticketTransferSchema = new mongoose.Schema({
     ticketId: {

@@ -8,7 +8,6 @@ cloudinary.config({
 });
 
 export const startImageCleanupCronJob = () => {
-    // Chạy mỗi 12 tiếng (12 * 60 * 60 * 1000 ms = 43200000 ms)
     const cleanupInterval = 12 * 60 * 60 * 1000;
 
     setInterval(async () => {

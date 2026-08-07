@@ -3,6 +3,7 @@ import { Search, Lock, Unlock, X, Eye, UsersRound, ChevronLeft, ChevronRight } f
 import { adminService } from "../../services/adminService";
 import { formatDate } from "../../utils/formatters";
 import { DEFAULT_AVATAR } from "../../utils/constants";
+import { exportToExcel } from "../../utils/excelUtils";
 
 
 const ACTION_LABELS = {
@@ -181,6 +182,18 @@ const UserManagementPage = () => {
         return matchesSearch && matchesRole  && matchesStatus;
     });
 
+    const handleExport = () => {
+        const dataToExport = filteredUsers.map((u, index) => ({
+            "STT": index + 1,
+            "Tên người dùng": u.name,
+            "Email": u.email,
+            "Vai trò": u.role,
+            "Ngày tham gia": u.joinDate,
+            "Trạng thái": u.status === "Active" ? "Hoạt động" : "Bị khóa"
+        }));
+        exportToExcel(dataToExport, "Danh_sach_nguoi_dung");
+    };
+
     const totalPages = Math.ceil(filteredUsers.length / USERS_PER_PAGE);
     const startIndex = (currentPage - 1) * USERS_PER_PAGE;
     const paginatedUsers = filteredUsers.slice(startIndex, startIndex + USERS_PER_PAGE);
@@ -230,6 +243,14 @@ const UserManagementPage = () => {
                         <option value="Active">Hoạt động (Active)</option>
                         <option value="Locked">Đã khóa (Locked)</option>
                     </select>
+                    
+                    <button 
+                        onClick={handleExport}
+                        className="flex items-center gap-2 px-4 py-2 bg-emerald-500 text-white rounded-lg hover:bg-emerald-600 transition-colors shadow-sm whitespace-nowrap"
+                    >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+                        Xuất Excel
+                    </button>
                 </div>
             </div>
 

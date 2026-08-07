@@ -4,6 +4,7 @@ import { ArrowLeft, Search, ShieldAlert, Unlock, Loader2, RefreshCcw } from "luc
 import toast from "react-hot-toast";
 import eventService from "../../services/eventService";
 import LockTicketModal from "./components/LockTicketModal";
+import { exportToExcel } from "../../utils/excelUtils";
 
 const EventAttendeesPage = () => {
     const { id: eventId } = useParams();
@@ -110,9 +111,43 @@ const EventAttendeesPage = () => {
             </div>
         );
 
+    const handleExport = async () => {
+        try {
+            toast.loading("Đang chuẩn bị dữ liệu...", { id: "export" });
+            const res = await eventService.getEventAttendees(eventId, { page: 1, limit: 10000, status: filterStatus || undefined });
+            if (res.data.success) {
+                const allData = res.data.data.tickets;
+                if (!allData || allData.length === 0) {
+                    return toast.warning("Không có dữ liệu để xuất", { id: "export" });
+                }
+                const dataToExport = allData.map((item, index) => ({
+                    "STT": index + 1,
+                    "Mã vé": item.ticketCode,
+                    "Mã đơn hàng": item.orderItemId?.orderId || "Không rõ",
+                    "Loại vé": item.ticketTypeId?.name || "Không rõ",
+                    "Khu vực": item.sectionId?.name || "Không rõ",
+                    "Ghế / Cổng": item.seatId ? item.seatId : item.gateId ? item.gateId.name : "Không rõ",
+                    "Trạng thái": item.status === "active" ? "Hợp lệ" : item.status === "checked_in" ? "Đã check-in" : item.status === "locked" ? "Đã khóa" : item.status === "cancelled" ? "Đã hủy" : item.status
+                }));
+                exportToExcel(dataToExport, "Danh_sach_nguoi_tham_du");
+                toast.success("Xuất file thành công", { id: "export" });
+            }
+        } catch (error) {
+            toast.error("Lỗi khi xuất file", { id: "export" });
+        }
+    };
+
     return (
         <div className="p-4 md:p-8 max-w-7xl mx-auto min-h-[calc(100vh-200px)]">
-            <div className="flex items-center justify-end mb-6">
+            <div className="flex items-center justify-end mb-6 gap-2">
+                <button
+                    onClick={handleExport}
+                    className="flex items-center gap-2 px-4 py-2 bg-emerald-500 text-white rounded-xl hover:bg-emerald-600 transition-colors shadow-sm font-medium text-sm"
+                    title="Xuất Excel"
+                >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+                    Xuất Excel
+                </button>
                 <button
                     onClick={fetchData}
                     className="flex items-center gap-2 px-4 py-2 hover:bg-gray-100 rounded-xl transition-colors border border-gray-200 bg-white shadow-sm font-medium text-gray-700 text-sm"
