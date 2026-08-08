@@ -903,34 +903,6 @@ export const toggleLockEvent = async (req, res) => {
 };
 
 
-
-// [PUT] /api/admin/events/:eventId/featured
-export const toggleEventFeatured = async (req, res) => {
-    try {
-        const { eventId } = req.params;
-        const { isFeatured } = req.body;
-        if (typeof isFeatured !== "boolean") {
-            return res.status(400).json({ success: false, message: "isFeatured phải là boolean" });
-        }
-        const event = await Event.findByIdAndUpdate(eventId, { isFeatured }, { returnDocument: "after" });
-        if (!event) return res.status(404).json({ success: false, message: "Không tìm thấy sự kiện" });
-        await AuditLog.create({
-            actor_id: req.user.userId,
-            action: isFeatured ? "mark_event_featured" : "unmark_event_featured",
-            target_type: "Event",
-            target_id: eventId,
-            reason: isFeatured ? "Đánh dấu sự kiện nổi bật" : "Bỏ nổi bật sự kiện",
-            severity: "info",
-            details: { isFeatured },
-        });
-        return res
-            .status(200)
-            .json({ success: true, message: `Đã ${isFeatured ? "đánh dấu" : "bỏ đánh dấu"} sự kiện nổi bật` });
-    } catch (error) {
-        res.status(500).json({ success: false, message: "Lỗi Server" });
-    }
-};
-
 // ================= FINANCES =================
 
 // [GET] /api/admin/categories
@@ -1804,3 +1776,250 @@ export const rejectEventCancellation = async (req, res) => {
     }
 };
 
+
+
+// ================= ADVERTISEMENT (B2B) =================
+
+// [GET] /api/admin/advertisements/packages
+export const getAdvertisementPackages = async (req, res) => {
+    try {
+        const { AdvertisementPackage } = await import("./admin.model.js");
+        const filter = req.query.all === "true" ? {} : { status: "active" };
+        const packages = await AdvertisementPackage.find(filter).sort({ price: 1 });
+        return res.status(200).json({ success: true, data: packages });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi hệ thống", error: error.message });
+    }
+};
+
+// [POST] /api/admin/advertisements/packages
+export const createAdvertisementPackage = async (req, res) => {
+    try {
+        const { name, durationInDays, price, status } = req.body;
+        const { AdvertisementPackage } = await import("./admin.model.js");
+        const newPackage = await AdvertisementPackage.create({ name, durationInDays, price, status });
+        return res.status(201).json({ success: true, message: "Tạo gói quảng cáo thành công", data: newPackage });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi hệ thống", error: error.message });
+    }
+};
+
+// [PUT] /api/admin/advertisements/packages/:id
+export const updateAdvertisementPackage = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { name, durationInDays, price, status } = req.body;
+        const { AdvertisementPackage } = await import("./admin.model.js");
+        
+        const updatedPackage = await AdvertisementPackage.findByIdAndUpdate(
+            id,
+            { name, durationInDays, price, status },
+            { new: true, runValidators: true }
+        );
+
+        if (!updatedPackage) {
+            return res.status(404).json({ success: false, message: "Không tìm thấy gói quảng cáo" });
+        }
+
+        return res.status(200).json({ success: true, message: "Cập nhật thành công", data: updatedPackage });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi hệ thống", error: error.message });
+    }
+};
+
+// [POST] /api/admin/advertisements/orders
+export const createAdvertisementOrder = async (req, res) => {
+    try {
+        const { eventId, packageId } = req.body;
+        const { AdvertisementPackage, AdvertisementOrder } = await import("./admin.model.js");
+        const { OrganizerMember } = await import("../organizers/organizer.model.js");
+        const { Event } = await import("../events/event.model.js");
+
+        const member = await OrganizerMember.findOne({ userId: req.user.userId });
+        if (!member) return res.status(403).json({ success: false, message: "Bạn không phải Ban tổ chức" });
+
+        const promoPackage = await AdvertisementPackage.findById(packageId);
+        if (!promoPackage || promoPackage.status !== "active") {
+            return res.status(400).json({ success: false, message: "Gói quảng cáo không hợp lệ hoặc đã ẩn" });
+        }
+
+        const event = await Event.findOne({ _id: eventId, orgId: member.orgId });
+        if (!event) return res.status(404).json({ success: false, message: "Sự kiện không tồn tại hoặc không thuộc quyền của bạn" });
+
+        const paymentCode = `KNCPRM${Date.now().toString().slice(-6)}${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+
+        const order = await AdvertisementOrder.create({
+            orgId: member.orgId,
+            eventId,
+            packageId,
+            amount: promoPackage.price,
+            paymentCode,
+            status: "pending"
+        });
+
+        return res.status(201).json({
+            success: true,
+            message: "Tạo đơn hàng thành công",
+            data: {
+                order,
+                sepayAccount: process.env.SEPAY_BANK_ACCOUNT,
+                sepayBank: process.env.SEPAY_BANK_NAME
+            }
+        });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi hệ thống", error: error.message });
+    }
+};
+
+// [GET] /api/admin/advertisements/orders/:eventId
+export const getEventAdvertisementOrders = async (req, res) => {
+    try {
+        const { eventId } = req.params;
+        const { AdvertisementOrder } = await import("./admin.model.js");
+        const { OrganizerMember } = await import("../organizers/organizer.model.js");
+
+        const member = await OrganizerMember.findOne({ userId: req.user.userId });
+        if (!member) return res.status(403).json({ success: false, message: "Bạn không phải Ban tổ chức" });
+
+        const orders = await AdvertisementOrder.find({ eventId, orgId: member.orgId })
+            .populate("packageId", "name durationInDays price")
+            .sort({ createdAt: -1 });
+
+        return res.status(200).json({ 
+            success: true, 
+            data: orders,
+            sepayAccount: process.env.SEPAY_BANK_ACCOUNT,
+            sepayBank: process.env.SEPAY_BANK_NAME
+        });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi hệ thống", error: error.message });
+    }
+};
+
+// [POST] /api/admin/advertisements/orders/:orderId/cancel
+export const cancelAdvertisementOrder = async (req, res) => {
+    try {
+        const { orderId } = req.params;
+        const { AdvertisementOrder } = await import("./admin.model.js");
+        const { OrganizerMember } = await import("../organizers/organizer.model.js");
+
+        const member = await OrganizerMember.findOne({ userId: req.user.userId });
+        if (!member) return res.status(403).json({ success: false, message: "Bạn không phải Ban tổ chức" });
+
+        const order = await AdvertisementOrder.findOne({ _id: orderId, orgId: member.orgId });
+        if (!order) return res.status(404).json({ success: false, message: "Không tìm thấy đơn hàng" });
+
+        if (order.status !== "pending") return res.status(400).json({ success: false, message: "Chỉ có thể hủy đơn hàng đang chờ thanh toán" });
+
+        order.status = "cancelled";
+        await order.save();
+
+        return res.status(200).json({ success: true, message: "Đã hủy đơn hàng thành công" });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi hệ thống", error: error.message });
+    }
+};
+
+// ================= EVENT DETAILS & CANCELLATION =================
+export const getEventDetails = async (req, res) => {
+    try {
+        const { eventId } = req.params;
+        const { Event, TicketType } = await import("../events/event.model.js");
+        const { Order } = await import("../orders/order.model.js");
+        const mongoose = (await import("mongoose")).default;
+
+        const event = await Event.findById(eventId)
+            .populate("orgId", "name logoUrl email phone")
+            .populate("createdBy", "full_name email phone")
+            .lean();
+
+        if (!event) {
+            return res.status(404).json({ success: false, message: "Sự kiện không tồn tại" });
+        }
+
+        const ticketTypes = await TicketType.find({ eventId });
+
+        const orderStats = await Order.aggregate([
+            { $match: { eventId: new mongoose.Types.ObjectId(eventId), status: "completed" } },
+            {
+                $group: {
+                    _id: null,
+                    totalGross: { $sum: "$finalAmount" },
+                    totalPlatformFee: { $sum: "$platformFee" },
+                },
+            },
+        ]);
+
+        const grossRevenue = orderStats[0]?.totalGross || 0;
+        const platformFee = orderStats[0]?.totalPlatformFee || 0;
+        const netRevenue = grossRevenue - platformFee;
+
+        const totalTicketsIssued = ticketTypes.reduce((acc, t) => acc + (t.quantity || 0), 0);
+
+        const { Ticket } = await import("../tickets/ticket.model.js");
+        const ticketStatsRaw = await Ticket.aggregate([
+            { $match: { eventId: new mongoose.Types.ObjectId(eventId), status: { $in: ["active", "checked_in"] } } },
+            { $group: { _id: "$status", count: { $sum: 1 } } },
+        ]);
+
+        let totalTicketsSold = 0;
+        let checkedInTicketsCount = 0;
+        ticketStatsRaw.forEach((s) => {
+            if (s._id === "active") totalTicketsSold += s.count;
+            if (s._id === "checked_in") {
+                totalTicketsSold += s.count;
+                checkedInTicketsCount += s.count;
+            }
+        });
+
+        const ticketClassStats = await Ticket.aggregate([
+            { $match: { eventId: new mongoose.Types.ObjectId(eventId), status: { $in: ["active", "checked_in"] } } },
+            { $group: { _id: "$ticketTypeId", count: { $sum: 1 } } }
+        ]);
+
+        const ticketTypesWithStats = ticketTypes.map((t) => {
+            const stat = ticketClassStats.find((s) => s._id?.toString() === t._id.toString());
+            return {
+                ...t.toObject(),
+                sold: stat ? stat.count : 0,
+            };
+        });
+
+        const metrics = {
+            grossRevenue,
+            platformFee,
+            netRevenue,
+            totalTicketsIssued,
+            totalTicketsSold,
+            checkedInTicketsCount,
+            ticketTypesWithStats
+        };
+
+        return res.status(200).json({ success: true, data: { event, metrics } });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi hệ thống", error: error.message });
+    }
+};
+
+export const forceCancelEvent = async (req, res) => {
+    try {
+        const { eventId } = req.params;
+        const { reason } = req.body;
+        const { Event } = await import("../events/event.model.js");
+        const { refundQueue } = await import("../../jobs/refundJob.js");
+
+        const event = await Event.findById(eventId);
+        if (!event) return res.status(404).json({ success: false, message: "Sự kiện không tồn tại" });
+
+        event.status = "cancelled_pending_refund";
+        await event.save();
+
+        if (refundQueue) {
+            refundQueue.add({ eventId, reason, adminId: req.user.userId });
+        }
+
+        return res.status(200).json({ success: true, message: "Đã hủy sự kiện khẩn cấp" });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi hệ thống", error: error.message });
+    }
+};

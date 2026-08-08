@@ -34,6 +34,7 @@ export const useEventApproval = (defaultTab) => {
 								creator: e.createdBy?.email || "Không xác định",
 								startDate: e.startDate,
 								status: e.status || "unknown",
+								metrics: e.metrics || { totalTickets: 0, ticketsSold: 0, grossRevenue: 0 },
 								raw: e,
 							}))
 						: [];

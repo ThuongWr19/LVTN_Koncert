@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Search, CheckCircle, Ban, X, Eye, Star, Calendar, FileText, ChevronLeft, ChevronRight, List, Clock, Lock } from "lucide-react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useEventApproval } from "./hooks/useEventApproval";
 import { formatDate } from "../../utils/formatters";
 import { exportToExcel } from '../../utils/excelUtils';
@@ -8,9 +8,10 @@ import { exportToExcel } from '../../utils/excelUtils';
 const EventApprovalPage = () => {
 	const location = useLocation();
 	const queryParams = new URLSearchParams(location.search);
-	const defaultTab = queryParams.get("tab") || "Pending";
+	const defaultTab = queryParams.get("tab") || "All";
 	const mainTab = queryParams.get("mainTab") || "events";
     const [activeMainTab, setActiveMainTab] = useState(mainTab);
+    const navigate = useNavigate();
 
     const [currentPage, setCurrentPage] = useState(1);
     const ITEMS_PER_PAGE = 10;
@@ -173,12 +174,10 @@ const EventApprovalPage = () => {
 					<table className="w-full text-sm text-left">
 						<thead className="bg-gray-50 text-gray-600 font-medium border-b border-gray-200">
 							<tr>
-								<th className="px-6 py-4">Sự kiện</th>
-								<th className="px-6 py-4">Ban tổ chức</th>
-								<th className="px-6 py-4">Người tạo</th>
-								<th className="px-6 py-4">Ngày bắt đầu</th>
-								<th className="px-6 py-4">Trạng thái</th>
-								<th className="px-6 py-4 text-right">Hành động</th>
+								<th className="px-6 py-4 whitespace-nowrap">Sự kiện</th>
+								<th className="px-6 py-4 whitespace-nowrap">Ban tổ chức</th>
+								<th className="px-6 py-4 whitespace-nowrap">Trạng thái</th>
+								<th className="px-6 py-4 text-right whitespace-nowrap">Hành động</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -191,7 +190,7 @@ const EventApprovalPage = () => {
 											<img
 												src={event.banner}
 												alt={event.name}
-												className="w-12 h-12 rounded-lg object-cover mr-3"
+												className="w-12 h-12 rounded-lg object-cover mr-3 flex-shrink-0"
 											/>
 											<div>
 												<div className="font-medium text-gray-800">{event.name}</div>
@@ -199,11 +198,9 @@ const EventApprovalPage = () => {
 										</div>
 									</td>
 									<td className="px-6 py-4 text-gray-600">{event.organizer}</td>
-									<td className="px-6 py-4 text-gray-600">{event.creator}</td>
-									<td className="px-6 py-4 text-gray-600">{formatDate(event.startDate)}</td>
-									<td className="px-6 py-4">
+									<td className="px-6 py-4 whitespace-nowrap">
 										<span
-											className={`px-2.5 py-1 rounded-full text-xs font-medium ${
+											className={`px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap ${
 												event.status === "pending"
 													? "bg-yellow-100 text-yellow-700"
 													: event.status === "published"
@@ -227,77 +224,23 @@ const EventApprovalPage = () => {
 															: "Đã hủy"}
 										</span>
 									</td>
-									<td className="px-6 py-4 text-right space-x-2">
+									<td className="px-6 py-4">
+										<div className="flex items-center justify-end gap-2">
 										<button
 											onClick={() => {
-												setSelectedEvent(event);
-												setDetailModalOpen(true);
+												navigate(`/admin/events/${event.id}`);
 											}}
 											className="inline-flex items-center p-1.5 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors"
 											title="Xem chi tiết">
 											<Eye className="w-4 h-4" />
 										</button>
-
-										{event.status === "pending" && (
-											<>
-												<button
-													onClick={() => handleApprove(event)}
-													className="inline-flex items-center px-3 py-1.5 bg-[#1F7A54] text-white rounded-lg text-xs font-medium hover:bg-[#155d3e] transition-colors">
-													<CheckCircle className="w-3.5 h-3.5 mr-1.5" /> Duyệt
-												</button>
-												<button
-													onClick={() => handleRejectClick(event)}
-													className="inline-flex items-center px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-xs font-medium hover:bg-red-100 transition-colors border border-red-200">
-													Từ chối
-												</button>
-											</>
-										)}
-
-										{event.status === "pending_cancellation" && (
-											<button
-												onClick={() => {
-                                                    setSelectedEvent(event);
-                                                    fetchCancellationRequest(event.id);
-                                                    setCancellationModalOpen(true);
-                                                }}
-												className="inline-flex items-center px-3 py-1.5 bg-orange-50 text-orange-600 rounded-lg text-xs font-medium hover:bg-orange-100 transition-colors border border-orange-200">
-												Xử lý hủy
-											</button>
-										)}
-
-										{event.status === "published" && (
-											<>
-												<button
-													onClick={() => handleToggleFeatured(event)}
-													className={`inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-														event.raw?.isFeatured ? "bg-amber-100 text-amber-700 hover:bg-amber-200" : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-													}`}
-													title={event.raw?.isFeatured ? "Bỏ nổi bật" : "Đánh dấu nổi bật"}
-												>
-													<Star className={`w-3.5 h-3.5 mr-1.5 ${event.raw?.isFeatured ? "fill-amber-700" : ""}`} />
-													Nổi bật
-												</button>
-												<button
-													onClick={() => handleSuspendClick(event)}
-													className="inline-flex items-center px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-xs font-medium hover:bg-red-100 transition-colors">
-													<Ban className="w-3.5 h-3.5 mr-1.5" /> Đình chỉ
-												</button>
-											</>
-										)}
-
-										{event.status === "locked" && (
-											<button
-												onClick={() => handleUnlock(event)}
-												className="inline-flex items-center px-3 py-1.5 bg-gray-100 text-gray-700 rounded-lg text-xs font-medium hover:bg-gray-200 transition-colors">
-												Mở khóa
-											</button>
-										)}
+										</div>
 									</td>
 								</tr>
 							))}
 							{filteredEvents.length === 0 && (
 								<tr>
-									<td colSpan="6" className="px-6 py-16 text-center">
+									<td colSpan="4" className="px-6 py-16 text-center">
 										<div className="flex flex-col items-center justify-center space-y-3">
 											<div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center border border-gray-100">
 												<Calendar className="w-8 h-8 text-gray-300" />
@@ -430,172 +373,7 @@ const EventApprovalPage = () => {
 				</div>
 			)}
 
-			{detailModalOpen && selectedEvent && (
-				<div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-					<div className="bg-white rounded-xl shadow-xl w-full max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
-						<div className="flex justify-between items-center p-4 border-b border-gray-100">
-							<h3 className="font-semibold text-lg text-gray-800">Chi tiết Sự kiện</h3>
-							<button
-								onClick={() => setDetailModalOpen(false)}
-								className="text-gray-400 hover:text-gray-600">
-								<X className="w-6 h-6" />
-							</button>
-						</div>
-						<div className="p-6 overflow-y-auto flex-1">
-							<div className="flex flex-col md:flex-row gap-6">
-								<div className="w-full md:w-1/3 flex flex-col items-center">
-									<img
-										src={selectedEvent.banner}
-										alt={selectedEvent.name}
-										className="w-48 h-48 rounded-xl object-cover shadow-sm border border-gray-200"
-									/>
-									<div className="mt-4 text-center">
-										<span
-											className={`px-3 py-1 rounded-full text-xs font-medium inline-flex items-center justify-center ${
-												selectedEvent.status === "pending"
-													? "bg-yellow-100 text-yellow-700"
-													: selectedEvent.status === "published"
-														? "bg-green-100 text-green-700"
-														: selectedEvent.status === "locked"
-															? "bg-red-100 text-red-700"
-															: "bg-gray-100 text-gray-700"
-											}`}>
-											{selectedEvent.status === "pending" && <span className="w-1.5 h-1.5 rounded-full bg-yellow-500 mr-1.5"></span>}
-											{selectedEvent.status === "published" && <span className="w-1.5 h-1.5 rounded-full bg-green-500 mr-1.5"></span>}
-											{selectedEvent.status === "locked" && <span className="w-1.5 h-1.5 rounded-full bg-red-500 mr-1.5"></span>}
-											{selectedEvent.status === "draft" && <span className="w-1.5 h-1.5 rounded-full bg-gray-500 mr-1.5"></span>}
-											{selectedEvent.status === "pending"
-												? "Chờ duyệt"
-												: selectedEvent.status === "published"
-													? "Đang diễn ra"
-													: selectedEvent.status === "locked"
-														? "Bị khóa"
-														: selectedEvent.status === "draft"
-															? "Bản nháp"
-															: "Đã hủy"}
-										</span>
-									</div>
-									<div className="mt-3 w-full space-y-2">
-										<div className="flex justify-between items-center text-sm bg-gray-50 px-3 py-2 rounded-lg">
-											<span className="text-gray-500 font-medium">Hình thức:</span>
-											<span className="text-gray-800 font-medium">{selectedEvent.raw?.eventType === "recurring" ? "Định kỳ" : "Sự kiện đơn"}</span>
-										</div>
-										<div className="flex justify-between items-center text-sm bg-gray-50 px-3 py-2 rounded-lg">
-											<span className="text-gray-500 font-medium">Loại hình:</span>
-											<span className="text-gray-800 font-medium">{selectedEvent.raw?.isHybrid ? "Trực tiếp & Online" : "Trực tiếp"}</span>
-										</div>
-									</div>
-								</div>
-								<div className="w-full md:w-2/3 space-y-4">
-									<div>
-										<h4 className="text-xl font-bold text-gray-900">{selectedEvent.name}</h4>
-										<p className="text-sm text-gray-500 mt-1">
-											Được tạo bởi: <span className="text-gray-800">{selectedEvent.creator}</span>
-										</p>
-									</div>
 
-									<div className="grid grid-cols-2 gap-4 bg-gray-50 p-4 rounded-lg">
-										<div>
-											<p className="text-xs text-gray-500 font-medium">Ban tổ chức</p>
-											<p className="text-sm font-semibold text-gray-800 mt-0.5">{selectedEvent.organizer}</p>
-										</div>
-										<div>
-											<p className="text-xs text-gray-500 font-medium">Chế độ hiển thị</p>
-											<p className="text-sm font-semibold text-gray-800 mt-0.5">{selectedEvent.raw?.visibility === "unlisted" ? "Không công khai" : "Công khai"}</p>
-										</div>
-										<div>
-											<p className="text-xs text-gray-500 font-medium">Thời gian bắt đầu</p>
-											<p className="text-sm font-semibold text-gray-800 mt-0.5">
-												{selectedEvent.raw?.startDate ? new Date(selectedEvent.raw.startDate).toLocaleString("vi-VN") : "N/A"}
-											</p>
-										</div>
-										<div>
-											<p className="text-xs text-gray-500 font-medium">Thời gian kết thúc</p>
-											<p className="text-sm font-semibold text-gray-800 mt-0.5">
-												{selectedEvent.raw?.endDate ? new Date(selectedEvent.raw.endDate).toLocaleString("vi-VN") : "N/A"}
-											</p>
-										</div>
-									</div>
-
-									<div>
-										<h5 className="font-semibold text-gray-800 mb-2">Mô tả sự kiện</h5>
-										<div className="text-sm text-gray-600 bg-white border border-gray-200 rounded-lg p-4 max-h-60 overflow-y-auto">
-											{selectedEvent.raw?.description ? (
-												<div dangerouslySetInnerHTML={{ __html: selectedEvent.raw.description }} />
-											) : (
-												"Không có mô tả."
-											)}
-										</div>
-									</div>
-
-									{selectedEvent.raw?.lockedReason && (
-										<div className="bg-red-50 border border-red-200 rounded-lg p-3">
-											<p className="text-xs text-red-600 font-medium">Lý do khóa / từ chối:</p>
-											<p className="text-sm text-red-700 mt-1">{selectedEvent.raw.lockedReason}</p>
-										</div>
-									)}
-								</div>
-							</div>
-						</div>
-						<div className="p-4 border-t border-gray-100 bg-gray-50 flex justify-end space-x-3">
-							<button
-								onClick={() => setDetailModalOpen(false)}
-								className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">
-								Đóng
-							</button>
-							{selectedEvent.status === "pending" && (
-								<>
-									<button
-										onClick={() => {
-											handleRejectClick(selectedEvent);
-										}}
-										className="px-4 py-2 text-sm font-medium text-red-600 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100">
-										Từ chối
-									</button>
-									<button
-										onClick={() => {
-											handleApprove(selectedEvent);
-											setSelectedEvent((prev) => ({ ...prev, status: "published" }));
-										}}
-										className="px-4 py-2 text-sm font-medium text-white bg-[#1F7A54] rounded-lg hover:bg-[#155d3e]">
-										Duyệt sự kiện
-									</button>
-								</>
-							)}
-							{selectedEvent.status === "published" && (
-								<>
-									<button
-										onClick={() => {
-											handleToggleFeatured(selectedEvent);
-										}}
-										className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
-											selectedEvent.raw?.isFeatured ? "bg-amber-100 text-amber-700 hover:bg-amber-200" : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-										}`}
-									>
-										{selectedEvent.raw?.isFeatured ? "Bỏ nổi bật" : "Đánh dấu nổi bật"}
-									</button>
-									<button
-										onClick={() => {
-											handleSuspendClick(selectedEvent);
-										}}
-										className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700">
-										Đình chỉ sự kiện
-									</button>
-								</>
-							)}
-							{selectedEvent.status === "locked" && (
-								<button
-									onClick={() => {
-										handleUnlock(selectedEvent);
-									}}
-									className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">
-									Mở khóa sự kiện
-								</button>
-							)}
-						</div>
-					</div>
-				</div>
-			)}
 
             {cancellationModalOpen && selectedEvent && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">

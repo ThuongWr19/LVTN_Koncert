@@ -56,6 +56,24 @@ export const adminService = {
         return response.data;
     },
 
+    getEventDetails: async (eventId) => {
+        const response = await axiosInstance.get(`/admin/events/${eventId}`);
+        return response.data;
+    },
+
+    forceCancelEvent: async (eventId, reason) => {
+        const response = await axiosInstance.post(`/admin/events/${eventId}/force-cancel`, { reason });
+        return response.data;
+    },
+
+    getCancellationRequest: async (eventId) => {
+        const response = await axiosInstance.get("/admin/events/cancellations", { params: { eventId, status: "pending" } });
+        if (response.data?.data?.requests?.length > 0) {
+            return { success: true, data: response.data.data.requests[0] };
+        }
+        return { success: false, message: "Không tìm thấy yêu cầu hủy" };
+    },
+
     approveEvent: async (eventId, approved = true, reason = "") => {
         const response = await axiosInstance.post(`/admin/events/${eventId}/approve`, { approved, reason });
         return response.data;
@@ -177,4 +195,35 @@ export const adminService = {
         const response = await axiosInstance.put(`/admin/finances/withdrawals/${id}/reject`, { adminNote });
         return response.data;
     },
+
+    // ================= ADVERTISEMENT =================
+    getAdvertisementPackages: async (all = false) => {
+        const response = await axiosInstance.get(`/admin/advertisements/packages?all=${all}`);
+        return response.data;
+    },
+
+    createAdvertisementPackage: async (data) => {
+        const response = await axiosInstance.post("/admin/advertisements/packages", data);
+        return response.data;
+    },
+
+    updateAdvertisementPackage: async (id, data) => {
+        const response = await axiosInstance.put(`/admin/advertisements/packages/${id}`, data);
+        return response.data;
+    },
+
+    createAdvertisementOrder: async (data) => {
+        const response = await axiosInstance.post("/admin/advertisements/orders", data);
+        return response.data;
+    },
+
+    getEventAdvertisementOrders: async (eventId) => {
+        const response = await axiosInstance.get(`/admin/advertisements/orders/${eventId}`);
+        return response.data;
+    },
+
+    cancelAdvertisementOrder: async (orderId) => {
+        const response = await axiosInstance.post(`/admin/advertisements/orders/${orderId}/cancel`);
+        return response.data;
+    }
 };

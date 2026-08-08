@@ -9,8 +9,9 @@ import {
     getAllOrganizations,
     toggleLockOrganization,
     getAllEvents,
+    getEventDetails,
+    forceCancelEvent,
     approveEvent,
-    toggleEventFeatured,
     getVenues,
     getVenueById,
     createVenue,
@@ -35,13 +36,29 @@ import {
     approveWithdrawal,
     rejectWithdrawal,
     getFinanceStats,
+    getAdvertisementPackages,
+    createAdvertisementPackage,
+    updateAdvertisementPackage,
+    createAdvertisementOrder,
+    getEventAdvertisementOrders,
+    cancelAdvertisementOrder,
 } from "./admin.controller.js";
 import { verifyToken, isAdmin } from "../../middleware/middleware.js";
 import { uploadCloud } from "../../middleware/upload.middleware.js";
 
 const router = express.Router();
 
+// Advertisements Routes (B2B) - Organizer accessible
+router.get("/advertisements/packages", verifyToken, getAdvertisementPackages); 
+router.post("/advertisements/orders", verifyToken, createAdvertisementOrder);
+router.get("/advertisements/orders/:eventId", verifyToken, getEventAdvertisementOrders);
+router.post("/advertisements/orders/:orderId/cancel", verifyToken, cancelAdvertisementOrder);
+
+// --- Admin Only Routes Below ---
 router.use(verifyToken, isAdmin);
+
+router.post("/advertisements/packages", createAdvertisementPackage);
+router.put("/advertisements/packages/:id", updateAdvertisementPackage);
 
 router.get("/users", getAllUsers);
 router.get("/users/:userId/details", getUserDetails);
@@ -54,12 +71,13 @@ router.get("/organizers", getAllOrganizations);
 router.put("/organizers/:orgId/lock", toggleLockOrganization);
 
 router.get("/events", getAllEvents);
+router.get("/events/cancellations", getEventCancellationRequests);
+router.get("/events/:eventId", getEventDetails);
 router.post("/events/:eventId/approve", approveEvent);
+router.post("/events/:eventId/force-cancel", forceCancelEvent);
 router.post("/events/:eventId/cancellation/approve", approveEventCancellation);
 router.post("/events/:eventId/cancellation/reject", rejectEventCancellation);
-router.get("/events/cancellations", getEventCancellationRequests);
 router.put("/events/:eventId/lock", toggleLockEvent);
-router.put("/events/:eventId/featured", toggleEventFeatured);
 
 router.get("/venues", getVenues);
 router.get("/venues/:id", getVenueById);

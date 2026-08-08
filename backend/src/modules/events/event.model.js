@@ -29,6 +29,7 @@ const eventSchema = new mongoose.Schema({
     createdAt: { type: Date, default: Date.now },
     updatedAt: { type: Date, default: Date.now },
     isFeatured: { type: Boolean, default: false },
+    featuredUntil: { type: Date, default: null },
     gates: [{ type: String }],
     assignedStaff: [{ staffId: { type: mongoose.Schema.Types.ObjectId, ref: "User" }, gate: { type: String } }],
 });

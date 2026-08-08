@@ -124,13 +124,60 @@ export const sepayWebhook = async (req, res) => {
 
     let code = sepayCode;
     if (content) {
-        const match = content.match(/(REKNC|KNCTUP|KNC)[A-Z0-9]+/i);
+        const match = content.match(/(REKNC|KNCTUP|KNCPRM|KNC)[A-Z0-9]+/i);
         if (match) {
             code = match[0].toUpperCase();
         }
     }
 
     const isTopup = /^KNCTUP/i.test(code || "");
+    const isPromo = /^KNCPRM/i.test(code || "");
+
+    if (isPromo) {
+        const { AdvertisementOrder, AdvertisementPackage } = await import("../admin/admin.model.js");
+        const order = await AdvertisementOrder.findOne({ paymentCode: code }).populate('packageId');
+        
+        if (!order) return res.status(200).json({ success: true, message: "Advertisement order not found - Ignored" });
+        if (order.status !== "pending") return res.status(200).json({ success: true, message: "Advertisement order already processed" });
+        if (Number(order.amount) !== Number(transferAmount)) return res.status(400).json({ success: false, message: "Amount mismatch for advertisement" });
+
+        const { Event } = await import("../events/event.model.js");
+        const event = await Event.findById(order.eventId);
+        if (!event) return res.status(404).json({ success: false, message: "Event not found" });
+
+        const now = new Date();
+        const duration = order.packageId?.durationInDays || 7;
+        
+        let startFrom = now;
+        // Nếu sự kiện đang được quảng cáo và hạn cũ vẫn còn trong tương lai -> cộng dồn
+        if (event.isFeatured && event.featuredUntil && event.featuredUntil > now) {
+            startFrom = event.featuredUntil;
+        }
+
+        const validUntil = new Date(startFrom.getTime() + duration * 24 * 60 * 60 * 1000);
+
+        order.status = "paid";
+        order.validFrom = startFrom;
+        order.validUntil = validUntil;
+        await order.save();
+
+        event.isFeatured = true;
+        event.featuredUntil = validUntil;
+        await event.save();
+
+        const notifiableMembers = await OrganizerMember.find({ orgId: order.orgId, role: { $in: ["owner", "manager"] } });
+        for (const member of notifiableMembers) {
+            await Notification.create({
+                userId: member.userId,
+                title: "Đẩy top sự kiện thành công",
+                content: `Sự kiện của bạn đã được đánh dấu nổi bật đến ngày ${validUntil.toLocaleDateString('vi-VN')}.`,
+                type: "organizer",
+                metadata: { orgId: order.orgId, eventId: order.eventId }
+            });
+        }
+        return res.status(200).json({ success: true, message: "Advertisement order processed successfully" });
+    }
+
     if (isTopup) {
         const topupReq = await TopupRequest.findOne({ paymentCode: code });
         if (!topupReq) {

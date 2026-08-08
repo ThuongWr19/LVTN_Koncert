@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { NavLink, Outlet, useNavigate, useParams, useLocation, useOutletContext } from "react-router-dom";
-import { ArrowLeft, LayoutDashboard, Ticket, Map, Tag, Users, UserCheck, Edit2 } from "lucide-react";
+import { ArrowLeft, LayoutDashboard, Ticket, Map, Tag, Users, UserCheck, Edit2, Star } from "lucide-react";
 import eventService from "../../services/eventService";
 
 const EventManagementLayout = () => {
@@ -46,6 +46,7 @@ const EventManagementLayout = () => {
             { id: "promo-codes", label: "Mã giảm giá", icon: Tag, path: `/organizer/events/${id}/promo-codes` },
             { id: "guest-list", label: "Khách mời", icon: Users, path: `/organizer/events/${id}/guest-list` },
             { id: "attendees", label: "Khách tham dự", icon: UserCheck, path: `/organizer/events/${id}/attendees` },
+            { id: "advertisement", label: "Đẩy Top", icon: Star, path: `/organizer/events/${id}/advertisement` },
         ];
 
     useEffect(() => {

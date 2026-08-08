@@ -16,12 +16,15 @@ import DashboardPage from "../pages/Admin/Dashboard";
 import UserManagementPage from "../pages/Admin/UserManagement";
 import OrganizerManagementPage from "../pages/Admin/OrganizerManagement";
 import EventApprovalPage from "../pages/Admin/EventApproval";
+import AdminEventDetailPage from "../pages/Admin/AdminEventDetail";
 import VenueCategoryPage from "../pages/Admin/VenueCategory";
 import PlatformFeesPage from "../pages/Admin/SystemSettings/PlatformFees";
 import SystemSettingsPage from "../pages/Admin/SystemSettings/SystemSettings";
 import AuditLogsPage from "../pages/Admin/AuditLogs";
 import ArtistManagement from "../pages/Admin/ArtistManagement";
 import FinanceManagement from "../pages/Admin/FinanceManagement";
+import ReportManagement from "../pages/Admin/ReportManagement";
+import AdvertisementPackages from "../pages/Admin/AdvertisementPackages";
 import OrganizerLayout from "../components/layout/OrganizerLayout";
 import OrgDashboardPage from "../pages/Organizer/DashboardPage";
 import EventsPage from "../pages/Organizer/EventsPage";
@@ -41,6 +44,7 @@ import EventAttendeesPage from "../pages/Organizer/EventAttendeesPage.jsx";
 import EventDashboardPage from "../pages/Organizer/EventDashboardPage.jsx";
 import EventScannerPage from "../pages/Organizer/EventScannerPage.jsx";
 import EventManagementLayout from "../pages/Organizer/EventManagementLayout.jsx";
+import EventAdvertisementPage from "../pages/Organizer/EventAdvertisementPage.jsx";
 import SearchPage from "../pages/Search/SearchPage.jsx";
 import ArtistDetailPage from "../pages/Artist/ArtistDetailPage.jsx";
 import OrganizerDetailPage from "../pages/Organizer/OrganizerDetailPage.jsx";
@@ -91,12 +95,15 @@ export default function AppRoutes() {
                     <Route path="users" element={<UserManagementPage />} />
                     <Route path="organizers" element={<OrganizerManagementPage />} />
                     <Route path="events" element={<EventApprovalPage />} />
+                    <Route path="events/:id" element={<AdminEventDetailPage />} />
                     <Route path="artists" element={<ArtistManagement />} />
                     <Route path="venue-category" element={<VenueCategoryPage />} />
                     <Route path="system-settings" element={<SystemSettingsPage />} />
                     <Route path="audit-logs" element={<AuditLogsPage />} />
                     <Route path="platform-fees" element={<PlatformFeesPage />} />
+                    <Route path="advertisements" element={<AdvertisementPackages />} />
                     <Route path="finance" element={<FinanceManagement />} />
+                    <Route path="reports" element={<ReportManagement />} />
                     <Route path="venues/:venueId/seatmap" element={<SeatmapDesigner />} />
                 </Route>
             </Route>
@@ -116,6 +123,7 @@ export default function AppRoutes() {
                         <Route path="promo-codes" element={<EventPromoCodesPage />} />
                         <Route path="guest-list" element={<EventGuestListPage />} />
                         <Route path="attendees" element={<EventAttendeesPage />} />
+                        <Route path="advertisement" element={<EventAdvertisementPage />} />
                         <Route path="edit" element={<EventFormPage />} />
                     </Route>
                     <Route path="staff" element={<StaffPage />} />

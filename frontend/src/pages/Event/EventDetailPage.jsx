@@ -16,10 +16,13 @@ import {
     ChevronRight,
     Tag,
     Percent,
+    Flag,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import publicService from "../../services/publicService";
 import eventService from "../../services/eventService";
+import { reportService } from "../../services/reportService";
+import { useSelector } from "react-redux";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 import Footer from "../../components/layout/Footer";
 import EventReviews from "./components/EventReviews";
@@ -34,6 +37,12 @@ const EventDetailPage = () => {
     const [artists, setArtists] = useState([]);
     const [publicPromoCodes, setPublicPromoCodes] = useState([]);
     const [loading, setLoading] = useState(true);
+
+    const { user } = useSelector((state) => state.auth);
+    const [reportModalOpen, setReportModalOpen] = useState(false);
+    const [reportReason, setReportReason] = useState("scam");
+    const [reportDetails, setReportDetails] = useState("");
+    const [submittingReport, setSubmittingReport] = useState(false);
 
     useEffect(() => {
         const fetchDetail = async () => {
@@ -61,6 +70,36 @@ const EventDetailPage = () => {
 
     const handleGoToSeatingChart = () => {
         navigate(`/events/${event._id}/seating-chart`);
+    };
+
+    const handleReportEvent = async (e) => {
+        e.preventDefault();
+        if (!user) {
+            toast.error("Vui lòng đăng nhập để báo cáo sự kiện.");
+            return;
+        }
+        if (!reportDetails.trim()) {
+            toast.error("Vui lòng nhập chi tiết báo cáo.");
+            return;
+        }
+
+        setSubmittingReport(true);
+        try {
+            const res = await reportService.submitReport({
+                eventId: event._id,
+                reason: reportReason,
+                details: reportDetails
+            });
+            if (res.success) {
+                toast.success("Gửi báo cáo thành công!");
+                setReportModalOpen(false);
+                setReportDetails("");
+            }
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Lỗi khi gửi báo cáo.");
+        } finally {
+            setSubmittingReport(false);
+        }
     };
 
     if (loading)
@@ -238,6 +277,15 @@ const EventDetailPage = () => {
                                 </div>
                             </div>
                         ))}
+
+                        <div className="mt-6 flex justify-center border-t border-gray-100 pt-6">
+                            <button
+                                onClick={() => setReportModalOpen(true)}
+                                className="flex items-center gap-2 text-gray-500 hover:text-red-600 transition-colors text-sm font-medium"
+                            >
+                                <Flag className="w-4 h-4" /> Báo cáo sự kiện này
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -448,6 +496,59 @@ const EventDetailPage = () => {
                 </div>
             </main>
             <Footer />
+
+            {/* Report Modal */}
+            {reportModalOpen && (
+                <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-3xl p-6 md:p-8 max-w-md w-full shadow-2xl">
+                        <div className="flex items-center gap-3 text-red-600 mb-6">
+                            <AlertCircle className="w-8 h-8" />
+                            <h2 className="text-2xl font-black">Báo cáo sự kiện</h2>
+                        </div>
+                        <form onSubmit={handleReportEvent} className="space-y-4">
+                            <div>
+                                <label className="block text-sm font-bold text-gray-700 mb-2">Lý do báo cáo</label>
+                                <select 
+                                    value={reportReason}
+                                    onChange={(e) => setReportReason(e.target.value)}
+                                    className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-red-500 focus:ring-2 focus:ring-red-200 outline-none transition-all font-medium"
+                                >
+                                    <option value="scam">Sự kiện lừa đảo</option>
+                                    <option value="inappropriate">Nội dung không phù hợp</option>
+                                    <option value="fake_tickets">Vé giả / Gian lận bán vé</option>
+                                    <option value="other">Lý do khác</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block text-sm font-bold text-gray-700 mb-2">Chi tiết (Bắt buộc)</label>
+                                <textarea 
+                                    value={reportDetails}
+                                    onChange={(e) => setReportDetails(e.target.value)}
+                                    placeholder="Vui lòng cung cấp thêm thông tin chi tiết để quản trị viên xử lý..."
+                                    className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-red-500 focus:ring-2 focus:ring-red-200 outline-none transition-all min-h-[120px] resize-none"
+                                    required
+                                />
+                            </div>
+                            <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
+                                <button
+                                    type="button"
+                                    onClick={() => setReportModalOpen(false)}
+                                    className="px-6 py-2.5 rounded-xl text-gray-600 hover:bg-gray-100 font-bold transition-colors"
+                                >
+                                    Hủy bỏ
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={submittingReport || !reportDetails.trim()}
+                                    className="px-6 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold transition-colors disabled:opacity-50 shadow-md"
+                                >
+                                    {submittingReport ? "Đang gửi..." : "Gửi báo cáo"}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

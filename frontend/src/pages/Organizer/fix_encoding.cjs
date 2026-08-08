@@ -1,0 +1,30 @@
+﻿const fs = require('fs');
+const path = require('path');
+const p = path.join(__dirname, 'EventAdvertisementPage.jsx');
+let content = fs.readFileSync(p, 'utf8');
+
+content = content.replace(/Sá»± kiá»‡n/g, 'Sự kiện');
+content = content.replace(/Ä‘áº©y Top Ná»•i Báº­t/g, 'Đẩy Top Nổi Bật');
+content = content.replace(/Thanh toÃ¡n/g, 'Thanh toán');
+content = content.replace(/thÃ nh cÃ´ng/g, 'thành công');
+content = content.replace(/Ä‘Ã£ Ä‘Æ°á»£c/g, 'đã được');
+content = content.replace(/Lá»—i kiá»ƒm tra/g, 'Lỗi kiểm tra');
+content = content.replace(/tráº¡ng thÃ¡i/g, 'trạng thái');
+content = content.replace(/MÃ£ Ä\s*Æ¡n HÃ ng/g, 'Mã Đơn Hàng');
+content = content.replace(/GÃ³i Quáº£ng CÃ¡o/g, 'Gói Quảng Cáo');
+content = content.replace(/Sá»‘ Tiá»\s*n/g, 'Số Tiền');
+content = content.replace(/MÃ£ Thanh ToÃ¡n/g, 'Mã Thanh Toán');
+content = content.replace(/Tráº¡ng ThÃ¡i/g, 'Trạng Thái');
+content = content.replace(/Thá»\s*i Háº¡n/g, 'Thời Hạn');
+content = content.replace(/Thao TÃ¡c/g, 'Thao Tác');
+content = content.replace(/Chá»\s* thanh toÃ¡n/g, 'Chờ thanh toán');
+content = content.replace(/Ä\s*Ã£ há»§y/g, 'Đã hủy');
+content = content.replace(/NgÃ y/g, 'Ngày');
+content = content.replace(/Sá»­ dá»¥ng/g, 'Sử dụng');
+content = content.replace(/ngÃ¢n hÃ ng/g, 'ngân hàng');
+content = content.replace(/Ä‘á»ƒ quÃ©t mÃ£/g, 'để quét mã');
+content = content.replace(/bÃªn dÆ°á»›i/g, 'bên dưới');
+content = content.replace(/tá»± Ä‘á»™ng lÃªn Top/g, 'tự động lên Top');
+content = content.replace(/chuyá»ƒn khoáº£n/g, 'chuyển khoản');
+
+fs.writeFileSync(p, content, 'utf8');
