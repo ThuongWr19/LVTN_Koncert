@@ -5,7 +5,7 @@ const PLACEHOLDER = "https://placehold.co/400x220/1a1a2e/ffffff?text=Koncert";
 
 const EventCard = ({ event, badge, badgeColor = "bg-gray-900" }) => (
     <Link
-        to={`/events/${event._id}`}
+        to={`/events/${event.slug || event._id}`}
         className="group bg-white rounded-3xl border border-gray-100 overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col h-full"
     >
         <div className="relative h-40 overflow-hidden bg-gray-100">

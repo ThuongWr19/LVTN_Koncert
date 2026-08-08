@@ -7,6 +7,7 @@ import {
     createTicketType,
     updateTicketType,
     deleteTicketType,
+    unlockTicketType,
     getTicketTypes,
     configureSeating,
     getPromoCodes,
@@ -56,6 +57,7 @@ router.put("/:eventId", verifyToken, checkEventPermission("manager"), uploadEven
 router.post("/:eventId/ticket-types", verifyToken, checkEventPermission("manager"), createTicketType);
 router.put("/:eventId/ticket-types/:ticketTypeId", verifyToken, checkEventPermission("manager"), updateTicketType);
 router.delete("/:eventId/ticket-types/:ticketTypeId", verifyToken, checkEventPermission("manager"), deleteTicketType);
+router.put("/:eventId/ticket-types/:ticketTypeId/unlock", verifyToken, checkEventPermission("manager"), unlockTicketType);
 router.get("/ticket-types", getTicketTypes);
 
 router.post(

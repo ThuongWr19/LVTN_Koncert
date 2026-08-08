@@ -344,7 +344,7 @@ const HomePage = () => {
                                     {currentCatEvents.map((e) => (
                                         <Link
                                             key={e._id}
-                                            to={`/events/${e._id}`}
+                                            to={`/events/${e.slug || e._id}`}
                                             className="group bg-gray-800 rounded-3xl border border-gray-700 overflow-hidden hover:border-gray-500 hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 flex flex-col h-full"
                                         >
                                             <div className="relative h-40 overflow-hidden bg-gray-900">

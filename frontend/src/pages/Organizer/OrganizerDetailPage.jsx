@@ -179,7 +179,7 @@ const OrganizerDetailPage = () => {
                                 </h3>
                                 <div
                                     className="rounded-2xl overflow-hidden cursor-pointer group relative shadow-sm border border-gray-100"
-                                    onClick={() => navigate(`/events/${events[0]._id}`)}
+                                    onClick={() => navigate(`/events/${events[0].slug || events[0]._id}`)}
                                 >
  <img
                                         src={events[0].imageUrl}
@@ -230,7 +230,7 @@ const OrganizerDetailPage = () => {
                                                 />
 
                                                 <div
-                                                    onClick={() => navigate(`/events/${event._id}`)}
+                                                    onClick={() => navigate(`/events/${event.slug || event._id}`)}
                                                     className={`flex flex-col sm:flex-row gap-5 bg-white p-4 rounded-2xl hover:bg-gray-50 transition-all border border-gray-100 hover:border-[#1F7A54]/30 shadow-sm hover:shadow-md cursor-pointer ${opacityClass}`}
                                                 >
                                                     <div className="w-full sm:w-56 h-36 rounded-xl overflow-hidden shrink-0 relative bg-gray-900 border border-gray-100">

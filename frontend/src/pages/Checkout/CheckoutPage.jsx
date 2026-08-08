@@ -519,7 +519,7 @@ const CheckoutPage = () => {
                                             ghế mới.
                                         </p>
                                         <button
-                                            onClick={() => navigate(`/events/${eventId}/seats`)}
+                                            onClick={() => navigate(`/events/${eventId}/seating`)}
                                             className="mt-2 px-4 py-1.5 bg-red-600 text-white text-xs rounded-lg font-bold hover:bg-red-700 transition-colors"
                                         >
                                             Quay lại chọn ghế

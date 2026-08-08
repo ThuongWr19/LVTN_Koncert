@@ -385,7 +385,7 @@ const SeatingChartPage = () => {
         const standingTotal = selectedStandingTickets.reduce((sum, s) => sum + s.price * s.quantity, 0);
 
         navigate(`/checkout`, {
-            state: { eventId: id, selectedSeats, selectedStandingTickets, totalAmount: seatedTotal + standingTotal },
+            state: { eventId: event._id, selectedSeats, selectedStandingTickets, totalAmount: seatedTotal + standingTotal },
         });
     };
 

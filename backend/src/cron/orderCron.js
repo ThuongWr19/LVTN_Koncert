@@ -32,7 +32,10 @@ export const startOrderCronJob = () => {
                     }
 
                     if (seatIdsToRelease.length > 0) {
-                        await Seat.updateMany({ _id: { $in: seatIdsToRelease } }, { $set: { status: "available" } });
+                        await Seat.updateMany(
+                            { _id: { $in: seatIdsToRelease }, lockedByOrder: order._id },
+                            { $set: { status: "available", heldBy: null, lockedByOrder: null } }
+                        );
 
                         if (global.io) {
                             global.io.emit("force_refresh_seats", { eventId: order.eventId });

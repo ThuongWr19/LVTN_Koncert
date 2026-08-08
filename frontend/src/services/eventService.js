@@ -24,6 +24,7 @@ const eventService = {
 	createTicketType: (eventId, data) => axiosInstance.post(`/events/${eventId}/ticket-types`, data),
 	updateTicketType: (eventId, ticketTypeId, data) => axiosInstance.put(`/events/${eventId}/ticket-types/${ticketTypeId}`, data),
 	deleteTicketType: (eventId, ticketTypeId) => axiosInstance.delete(`/events/${eventId}/ticket-types/${ticketTypeId}`),
+	unlockTicketType: (eventId, ticketId) => axiosInstance.put(`/events/${eventId}/ticket-types/${ticketId}/unlock`),
 	mapTicketsToSections: (eventId, mappings) => axiosInstance.post(`/events/${eventId}/seating/mapping`, { mappings }),
 	uploadDescriptionImage: (formData) => axiosInstance.post("/events/upload-image", formData, { headers: { "Content-Type": "multipart/form-data" } }),
 	deleteDraftEvent: (eventId) => axiosInstance.delete(`/events/${eventId}/draft`),

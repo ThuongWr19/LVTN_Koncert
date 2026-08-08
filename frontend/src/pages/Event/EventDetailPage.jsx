@@ -69,7 +69,7 @@ const EventDetailPage = () => {
     }, [id, navigate]);
 
     const handleGoToSeatingChart = () => {
-        navigate(`/events/${event._id}/seating-chart`);
+        navigate(`/events/${event.slug || event._id}/seating`);
     };
 
     const handleReportEvent = async (e) => {
@@ -525,7 +525,7 @@ const EventDetailPage = () => {
                                     value={reportDetails}
                                     onChange={(e) => setReportDetails(e.target.value)}
                                     placeholder="Vui lòng cung cấp thêm thông tin chi tiết để quản trị viên xử lý..."
-                                    className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-red-500 focus:ring-2 focus:ring-red-200 outline-none transition-all min-h-[120px] resize-none"
+                                    className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-red-500 focus:ring-2 focus:ring-red-200 outline-none transition-all min-h-30 resize-none"
                                     required
                                 />
                             </div>

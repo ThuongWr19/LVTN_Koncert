@@ -18,6 +18,7 @@ import orderRoutes from "./modules/orders/order.route.js";
 import paymentRoutes from "./modules/payments/payment.route.js";
 import { getSettings, getCategories, getVenues } from "./modules/admin/admin.controller.js";
 import { checkMaintenanceMode } from "./middleware/middleware.js";
+import morgan from "morgan";
 dotenv.config();
 
 const app = express();
@@ -30,6 +31,12 @@ app.use("/api/payment", paymentRoutes);
 
 app.use(checkMaintenanceMode);
 app.use(express.json());
+
+morgan.token('local-date', function(req, res) {
+    return new Date().toLocaleString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh' }).replace(',', '');
+});
+const customMorganFormat = '[:local-date] :method :url :status :response-time ms - :res[content-length]';
+app.use(morgan(customMorganFormat));
 setupSwagger(app);
 
 app.use("/api/auth", authRoutes);

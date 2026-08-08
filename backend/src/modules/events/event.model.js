@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 const eventSchema = new mongoose.Schema({
     orgId: { type: mongoose.Schema.Types.ObjectId, ref: "Organization", required: true },
     name: { type: String, required: true },
+    slug: { type: String, unique: true, sparse: true },
     description: String,
     categoryId: { type: mongoose.Schema.Types.ObjectId, ref: "Category" },
     venueId: { type: mongoose.Schema.Types.ObjectId, ref: "Venue" },
@@ -41,6 +42,7 @@ const ticketTypeSchema = new mongoose.Schema(
         description: String,
         price: { $type: Number, required: true },
         quantity: { $type: Number, required: true },
+        totalQuantity: { $type: Number },
         type: { $type: String, enum: ["seated", "standing"], default: "standing" },
         minPerOrder: { $type: Number, default: 1 },
         maxPerOrder: { $type: Number },

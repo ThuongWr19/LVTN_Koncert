@@ -116,6 +116,7 @@ export const getPublicEvents = async (req, res) => {
 
         const formattedEvents = events.map((event) => ({
             _id: event._id,
+            slug: event.slug,
             name: event.name,
             imageUrl: event.imageUrl || "default-event.jpg",
             startDate: event.startDate,
@@ -148,16 +149,24 @@ export const getPublicEvents = async (req, res) => {
 export const getEventDetail = async (req, res) => {
     try {
         const { eventId } = req.params;
-        const event = await Event.findById(eventId).populate("venueId").populate("orgId");
+        const isObjectId = mongoose.Types.ObjectId.isValid(eventId);
+        const query = isObjectId ? { _id: eventId } : { slug: eventId };
+
+        const event = await Event.findOne(query).populate("venueId").populate("orgId");
+        if (!event) {
+            return res.status(404).json({ success: false, message: "Sự kiện không tồn tại." });
+        }
+        
+        const actualEventId = event._id.toString();
         
         const eventObj = event.toObject();
         if (!eventObj.useCustomSeating && eventObj.venueId) {
             eventObj.seatingLayout = eventObj.venueId.seatingLayout;
         }
 
-        const ticketTypes = await TicketType.find({ eventId, status: { $ne: "hidden" } });
-        const seatingChart = await SeatingChart.findOne({ eventId });
-        const promos = await PromoCode.find({ eventId });
+        const ticketTypes = await TicketType.find({ eventId: actualEventId, status: "available" });
+        const seatingChart = await SeatingChart.findOne({ eventId: actualEventId });
+        const promos = await PromoCode.find({ eventId: actualEventId });
 
         let sections = [];
         let seats = [];
@@ -187,7 +196,7 @@ export const getEventDetail = async (req, res) => {
                 .filter(Boolean);
         }
 
-        const eventArtists = await EventArtist.find({ eventId }).populate("artistId");
+        const eventArtists = await EventArtist.find({ eventId: actualEventId }).populate("artistId");
         const artists = eventArtists.map((ea) => ea.artistId).filter(Boolean);
 
         return res
@@ -286,6 +295,7 @@ export const getPublicArtistDetail = async (req, res) => {
 
         const formattedEvents = events.map((event) => ({
             _id: event._id,
+            slug: event.slug,
             name: event.name,
             imageUrl: event.imageUrl || "default-event.jpg",
             startDate: event.startDate,
@@ -332,6 +342,7 @@ export const getPublicOrganizerDetail = async (req, res) => {
 
         const formattedEvents = events.map((event) => ({
             _id: event._id,
+            slug: event.slug,
             name: event.name,
             imageUrl: event.imageUrl || "default-event.jpg",
             startDate: event.startDate,
@@ -375,20 +386,29 @@ export const getPublicOrganizers = async (req, res) => {
 export const getEventReviews = async (req, res) => {
     try {
         const { eventId } = req.params;
+        
+        let actualEventId = eventId;
+        const isObjectId = mongoose.Types.ObjectId.isValid(eventId);
+        if (!isObjectId) {
+            const event = await Event.findOne({ slug: eventId }).select("_id");
+            if (!event) return res.status(404).json({ success: false, message: "Sự kiện không tồn tại." });
+            actualEventId = event._id.toString();
+        }
+
         const { page = 1, limit = 10 } = req.query;
         const skip = (parseInt(page) - 1) * parseInt(limit);
         const { Review } = await import("../events/event.model.js");
         
-        const reviews = await Review.find({ eventId })
+        const reviews = await Review.find({ eventId: actualEventId })
             .populate("userId", "full_name avatarUrl")
             .sort({ createdAt: -1 })
             .skip(skip)
             .limit(parseInt(limit));
             
-        const total = await Review.countDocuments({ eventId });
+        const total = await Review.countDocuments({ eventId: actualEventId });
         
         const aggResult = await Review.aggregate([
-            { $match: { eventId: new mongoose.Types.ObjectId(eventId) } },
+            { $match: { eventId: new mongoose.Types.ObjectId(actualEventId) } },
             { $group: { _id: null, avgRating: { $avg: "$rating" }, count: { $sum: 1 } } }
         ]);
         

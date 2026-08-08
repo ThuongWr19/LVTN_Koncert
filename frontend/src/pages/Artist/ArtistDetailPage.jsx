@@ -187,7 +187,7 @@ const ArtistDetailPage = () => {
                                                 <div className={`absolute -left-2.75 top-1 w-5 h-5 rounded-full border-4 border-white shadow-sm ${dotColor}`}></div>
 
                                                 <div
-                                                    onClick={() => navigate(`/events/${event._id}`)}
+                                                    onClick={() => navigate(`/events/${event.slug || event._id}`)}
                                                     className={`flex flex-col sm:flex-row gap-5 bg-white hover:bg-gray-50 transition-all p-4 rounded-2xl border border-gray-100 shadow-sm hover:shadow-md cursor-pointer group ${opacityClass}`}
                                                 >
                                                     <div className="w-full sm:w-56 h-36 rounded-xl overflow-hidden shrink-0 relative bg-gray-900">

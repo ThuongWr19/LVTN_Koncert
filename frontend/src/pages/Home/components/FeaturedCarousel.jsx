@@ -35,7 +35,7 @@ const FeaturedCarousel = ({ events }) => {
                     <div
                         key={event._id}
                         className="w-full min-w-full h-full shrink-0 relative cursor-pointer overflow-hidden"
-                        onClick={() => navigate(`/events/${event._id}`)}
+                        onClick={() => navigate(`/events/${event.slug || event._id}`)}
                     >
                         <div className="absolute inset-0 bg-linear-to-t from-black/85 via-black/30 to-transparent z-10" />
  <img

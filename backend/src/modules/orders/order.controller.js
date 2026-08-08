@@ -549,7 +549,7 @@ export const cancelOrder = async (req, res) => {
 
         if (seatIdsToRelease.length > 0) {
             await Seat.updateMany(
-                { _id: { $in: seatIdsToRelease } },
+                { _id: { $in: seatIdsToRelease }, lockedByOrder: order._id },
                 { $set: { status: "available", heldBy: null, lockedByOrder: null } },
             );
 
