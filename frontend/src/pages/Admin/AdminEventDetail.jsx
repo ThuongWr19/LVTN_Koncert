@@ -635,7 +635,7 @@ export default function AdminEventDetailPage() {
                                                     <div className="text-gray-500 text-xs">{order.userId?.email}</div>
                                                 </td>
                                                 <td className="py-3 px-4 text-sm">{order.ticketCount || 0}</td>
-                                                <td className="py-3 px-4 text-sm font-medium">{formatCurrency(order.finalAmount)}</td>
+                                                <td className="py-3 px-4 text-sm font-medium">{formatCurrency(order.grossAmount || order.finalAmount)}</td>
                                                 <td className="py-3 px-4">
                                                     <span className={`px-2.5 py-1 text-xs font-medium rounded-full 
                                                         ${order.status === 'completed' ? 'bg-green-100 text-green-700' : 

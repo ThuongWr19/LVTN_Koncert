@@ -3,8 +3,10 @@ import { Event } from "../modules/events/event.model.js";
 import { EventCancellationRequest } from "../modules/events/eventCancellationRequest.model.js";
 import { Ticket, TicketTransfer } from "../modules/tickets/ticket.model.js";
 import { User, WalletTransaction } from "../modules/users/user.model.js";
-import { sendEventCancellationStatusEmail, sendRefundNotificationEmail } from "../utils/utils.js";
+import { sendRefundNotificationEmail } from "../utils/utils.js";
 import { Notification } from "../modules/notifications/notification.model.js";
+import { Organization, OrgWalletTransaction } from "../modules/organizers/organizer.model.js";
+import { Order, OrderItem } from "../modules/orders/order.model.js";
 
 class SimpleQueue {
     constructor() {
@@ -41,15 +43,20 @@ class SimpleQueue {
 
             const request = await EventCancellationRequest.findById(requestId);
 
+            // Kiểm tra xem sự kiện đã giải ngân chưa
+            const escrowTx = await OrgWalletTransaction.findOne({ eventId, type: "escrow_release", status: "success" });
+            const isEscrowReleased = !!escrowTx;
+            console.log(`[REFUND JOB] Trạng thái giải ngân Escrow: ${isEscrowReleased}`);
+
             let hasMore = true;
-            const batchSize = 50;
+            const batchSize = 20; // Xử lý theo lô đơn hàng
             let processedCount = 0;
 
             while (hasMore) {
-                const tickets = await Ticket.find({ eventId, status: { $in: ["active", "checked_in"] } })
-                    .limit(batchSize);
+                // Lấy danh sách đơn hàng đã hoàn tất
+                const orders = await Order.find({ eventId, status: "completed" }).limit(batchSize);
 
-                if (tickets.length === 0) {
+                if (orders.length === 0) {
                     hasMore = false;
                     break;
                 }
@@ -58,18 +65,41 @@ class SimpleQueue {
                 session.startTransaction();
 
                 try {
-                    for (const ticket of tickets) {
-                        const refundAmount = ticket.purchasePrice || 0;
+                    for (const order of orders) {
+                        const refundAmount = order.finalAmount || 0;
+                        const incrementAmount = order.isSystemVoucher ? (order.totalAmount || 0) : refundAmount;
 
-                        await Event.findByIdAndUpdate(eventId, { $inc: { escrowBalance: -refundAmount } }, { session });
+                        // 1. Thu hồi từ Escrow hoặc Wallet của BTC
+                        if (isEscrowReleased) {
+                            const netOrganizerAmount = incrementAmount - (order.platformFee || 0);
+                            await Organization.findByIdAndUpdate(
+                                event.orgId,
+                                { $inc: { walletBalance: -netOrganizerAmount } },
+                                { session }
+                            );
 
-                        const user = await User.findByIdAndUpdate(ticket.userId, { $inc: { walletBalance: refundAmount } }, { new: true, session });
+                            await OrgWalletTransaction.insertMany([{
+                                orgId: event.orgId,
+                                eventId: event._id,
+                                amount: -netOrganizerAmount,
+                                type: "refund_event_cancelled",
+                                status: "success",
+                                referenceId: order._id,
+                                description: `Thu hồi tiền đơn hàng ${order._id.toString().substring(0, 8).toUpperCase()} do sự kiện bị hủy`
+                            }], { session });
+                        } else {
+                            await Event.findByIdAndUpdate(eventId, { $inc: { escrowBalance: -incrementAmount } }, { session });
+                        }
 
+                        // 2. Hoàn tiền cho User
+                        const user = await User.findByIdAndUpdate(order.userId, { $inc: { walletBalance: refundAmount } }, { new: true, session });
+
+                        // 3. Thông báo và ghi nhận giao dịch User
                         await Notification.insertMany([{
-                            userId: ticket.userId,
+                            userId: order.userId,
                             title: "Hoàn tiền sự kiện bị hủy",
                             content: `Sự kiện "${event.name}" đã bị hủy. Hệ thống hoàn lại ${new Intl.NumberFormat("vi-VN").format(refundAmount)} VNĐ vào ví của bạn.`,
-                            type: "ticket"
+                            type: "system"
                         }], { session });
 
                         if (user && user.email) {
@@ -77,29 +107,39 @@ class SimpleQueue {
                         }
 
                         await WalletTransaction.insertMany([{
-                            userId: ticket.userId,
+                            userId: order.userId,
                             eventId: eventId,
                             amount: refundAmount,
                             type: "refund_event_cancelled",
                             status: "success",
-                            description: `Hoàn tiền vé ${ticket.ticketCode} do sự kiện bị hủy`
+                            description: `Hoàn tiền đơn hàng ${order._id.toString().substring(0, 8).toUpperCase()} do sự kiện bị hủy`
                         }], { session });
 
-                        ticket.status = "cancelled";
-                        ticket.cancellationReason = "Sự kiện bị hủy";
-                        await ticket.save({ session });
+                        // 4. Hủy vé và TicketTransfer
+                        const orderItems = await OrderItem.find({ orderId: order._id }).session(session);
+                        const orderItemIds = orderItems.map(item => item._id);
+                        const tickets = await Ticket.find({ orderItemId: { $in: orderItemIds }, status: { $in: ["active", "checked_in"] } }).session(session);
+                        for (const ticket of tickets) {
+                            ticket.status = "cancelled";
+                            ticket.cancellationReason = "Sự kiện bị hủy";
+                            await ticket.save({ session });
+                            
+                            await TicketTransfer.updateMany({ ticketId: ticket._id, status: "pending" }, { status: "cancelled" }, { session });
+                        }
 
-                        await TicketTransfer.updateMany({ ticketId: ticket._id, status: "pending" }, { status: "cancelled" }, { session });
+                        // 5. Cập nhật trạng thái Order
+                        order.status = "cancelled";
+                        await order.save({ session });
                     }
 
                     await session.commitTransaction();
                     session.endSession();
-                    processedCount += tickets.length;
-                    console.log(`[REFUND JOB] Đã hoàn tiền ${processedCount} vé...`);
+                    processedCount += orders.length;
+                    console.log(`[REFUND JOB] Đã hoàn tiền ${processedCount} đơn hàng...`);
                 } catch (err) {
                     await session.abortTransaction();
                     session.endSession();
-                    console.error("[REFUND JOB] Lỗi trong lúc hoàn tiền 1 lô vé:", err);
+                    console.error("[REFUND JOB] Lỗi trong lúc hoàn tiền 1 lô đơn hàng:", err);
                     throw err;
                 }
             }
@@ -112,7 +152,7 @@ class SimpleQueue {
                 await request.save();
             }
 
-            console.log(`[REFUND JOB] Đã hoàn thành hoàn tiền cho toàn bộ ${processedCount} vé của sự kiện ${eventId}`);
+            console.log(`[REFUND JOB] Đã hoàn thành hoàn tiền cho toàn bộ ${processedCount} đơn hàng của sự kiện ${eventId}`);
 
         } catch (error) {
             console.error(`[REFUND JOB] Lỗi chí mạng khi hoàn tiền sự kiện ${eventId}:`, error);

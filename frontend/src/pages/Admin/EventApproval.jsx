@@ -189,7 +189,6 @@ const EventApprovalPage = () => {
 								<th className="px-6 py-4 whitespace-nowrap">Sự kiện</th>
 								<th className="px-6 py-4 whitespace-nowrap">Ban tổ chức</th>
 								<th className="px-6 py-4 whitespace-nowrap">Trạng thái</th>
-								<th className="px-6 py-4 text-right whitespace-nowrap">Hành động</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -236,8 +235,6 @@ const EventApprovalPage = () => {
 															? "Bản nháp"
 															: "Đã hủy"}
 										</span>
-									</td>
-									<td className="px-6 py-4">
 									</td>
 								</tr>
 							))}

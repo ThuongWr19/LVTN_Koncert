@@ -128,7 +128,15 @@ export const getEventDetails = async (req, res) => {
             {
                 $group: {
                     _id: null,
-                    totalGross: { $sum: "$finalAmount" },
+                    totalGross: { 
+                        $sum: {
+                            $cond: [
+                                { $eq: ["$isSystemVoucher", true] },
+                                "$totalAmount",
+                                "$finalAmount"
+                            ]
+                        }
+                    },
                     totalPlatformFee: { $sum: "$platformFee" },
                 },
             },
@@ -182,7 +190,15 @@ export const getEventDetails = async (req, res) => {
             {
                 $group: {
                     _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: "Asia/Ho_Chi_Minh" } },
-                    revenue: { $sum: "$finalAmount" },
+                    revenue: { 
+                        $sum: {
+                            $cond: [
+                                { $eq: ["$isSystemVoucher", true] },
+                                "$totalAmount",
+                                "$finalAmount"
+                            ]
+                        }
+                    },
                     orders: { $sum: 1 },
                 },
             },
@@ -692,6 +708,7 @@ export const getEventOrders = async (req, res) => {
         for (const order of orders) {
             const orderItems = await OrderItem.find({ orderId: order._id }).lean();
             order.ticketCount = orderItems.reduce((acc, item) => acc + item.quantity, 0);
+            order.grossAmount = order.isSystemVoucher ? order.totalAmount : order.finalAmount;
         }
 
         const totalOrders = await Order.countDocuments(query);

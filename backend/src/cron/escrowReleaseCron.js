@@ -14,9 +14,8 @@ export const scheduleEscrowRelease = () => {
                 date14DaysAgo.setDate(date14DaysAgo.getDate() - 14);
 
                 const events = await Event.find({
-                    status: { $in: ["completed", "ended", "published"] },
-                    endDate: { $lt: date14DaysAgo },
-                    escrowBalance: { $gt: 0 },
+                    status: { $in: ["ended", "published"] },
+                    endDate: { $lt: date14DaysAgo }
                 });
 
                 for (const event of events) {
@@ -33,17 +32,28 @@ export const scheduleEscrowRelease = () => {
                     session.startTransaction();
 
                     try {
-                        const totalEscrow = event.escrowBalance;
-
-                        // Tính chính xác tổng platform fee từ tất cả đơn hàng completed của sự kiện
                         const { Order } = await import("../modules/orders/order.model.js");
                         const orderAgg = await Order.aggregate([
                             { $match: { eventId: event._id, status: "completed" } },
-                            { $group: { _id: null, totalFee: { $sum: "$platformFee" } } }
+                            { $group: { 
+                                _id: null, 
+                                totalGross: {
+                                    $sum: {
+                                        $cond: [
+                                            { $eq: ["$isSystemVoucher", true] },
+                                            "$totalAmount",
+                                            "$finalAmount"
+                                        ]
+                                    }
+                                },
+                                totalFee: { $sum: "$platformFee" } 
+                            } }
                         ]);
                         
+                        const totalGross = orderAgg[0]?.totalGross || 0;
                         const platformFee = orderAgg[0]?.totalFee || 0;
-                        const netRevenue = totalEscrow - platformFee;
+                        const netRevenue = totalGross - platformFee;
+                        const totalEscrow = event.escrowBalance; // Keep for logging purposes
 
                         event.escrowBalance = 0;
                         event.status = "completed";

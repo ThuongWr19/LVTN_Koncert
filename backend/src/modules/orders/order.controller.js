@@ -347,7 +347,8 @@ export const createOrder = async (req, res) => {
 
             if (eventId) {
                 const { Event } = await import("../events/event.model.js");
-                await Event.findByIdAndUpdate(eventId, { $inc: { escrowBalance: finalAmount } }, { session });
+                const incrementAmount = isSystemVoucher ? computedTotalAmount : finalAmount;
+                await Event.findByIdAndUpdate(eventId, { $inc: { escrowBalance: incrementAmount } }, { session });
             }
         }
 
