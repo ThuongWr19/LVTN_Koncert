@@ -554,7 +554,7 @@ const SeatingChartPage = () => {
                                 const container = e.target.getStage().container();
                                 container.style.cursor = cursor;
                                 if (seatStatus === "available" && !isSelected && !isHeldByMe) {
-                                    const circle = e.target.findOne('Circle');
+                                    const circle = e.currentTarget.findOne('Circle');
                                     if (circle) {
                                         circle.fill("#f3f4f6");
                                         circle.strokeWidth(2);
@@ -566,7 +566,7 @@ const SeatingChartPage = () => {
                                 const container = e.target.getStage().container();
                                 container.style.cursor = "default";
                                 if (seatStatus === "available" && !isSelected && !isHeldByMe) {
-                                    const circle = e.target.findOne('Circle');
+                                    const circle = e.currentTarget.findOne('Circle');
                                     if (circle) {
                                         circle.fill(fill);
                                         circle.strokeWidth(strokeWidth);

@@ -721,3 +721,33 @@ export const sendRefundNotificationEmail = async (email, full_name, eventName, a
 		console.error("Lỗi gửi mail hoàn tiền vé:", error);
 	}
 };
+
+export const sendOrganizerOrderCancelledEmail = async (email, orgName, eventName, orderId, refundAmount, reason) => {
+	try {
+		const formattedAmount = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(refundAmount);
+		const html = `
+			<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
+				<h2 style="color: #ea580c; text-align: center;">KONCERT - THÔNG BÁO HỦY ĐƠN HÀNG</h2>
+				<h3>Xin chào ${orgName},</h3>
+				<p>Hệ thống Koncert thông báo: Đơn hàng <strong style="font-family: monospace;">${orderId}</strong> thuộc sự kiện <strong>${eventName}</strong> của bạn đã bị hủy bởi Ban quản trị hệ thống.</p>
+				<div style="background-color: #fff7ed; padding: 15px; border-radius: 8px; border-left: 4px solid #ea580c; margin: 20px 0;">
+					<p style="margin: 0 0 10px 0;"><strong>Lý do hủy:</strong> ${reason}</p>
+					<p style="margin: 0; color: #ea580c;"><strong>Doanh thu sự kiện bị trừ:</strong> -${formattedAmount} VNĐ</p>
+				</div>
+				<p>Số tiền này đã được hệ thống tự động hoàn trả về ví nội bộ của người mua vé.</p>
+				<p>Nếu bạn có bất kỳ thắc mắc nào về quyết định này, vui lòng liên hệ với bộ phận hỗ trợ của Koncert để được giải đáp.</p>
+				<hr style="margin-top: 30px; border: 0; border-top: 1px solid #eee;" />
+				<p style="color: #666; font-size: 12px; text-align: center;">Koncert - Nền tảng kiến tạo sự kiện trực tuyến</p>
+			</div>
+		`;
+
+		await transporter.sendMail({
+			from: `"Koncert" <${process.env.EMAIL_USER}>`,
+			to: email,
+			subject: `[Koncert] THÔNG BÁO HỦY ĐƠN HÀNG - Sự kiện ${eventName}`,
+			html,
+		});
+	} catch (error) {
+		console.error("Lỗi gửi mail hủy đơn cho BTC:", error);
+	}
+};

@@ -4,6 +4,7 @@ import { Order, ResaleOrder } from "../../orders/order.model.js";
 import { Organization, OrganizerRequest } from "../../organizers/organizer.model.js";
 import { Venue } from "../admin.model.js";
 import { AdvertisementOrder } from "../../organizers/advertisement.model.js";
+import { WithdrawalRequest } from "../../payments/payment.model.js";
 
 // [GET] /api/admin/dashboard/stats - Lấy số liệu thống kê tổng quan
 export const getDashboardStats = async (req, res) => {
@@ -44,8 +45,23 @@ export const getDashboardStats = async (req, res) => {
             {
                 $group: {
                     _id: { year: { $year: "$createdAt" }, month: { $month: "$createdAt" } },
-                    gmv: { $sum: "$finalAmount" },
-                    revenue: { $sum: "$platformFee" },
+                    gmv: { 
+                        $sum: {
+                            $cond: [
+                                { $eq: ["$isSystemVoucher", true] },
+                                "$totalAmount",
+                                "$finalAmount"
+                            ]
+                        }
+                    },
+                    revenue: { 
+                        $sum: {
+                            $subtract: [
+                                "$platformFee",
+                                { $cond: [{ $eq: ["$isSystemVoucher", true] }, "$discountAmount", 0] }
+                            ]
+                        } 
+                    },
                     tickets: { $sum: { $sum: "$orderItems.quantity" } },
                 },
             },
@@ -75,7 +91,26 @@ export const getDashboardStats = async (req, res) => {
 
         const orderAgg = await Order.aggregate([
             { $match: { status: "completed" } },
-            { $group: { _id: null, gmv: { $sum: "$finalAmount" }, fee: { $sum: "$platformFee" } } },
+            { $group: { 
+                _id: null, 
+                gmv: { 
+                    $sum: {
+                        $cond: [
+                            { $eq: ["$isSystemVoucher", true] },
+                            "$totalAmount",
+                            "$finalAmount"
+                        ]
+                    }
+                }, 
+                fee: { 
+                    $sum: {
+                        $subtract: [
+                            "$platformFee",
+                            { $cond: [{ $eq: ["$isSystemVoucher", true] }, "$discountAmount", 0] }
+                        ]
+                    } 
+                } 
+            } },
         ]);
         const resaleAgg = await ResaleOrder.aggregate([
             { $match: { status: "completed" } },
@@ -86,9 +121,16 @@ export const getDashboardStats = async (req, res) => {
             { $group: { _id: null, revenue: { $sum: "$amount" } } },
         ]);
 
+        const withdrawalAgg = await WithdrawalRequest.aggregate([
+            { $match: { status: "approved" } },
+            { $group: { _id: null, totalWithdrawn: { $sum: "$amount" } } }
+        ]);
+
         const totalGmv = (orderAgg[0]?.gmv || 0) + (resaleAgg[0]?.gmv || 0) + (adsAgg[0]?.revenue || 0);
         const totalNetRevenue = (orderAgg[0]?.fee || 0) + (resaleAgg[0]?.fee || 0) + (adsAgg[0]?.revenue || 0);
-        const pendingPayout = ((orderAgg[0]?.gmv || 0) + (resaleAgg[0]?.gmv || 0)) - ((orderAgg[0]?.fee || 0) + (resaleAgg[0]?.fee || 0));
+        
+        const totalWithdrawn = withdrawalAgg[0]?.totalWithdrawn || 0;
+        const pendingPayout = ((orderAgg[0]?.gmv || 0) + (resaleAgg[0]?.gmv || 0)) - ((orderAgg[0]?.fee || 0) + (resaleAgg[0]?.fee || 0)) - totalWithdrawn;
 
         const last6Months = [];
         for (let i = 5; i >= 0; i--) {
@@ -132,7 +174,18 @@ export const getDashboardStats = async (req, res) => {
 
         const topEvents = await Order.aggregate([
             { $match: { status: "completed" } },
-            { $group: { _id: "$eventId", totalRevenue: { $sum: "$finalAmount" } } },
+            { $group: { 
+                _id: "$eventId", 
+                totalRevenue: { 
+                    $sum: {
+                        $cond: [
+                            { $eq: ["$isSystemVoucher", true] },
+                            "$totalAmount",
+                            "$finalAmount"
+                        ]
+                    }
+                } 
+            } },
             { $sort: { totalRevenue: -1 } },
             { $limit: 5 },
             { $lookup: { from: "events", localField: "_id", foreignField: "_id", as: "eventData" } },
@@ -144,7 +197,18 @@ export const getDashboardStats = async (req, res) => {
             { $match: { status: "completed" } },
             { $lookup: { from: "events", localField: "eventId", foreignField: "_id", as: "event" } },
             { $unwind: "$event" },
-            { $group: { _id: "$event.orgId", totalRevenue: { $sum: "$finalAmount" } } },
+            { $group: { 
+                _id: "$event.orgId", 
+                totalRevenue: { 
+                    $sum: {
+                        $cond: [
+                            { $eq: ["$isSystemVoucher", true] },
+                            "$totalAmount",
+                            "$finalAmount"
+                        ]
+                    }
+                } 
+            } },
             { $sort: { totalRevenue: -1 } },
             { $limit: 5 },
             { $lookup: { from: "organizations", localField: "_id", foreignField: "_id", as: "orgData" } },

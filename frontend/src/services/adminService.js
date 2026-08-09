@@ -119,8 +119,13 @@ export const adminService = {
         return response.data;
     },
 
-    toggleEventFeatured: async (eventId, isFeatured) => {
-        const response = await axiosInstance.put(`/admin/events/${eventId}/featured`, { isFeatured });
+    getEventOrders: async (eventId, params = {}) => {
+        const response = await axiosInstance.get(`/admin/events/${eventId}/orders`, { params });
+        return response.data;
+    },
+
+    cancelOrder: async (eventId, orderId, reason) => {
+        const response = await axiosInstance.post(`/admin/events/${eventId}/orders/${orderId}/cancel`, { reason });
         return response.data;
     },
 

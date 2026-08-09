@@ -1,11 +1,14 @@
 import mongoose from "mongoose";
 import { Event, EventArtist, TicketType, SeatingChart } from "../../events/event.model.js";
 import { FollowArtist } from "../../artists/artist.model.js";
-import { User } from "../../users/user.model.js";
+import { User, WalletTransaction } from "../../users/user.model.js";
+import { Organization } from "../../organizers/organizer.model.js";
 import { Order } from "../../orders/order.model.js";
+import { OrderItem } from "../../orders/orderItem.model.js";
+import { Dispute } from "../../disputes/dispute.model.js";
 import { AuditLog } from "../admin.model.js";
 import { createNotification } from "../../notifications/notification.controller.js";
-import { Ticket } from "../../tickets/ticket.model.js";
+import { Ticket, TicketTransfer } from "../../tickets/ticket.model.js";
 import { refundQueue } from "../../../jobs/refundJob.js";
 import { EventCancellationRequest } from "../../events/eventCancellationRequest.model.js";
 import { Notification } from "../../notifications/notification.model.js";
@@ -13,21 +16,42 @@ import {
     sendFollowerNewEventEmail, 
     sendEventApprovalStatusEmail, 
     sendEventLockStatusEmail, 
-    sendEventCancellationStatusEmail 
+    sendEventCancellationStatusEmail,
+    sendRefundNotificationEmail,
+    sendOrganizerOrderCancelledEmail
 } from "../../../utils/utils.js";
 
 // [GET] /api/admin/events
 export const getAllEvents = async (req, res) => {
     try {
-        const { status, orgId, page = 1, limit = 10 } = req.query;
+        const { search, status, timeFilter, page = 1, limit = 10 } = req.query;
 
         const parsedPage = parseInt(page);
         const parsedLimit = parseInt(limit);
         const skip = (parsedPage - 1) * parsedLimit;
 
-        const query = {};
-        if (status) query.status = status;
-        if (orgId) query.orgId = orgId;
+        const query = { status: { $ne: "draft" } };
+        
+        if (search) {
+            query.name = { $regex: search, $options: "i" };
+        }
+        
+        if (status && status.toLowerCase() !== "all") {
+            query.status = status.toLowerCase();
+        }
+
+        if (timeFilter && timeFilter !== "all") {
+            const now = new Date();
+            if (timeFilter === "this_month") {
+                const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+                const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+                query.startDate = { $gte: firstDay, $lte: lastDay };
+            } else if (timeFilter === "upcoming") {
+                query.startDate = { $gt: now };
+            } else if (timeFilter === "past") {
+                query.endDate = { $lt: now };
+            }
+        }
 
         const events = await Event.find(query)
             .populate("orgId", "name logoUrl")
@@ -36,6 +60,30 @@ export const getAllEvents = async (req, res) => {
             .skip(skip)
             .limit(parsedLimit);
 
+        const statsRaw = await Event.aggregate([
+            { $match: { status: { $ne: "draft" } } },
+            { $group: { _id: "$status", count: { $sum: 1 } } }
+        ]);
+
+        const stats = {
+            total: 0,
+            published: 0,
+            pending: 0,
+            locked: 0,
+            cancelled: 0,
+            cancelled_pending_refund: 0,
+            completed: 0,
+            pending_cancellation: 0,
+            draft: 0
+        };
+
+        statsRaw.forEach((s) => {
+            if (s._id) {
+                stats[s._id] = s.count;
+                stats.total += s.count;
+            }
+        });
+
         const totalEvents = await Event.countDocuments(query);
 
         return res
@@ -43,6 +91,7 @@ export const getAllEvents = async (req, res) => {
             .json({
                 success: true,
                 data: {
+                    stats,
                     events,
                     pagination: {
                         total: totalEvents,
@@ -57,8 +106,7 @@ export const getAllEvents = async (req, res) => {
     }
 };
 
-// ================= EVENT DETAILS & CANCELLATION =================
-// ================= EVENT DETAILS & CANCELLATION =================
+
 export const getEventDetails = async (req, res) => {
     try {
         const { eventId } = req.params;
@@ -66,6 +114,7 @@ export const getEventDetails = async (req, res) => {
         const event = await Event.findById(eventId)
             .populate("orgId", "name logoUrl email phone")
             .populate("createdBy", "full_name email phone")
+            .populate("venueId", "name address")
             .lean();
 
         if (!event) {
@@ -89,7 +138,7 @@ export const getEventDetails = async (req, res) => {
         const platformFee = orderStats[0]?.totalPlatformFee || 0;
         const netRevenue = grossRevenue - platformFee;
 
-        const totalTicketsIssued = ticketTypes.reduce((acc, t) => acc + (t.quantity || 0), 0);
+        const totalTicketsIssued = ticketTypes.reduce((acc, t) => acc + (t.totalQuantity || 0), 0);
 
         const ticketStatsRaw = await Ticket.aggregate([
             { $match: { eventId: new mongoose.Types.ObjectId(eventId), status: { $in: ["active", "checked_in"] } } },
@@ -121,27 +170,33 @@ export const getEventDetails = async (req, res) => {
 
         const thirtyDaysAgo = new Date();
         thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-        const salesData = await Order.aggregate([
+
+        const salesByDayRaw = await Order.aggregate([
             {
                 $match: {
                     eventId: new mongoose.Types.ObjectId(eventId),
                     status: "completed",
-                    createdAt: { $gte: thirtyDaysAgo }
-                }
+                    createdAt: { $gte: thirtyDaysAgo },
+                },
             },
             {
                 $group: {
                     _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: "Asia/Ho_Chi_Minh" } },
-                    revenue: { $sum: "$finalAmount" }
-                }
+                    revenue: { $sum: "$finalAmount" },
+                    orders: { $sum: 1 },
+                },
             },
-            { $sort: { _id: 1 } }
+            { $sort: { _id: 1 } },
         ]);
 
-        const salesVelocity = salesData.map(d => ({
-            date: d._id,
-            revenue: d.revenue
-        }));
+        const salesVelocity = [];
+        for (let i = 29; i >= 0; i--) {
+            const d = new Date();
+            d.setDate(d.getDate() - i);
+            const dateStr = d.toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
+            const stat = salesByDayRaw.find((r) => r._id === dateStr);
+            salesVelocity.push({ date: dateStr, revenue: stat ? stat.revenue : 0, orders: stat ? stat.orders : 0 });
+        }
 
         const metrics = {
             grossRevenue,
@@ -153,75 +208,83 @@ export const getEventDetails = async (req, res) => {
             ticketTypesWithStats
         };
 
-        return res.status(200).json({ success: true, data: { event, metrics, salesVelocity } });
-    } catch (error) {
-        return res.status(500).json({ success: false, message: "Lỗi hệ thống", error: error.message });
-    }
-};
+        const eventArtists = await EventArtist.find({ eventId: event._id }).populate("artistId", "name avatar");
+        event.artists = eventArtists.map((ea) => ea.artistId);
 
-export const getEventOrders = async (req, res) => {
-    try {
-        const { eventId } = req.params;
-        const { page = 1, limit = 10, search, status } = req.query;
-
-        const parsedPage = parseInt(page);
-        const parsedLimit = parseInt(limit);
-        const skip = (parsedPage - 1) * parsedLimit;
-
-        let query = { eventId: new mongoose.Types.ObjectId(eventId) };
-        if (status && status !== "All") query.status = status;
-
-        if (search) {
-            query.orderCode = { $regex: search, $options: "i" };
-        }
-
-        const orders = await Order.find(query)
+        const openDisputes = await Dispute.find({ eventId: event._id, status: "open" })
             .populate("userId", "full_name email")
-            .sort({ createdAt: -1 })
-            .skip(skip)
-            .limit(parsedLimit);
+            .lean();
 
-        const totalOrders = await Order.countDocuments(query);
-
-        return res.status(200).json({
-            success: true,
-            data: {
-                orders,
-                pagination: {
-                    total: totalOrders,
-                    page: parsedPage,
-                    limit: parsedLimit,
-                    totalPages: Math.ceil(totalOrders / parsedLimit),
-                },
-            },
-        });
+        return res.status(200).json({ success: true, data: { event, metrics, salesVelocity, openDisputes } });
     } catch (error) {
         return res.status(500).json({ success: false, message: "Lỗi hệ thống", error: error.message });
     }
 };
+
+
 
 export const forceCancelEvent = async (req, res) => {
+    const session = await mongoose.startSession();
+    session.startTransaction();
     try {
         const { eventId } = req.params;
         const { reason } = req.body;
 
-        const event = await Event.findById(eventId);
-        if (!event) return res.status(404).json({ success: false, message: "Sự kiện không tồn tại" });
-
-        event.status = "cancelled_pending_refund";
-        await event.save();
-
-        if (refundQueue) {
-            refundQueue.add({ eventId, reason, adminId: req.user.userId });
+        if (!reason || reason.trim() === "") {
+            return res.status(400).json({ success: false, message: "Vui lòng nhập lý do hủy khẩn cấp." });
         }
 
-        return res.status(200).json({ success: true, message: "Đã hủy sự kiện khẩn cấp" });
+        const event = await Event.findById(eventId).populate("createdBy").session(session);
+        if (!event) {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(404).json({ success: false, message: "Sự kiện không tồn tại" });
+        }
+
+        const oldStatus = event.status;
+        event.status = "cancelled_pending_refund";
+        await event.save({ session });
+
+        await AuditLog.insertMany(
+            [
+                {
+                    actor_id: req.user.userId,
+                    action: "force_cancel_event",
+                    target_type: "Event",
+                    target_id: event._id,
+                    reason,
+                    severity: "critical",
+                    details: { old_status: oldStatus, target_status: "cancelled_pending_refund", reason },
+                },
+            ],
+            { session },
+        );
+
+        if (refundQueue) {
+            refundQueue.add("refundEvent", { eventId });
+        }
+
+        await session.commitTransaction();
+        session.endSession();
+
+        if (event.createdBy?.email) {
+            sendEventCancellationStatusEmail(
+                event.createdBy.email,
+                event.createdBy.full_name,
+                event.name,
+                false,
+                reason,
+            );
+        }
+
+        return res.status(200).json({ success: true, message: "Đã hủy sự kiện khẩn cấp và đưa vào tiến trình hoàn tiền" });
     } catch (error) {
+        if (session.inTransaction()) await session.abortTransaction();
+        session.endSession();
         return res.status(500).json({ success: false, message: "Lỗi hệ thống", error: error.message });
     }
 };
 
-// [POST] /api/admin/events/:eventId/approve
 // [POST] /api/admin/events/:eventId/approve
 export const approveEvent = async (req, res) => {
     const { eventId } = req.params;
@@ -363,7 +426,6 @@ export const approveEvent = async (req, res) => {
 };
 
 // [PUT] /api/admin/events/:eventId/lock
-// [PUT] /api/admin/events/:eventId/lock
 export const toggleLockEvent = async (req, res) => {
     const { eventId } = req.params;
     const { lock, reason } = req.body;
@@ -443,7 +505,6 @@ export const toggleLockEvent = async (req, res) => {
     }
 };
 
-// [POST] /api/admin/events/:eventId/cancellation/approve
 // [POST] /api/admin/events/:eventId/cancellation/approve
 export const approveEventCancellation = async (req, res) => {
     try {
@@ -587,3 +648,210 @@ export const getEventCancellationRequests = async (req, res) => {
     }
 };
 
+
+// [GET] /api/admin/events/:eventId/orders
+export const getEventOrders = async (req, res) => {
+    try {
+        const { eventId } = req.params;
+        const { page = 1, limit = 10, search, status } = req.query;
+
+        const query = { eventId: new mongoose.Types.ObjectId(eventId) };
+        
+        if (status && status !== "all") {
+            query.status = status;
+        }
+
+        if (search) {
+            const users = await User.find({
+                $or: [
+                    { email: { $regex: search, $options: "i" } },
+                    { full_name: { $regex: search, $options: "i" } }
+                ]
+            }).select("_id").lean();
+            const userIds = users.map(u => u._id);
+
+            query.$or = [
+                { paymentCode: { $regex: search, $options: "i" } },
+                { userId: { $in: userIds } }
+            ];
+
+            if (mongoose.Types.ObjectId.isValid(search)) {
+                query.$or.push({ _id: search });
+            }
+        }
+
+        const skip = (parseInt(page) - 1) * parseInt(limit);
+
+        const orders = await Order.find(query)
+            .populate("userId", "full_name email phone")
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(parseInt(limit))
+            .lean();
+
+        for (const order of orders) {
+            const orderItems = await OrderItem.find({ orderId: order._id }).lean();
+            order.ticketCount = orderItems.reduce((acc, item) => acc + item.quantity, 0);
+        }
+
+        const totalOrders = await Order.countDocuments(query);
+
+        return res.status(200).json({
+            success: true,
+            data: {
+                orders,
+                totalOrders,
+                totalPages: Math.ceil(totalOrders / parseInt(limit)),
+                currentPage: parseInt(page)
+            }
+        });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi hệ thống", error: error.message });
+    }
+};
+
+// [POST] /api/admin/events/:eventId/orders/:orderId/cancel
+export const cancelAndRefundOrder = async (req, res) => {
+    const session = await mongoose.startSession();
+    session.startTransaction();
+    try {
+        const { eventId, orderId } = req.params;
+        const { reason } = req.body;
+
+        if (!reason || reason.trim() === "") {
+            return res.status(400).json({ success: false, message: "Vui lòng nhập lý do hủy đơn hàng." });
+        }
+
+        const order = await Order.findOne({ _id: orderId, eventId }).session(session);
+        if (!order) {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(404).json({ success: false, message: "Đơn hàng không tồn tại." });
+        }
+
+        if (order.status !== "completed") {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(400).json({ success: false, message: "Chỉ có thể hủy đơn hàng đã hoàn tất (completed)." });
+        }
+
+        const event = await Event.findById(eventId).session(session);
+        if (!event) {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(404).json({ success: false, message: "Sự kiện không tồn tại." });
+        }
+        
+        const user = await User.findById(order.userId).session(session);
+
+        const refundAmount = order.finalAmount || 0;
+
+        // 1. Trừ tiền sự kiện hoặc ví BTC
+        const isEscrowReleased = event.status === "completed";
+        const incrementAmount = order.isSystemVoucher ? (order.totalAmount || 0) : refundAmount;
+
+        if (isEscrowReleased) {
+            const netOrganizerAmount = incrementAmount - (order.platformFee || 0);
+            const { Organization, OrgWalletTransaction } = await import("../../organizers/organizer.model.js");
+            
+            await Organization.findByIdAndUpdate(
+                event.orgId,
+                { $inc: { walletBalance: -netOrganizerAmount } },
+                { session }
+            );
+
+            await OrgWalletTransaction.insertMany([{
+                orgId: event.orgId,
+                eventId: event._id,
+                amount: -netOrganizerAmount,
+                type: "refund_event_cancelled",
+                status: "success",
+                referenceId: order._id,
+                description: `Hoàn tiền đơn hàng ${order._id.toString().substring(0, 8).toUpperCase()} do Admin hủy`
+            }], { session });
+        } else {
+            await Event.findByIdAndUpdate(eventId, { $inc: { escrowBalance: -incrementAmount } }, { session });
+        }
+
+        // 2. Cộng tiền người dùng
+        await User.findByIdAndUpdate(order.userId, { $inc: { walletBalance: refundAmount } }, { session });
+
+        // 3. Ghi nhận giao dịch ví
+        await WalletTransaction.insertMany([{
+            userId: order.userId,
+            eventId: eventId,
+            amount: refundAmount,
+            type: "refund_event_cancelled",
+            status: "success",
+            description: `Hoàn tiền đơn hàng ${order._id.toString().substring(0, 8).toUpperCase()} do Admin hủy. Lý do: ${reason}`
+        }], { session });
+
+        // 4. Đổi trạng thái vé
+        const orderItems = await OrderItem.find({ orderId: order._id }).session(session);
+        const orderItemIds = orderItems.map(item => item._id);
+        const tickets = await Ticket.find({ orderItemId: { $in: orderItemIds }, status: { $in: ["active", "checked_in"] } }).session(session);
+        for (const ticket of tickets) {
+            ticket.status = "cancelled";
+            ticket.cancellationReason = `Admin hủy đơn: ${reason}`;
+            await ticket.save({ session });
+            
+            // Xóa các TicketTransfer đang pending
+            await TicketTransfer.updateMany({ ticketId: ticket._id, status: "pending" }, { status: "cancelled" }, { session });
+        }
+
+        // 5. Đổi trạng thái đơn hàng
+        order.status = "cancelled";
+        await order.save({ session });
+
+        // 6. Thông báo
+        const notifications = [
+            {
+                userId: order.userId,
+                title: "Hoàn tiền đơn hàng",
+                content: `Đơn hàng mua vé sự kiện "${event.name}" của bạn đã bị hủy bởi Quản trị viên. Lý do: ${reason}. Hệ thống hoàn lại ${new Intl.NumberFormat("vi-VN").format(refundAmount)} VNĐ vào ví của bạn.`,
+                type: "system"
+            }
+        ];
+
+        const organizer = await Organization.findById(event.orgId).session(session);
+        if (organizer) {
+            notifications.push({
+                userId: event.createdBy,
+                title: "Đơn hàng bị quản trị viên hủy",
+                content: `Đơn hàng ${order._id.toString().substring(0, 8).toUpperCase()} thuộc sự kiện "${event.name}" đã bị hủy bởi hệ thống. Lý do: ${reason}. Doanh thu sự kiện đã bị trừ ${new Intl.NumberFormat("vi-VN").format(refundAmount)} VNĐ.`,
+                type: "system"
+            });
+        }
+
+        await Notification.insertMany(notifications, { session });
+
+        if (user && user.email) {
+            sendRefundNotificationEmail(user.email, user.full_name, event.name, refundAmount).catch(e => console.error("Lỗi gửi email hoàn tiền:", e));
+        }
+
+        if (organizer && organizer.email) {
+            sendOrganizerOrderCancelledEmail(organizer.email, organizer.name, event.name, order._id.toString(), refundAmount, reason).catch(e => console.error("Lỗi gửi email cho BTC:", e));
+        }
+
+        // 7. Audit Log
+        await AuditLog.insertMany([{
+            actor_id: req.user.userId,
+            action: "force_cancel_order",
+            target_type: "Order",
+            target_id: order._id,
+            reason: reason,
+            severity: "warning",
+            details: { refund_amount: refundAmount, ticket_count: tickets.length }
+        }], { session });
+
+        await session.commitTransaction();
+        session.endSession();
+
+        return res.status(200).json({ success: true, message: "Đã hủy đơn hàng và hoàn tiền vào ví nội bộ thành công." });
+    } catch (error) {
+        console.error("LỖI HỦY ĐƠN: ", error);
+        if (session.inTransaction()) await session.abortTransaction();
+        session.endSession();
+        return res.status(500).json({ success: false, message: "Lỗi hệ thống khi hủy đơn", error: error.message, stack: error.stack });
+    }
+};

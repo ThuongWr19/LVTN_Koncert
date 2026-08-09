@@ -24,6 +24,8 @@ const orderSchema = new mongoose.Schema(
         paymentMethod: { type: String, enum: ["sepay", "wallet"], required: true },
         paymentCode: { type: String, unique: true, sparse: true },
         promoId: { type: mongoose.Schema.Types.ObjectId, ref: "PromoCode" },
+        systemVoucherId: { type: mongoose.Schema.Types.ObjectId, ref: "SystemVoucher" },
+        isSystemVoucher: { type: Boolean, default: false },
     },
     { timestamps: true },
 );

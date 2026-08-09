@@ -2,6 +2,7 @@ import { Event, TicketType, SeatingChart, PromoCode, GuestList, EventArtist } fr
 import { TempAsset } from "./tempAsset.model.js";
 import { Ticket } from "../tickets/ticket.model.js";
 import { Order } from "../orders/order.model.js";
+import { SystemVoucher } from "../vouchers/voucher.model.js";
 import { EventAssignment, Section, Row, Seat } from "./event.model.js";
 import { AuditLog, Venue, SystemSetting } from "../admin/admin.model.js";
 import { Artist } from "../artists/artist.model.js";
@@ -537,8 +538,18 @@ export const getPublicPromoCodes = async (req, res) => {
             validUntil: { $gt: new Date() },
         })
             .select("-usedBy")
-            .sort({ createdAt: -1 });
-        return res.status(200).json({ success: true, data: { promos } });
+            .sort({ createdAt: -1 })
+            .lean();
+
+        const systemPromos = await SystemVoucher.find({
+            target: "user",
+            status: "active",
+            validUntil: { $gt: new Date() },
+        }).lean();
+
+        const allPromos = [...promos, ...systemPromos];
+
+        return res.status(200).json({ success: true, data: { promos: allPromos } });
     } catch (error) {
         return res.status(500).json({ success: false, message: "Lỗi lấy mã giảm giá", error: error.message });
     }
@@ -608,10 +619,17 @@ export const validatePromoCode = async (req, res) => {
             actualEventId = event._id;
         }
 
-        const promo = await PromoCode.findOne({ code: code.trim().toUpperCase(), eventId: actualEventId });
+        let promo = await PromoCode.findOne({ code: code.trim().toUpperCase(), eventId: actualEventId });
+        let isSystemVoucher = false;
+
+        if (!promo) {
+            promo = await SystemVoucher.findOne({ code: code.trim().toUpperCase(), target: "user" });
+            if (promo) isSystemVoucher = true;
+        }
 
         if (!promo) return res.status(404).json({ success: false, message: "Mã giảm giá không tồn tại." });
-        if (!promo.isActive) return res.status(400).json({ success: false, message: "Mã giảm giá đã bị khoá." });
+        if (isSystemVoucher && promo.status !== "active") return res.status(400).json({ success: false, message: "Mã giảm giá hệ thống đã bị khoá." });
+        if (!isSystemVoucher && !promo.isActive) return res.status(400).json({ success: false, message: "Mã giảm giá đã bị khoá." });
 
         const now = new Date();
         if (now < new Date(promo.validFrom))
@@ -619,8 +637,10 @@ export const validatePromoCode = async (req, res) => {
         if (now > new Date(promo.validUntil))
             return res.status(400).json({ success: false, message: "Mã giảm giá đã hết hạn." });
 
-        if (promo.usedCount >= promo.maxUses)
+        if (!isSystemVoucher && promo.usedCount >= promo.maxUses)
             return res.status(400).json({ success: false, message: "Mã giảm giá đã hết lượt sử dụng." });
+        if (isSystemVoucher && promo.usageLimit > 0 && promo.usedCount >= promo.usageLimit)
+            return res.status(400).json({ success: false, message: "Mã giảm giá hệ thống đã hết lượt sử dụng." });
 
         if (orderValue !== undefined && orderValue < promo.minOrderValue) {
             return res
@@ -634,14 +654,14 @@ export const validatePromoCode = async (req, res) => {
                 .json({ success: false, message: `Cần mua ít nhất ${promo.minTicketQuantity} vé để áp dụng mã này.` });
         }
 
-        if (userId) {
+        if (userId && !isSystemVoucher) {
             const userUsage = promo.usedBy.filter((u) => u.userId.toString() === userId.toString());
             if (userUsage.length >= promo.maxUsesPerUser) {
                 return res.status(400).json({ success: false, message: "Bạn đã hết lượt sử dụng mã này." });
             }
         }
 
-        if (promo.applicableTicketTypes && promo.applicableTicketTypes.length > 0) {
+        if (!isSystemVoucher && promo.applicableTicketTypes && promo.applicableTicketTypes.length > 0) {
             if (!ticketTypes || ticketTypes.length === 0) {
                 return res.status(400).json({ success: false, message: "Không tìm thấy loại vé để áp dụng mã." });
             }
@@ -828,7 +848,15 @@ export const getEventDashboard = async (req, res) => {
             {
                 $group: {
                     _id: null,
-                    totalGross: { $sum: "$finalAmount" },
+                    totalGross: { 
+                        $sum: {
+                            $cond: [
+                                { $eq: ["$isSystemVoucher", true] },
+                                "$totalAmount",
+                                "$finalAmount"
+                            ]
+                        }
+                    },
                     totalPlatformFee: { $sum: "$platformFee" },
                     totalOrders: { $sum: 1 },
                 },
@@ -876,7 +904,15 @@ export const getEventDashboard = async (req, res) => {
             {
                 $group: {
                     _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: "Asia/Ho_Chi_Minh" } },
-                    revenue: { $sum: "$finalAmount" },
+                    revenue: { 
+                        $sum: {
+                            $cond: [
+                                { $eq: ["$isSystemVoucher", true] },
+                                "$totalAmount",
+                                "$finalAmount"
+                            ]
+                        }
+                    },
                     orders: { $sum: 1 },
                 },
             },
@@ -892,10 +928,16 @@ export const getEventDashboard = async (req, res) => {
             salesVelocity.push({ date: dateStr, revenue: stat ? stat.revenue : 0, orders: stat ? stat.orders : 0 });
         }
 
-        const recentOrders = await Order.find({ eventId, status: "completed" })
+        const recentOrdersRaw = await Order.find({ eventId, status: "completed" })
             .populate("userId", "full_name email")
             .sort({ createdAt: -1 })
-            .limit(5);
+            .limit(5)
+            .lean();
+
+        const recentOrders = recentOrdersRaw.map(o => ({
+            ...o,
+            grossAmount: o.isSystemVoucher ? o.totalAmount : o.finalAmount
+        }));
 
         return res
             .status(200)

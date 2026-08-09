@@ -13,14 +13,13 @@ const EventApprovalPage = () => {
     const [activeMainTab, setActiveMainTab] = useState(mainTab);
     const navigate = useNavigate();
 
-    const [currentPage, setCurrentPage] = useState(1);
-    const ITEMS_PER_PAGE = 10;
-
 	const {
         events,
 		filteredEvents,
 		statusFilter,
 		setStatusFilter,
+		timeFilter,
+		setTimeFilter,
 		searchTerm,
 		setSearchTerm,
 		error,
@@ -42,7 +41,6 @@ const EventApprovalPage = () => {
 		handleSuspendClick,
 		confirmSuspend,
 		handleUnlock,
-		handleToggleFeatured,
         actionLoading,
         cancellationModalOpen,
         setCancellationModalOpen,
@@ -50,15 +48,17 @@ const EventApprovalPage = () => {
         fetchCancellationRequest,
         handleApproveCancellation,
         confirmRejectCancellation,
+        page,
+        setPage,
+        totalPages,
+        totalEvents,
+        stats
 	} = useEventApproval(defaultTab);
 
-    useEffect(() => {
-        setCurrentPage(1);
-    }, [searchTerm, statusFilter]);
 
-    const totalPages = Math.ceil(filteredEvents.length / ITEMS_PER_PAGE);
-    const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
-    const paginatedEvents = filteredEvents.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+    // Bỏ tự filter và paginate ở client vì backend đã xử lý
+    const startIndex = (page - 1) * 10;
+    const paginatedEvents = filteredEvents;
 
 	return (
 		<div className="space-y-6">
@@ -71,37 +71,37 @@ const EventApprovalPage = () => {
                 <div onClick={() => setStatusFilter('All')} className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md hover:border-[#1F7A54] transition-all cursor-pointer">
                     <div>
                         <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Tổng sự kiện</p>
-                        <h3 className="text-2xl font-black text-gray-800 mt-1">{events.length}</h3>
+                        <h3 className="text-2xl font-black text-gray-800 mt-1">{stats.total}</h3>
                     </div>
                 </div>
                 <div onClick={() => setStatusFilter('published')} className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md hover:border-[#1F7A54] transition-all cursor-pointer">
                     <div>
                         <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Đang diễn ra</p>
-                        <h3 className="text-2xl font-black text-gray-800 mt-1">{events.filter(e => e.status === 'published').length}</h3>
+                        <h3 className="text-2xl font-black text-gray-800 mt-1">{stats.published}</h3>
                     </div>
                 </div>
                 <div onClick={() => setStatusFilter('pending')} className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md hover:border-[#1F7A54] transition-all cursor-pointer">
                     <div>
                         <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Chờ duyệt</p>
-                        <h3 className="text-2xl font-black text-gray-800 mt-1">{events.filter(e => e.status === 'pending').length}</h3>
+                        <h3 className="text-2xl font-black text-gray-800 mt-1">{stats.pending}</h3>
                     </div>
                 </div>
                 <div onClick={() => setStatusFilter('pending_cancellation')} className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md hover:border-[#1F7A54] transition-all cursor-pointer">
                     <div>
                         <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Chờ hủy</p>
-                        <h3 className="text-2xl font-black text-gray-800 mt-1">{events.filter(e => e.status === 'pending_cancellation').length}</h3>
+                        <h3 className="text-2xl font-black text-gray-800 mt-1">{stats.pending_cancellation}</h3>
                     </div>
                 </div>
                 <div onClick={() => setStatusFilter('cancelled')} className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md hover:border-[#1F7A54] transition-all cursor-pointer">
                     <div>
                         <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Đã hủy</p>
-                        <h3 className="text-2xl font-black text-gray-800 mt-1">{events.filter(e => e.status === 'cancelled').length}</h3>
+                        <h3 className="text-2xl font-black text-gray-800 mt-1">{stats.cancelled}</h3>
                     </div>
                 </div>
                 <div onClick={() => setStatusFilter('locked')} className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md hover:border-[#1F7A54] transition-all cursor-pointer">
                     <div>
                         <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Bị khóa</p>
-                        <h3 className="text-2xl font-black text-gray-800 mt-1">{events.filter(e => e.status === 'locked').length}</h3>
+                        <h3 className="text-2xl font-black text-gray-800 mt-1">{stats.locked}</h3>
                     </div>
                 </div>
             </div>
@@ -119,8 +119,20 @@ const EventApprovalPage = () => {
 						onChange={(e) => setSearchTerm(e.target.value)}
 					/>
 				</div>
+                <div className="w-full md:w-48">
+                    <select
+                        value={timeFilter}
+                        onChange={(e) => setTimeFilter(e.target.value)}
+                        className="w-full px-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1F7A54]/20 focus:border-[#1F7A54] transition-all shadow-sm"
+                    >
+                        <option value="">Tất cả thời gian</option>
+                        <option value="this_month">Trong tháng này</option>
+                        <option value="upcoming">Sắp diễn ra</option>
+                        <option value="past">Đã kết thúc</option>
+                    </select>
+                </div>
 				<div className="flex flex-wrap gap-2 bg-gray-100 p-1 rounded-lg">
-					{["All", "pending", "pending_cancellation", "published", "locked", "cancelled", "draft"].map((status) => (
+					{["All", "pending", "pending_cancellation", "published", "locked", "cancelled"].map((status) => (
 						<button
 							key={status}
 							onClick={() => setStatusFilter(status)}
@@ -248,13 +260,13 @@ const EventApprovalPage = () => {
 				{filteredEvents.length > 0 && (
 					<div className="flex items-center justify-between px-6 py-4 border-t border-gray-100 bg-white">
 						<span className="text-sm text-gray-500">
-							Hiển thị <span className="font-bold text-gray-900">{startIndex + 1}</span> - <span className="font-bold text-gray-900">{Math.min(startIndex + ITEMS_PER_PAGE, filteredEvents.length)}</span> trong <span className="font-bold text-gray-900">{filteredEvents.length}</span> sự kiện
+							Hiển thị <span className="font-bold text-gray-900">{startIndex + 1}</span> - <span className="font-bold text-gray-900">{Math.min(startIndex + 10, totalEvents)}</span> trong <span className="font-bold text-gray-900">{totalEvents}</span> sự kiện
 						</span>
 						
 						<div className="flex items-center gap-2">
 							<button
-								onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-								disabled={currentPage === 1}
+								onClick={() => setPage(prev => Math.max(prev - 1, 1))}
+								disabled={page === 1}
 								className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
 							>
 								<ChevronLeft className="w-4 h-4" />
@@ -264,8 +276,8 @@ const EventApprovalPage = () => {
 								{Array.from({ length: totalPages }).map((_, idx) => (
 									<button
 										key={idx}
-										onClick={() => setCurrentPage(idx + 1)}
-										className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${currentPage === idx + 1 ? "bg-[#1F7A54] text-white" : "text-gray-600 hover:bg-gray-100"}`}
+										onClick={() => setPage(idx + 1)}
+										className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${page === idx + 1 ? "bg-[#1F7A54] text-white" : "text-gray-600 hover:bg-gray-100"}`}
 									>
 										{idx + 1}
 									</button>
@@ -273,8 +285,8 @@ const EventApprovalPage = () => {
 							</div>
 
 							<button
-								onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-								disabled={currentPage === totalPages}
+								onClick={() => setPage(prev => Math.min(prev + 1, totalPages))}
+								disabled={page === totalPages}
 								className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
 							>
 								<ChevronRight className="w-4 h-4" />

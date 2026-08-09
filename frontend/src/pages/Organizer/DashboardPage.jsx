@@ -347,7 +347,7 @@ export default function DashboardPage() {
                                                 {order.eventId?.name}
                                             </td>
                                             <td className="px-5 py-3 text-right font-medium text-gray-900">
-                                                {formatCurrency(order.finalAmount)}
+                                                {formatCurrency(order.grossAmount)}
                                             </td>
                                         </tr>
                                     ))

@@ -4,6 +4,7 @@ import { OrderItem } from "./orderItem.model.js";
 import { TicketType, Event, PromoCode } from "../events/event.model.js";
 import { User } from "../users/user.model.js";
 import { PlatformFee } from "../admin/admin.model.js";
+import { SystemVoucher } from "../vouchers/voucher.model.js";
 
 // [POST] /api/orders/create
 export const createOrder = async (req, res) => {
@@ -139,16 +140,28 @@ export const createOrder = async (req, res) => {
 
         let discountAmount = 0;
         let appliedPromo = null;
+        let isSystemVoucher = false;
         let totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
 
         if (promoCode) {
             appliedPromo = await PromoCode.findOne({ code: promoCode.trim().toUpperCase(), eventId }).session(session);
+
+            if (!appliedPromo) {
+                appliedPromo = await SystemVoucher.findOne({ code: promoCode.trim().toUpperCase(), target: "user" }).session(session);
+                if (appliedPromo) isSystemVoucher = true;
+            }
+
             if (!appliedPromo) {
                 await session.abortTransaction();
                 session.endSession();
                 return res.status(400).json({ success: false, message: "Mã giảm giá không tồn tại." });
             }
-            if (!appliedPromo.isActive) {
+            if (isSystemVoucher && appliedPromo.status !== "active") {
+                await session.abortTransaction();
+                session.endSession();
+                return res.status(400).json({ success: false, message: "Mã giảm giá hệ thống không hoạt động." });
+            }
+            if (!isSystemVoucher && !appliedPromo.isActive) {
                 await session.abortTransaction();
                 session.endSession();
                 return res.status(400).json({ success: false, message: "Mã giảm giá đã bị ngưng sử dụng." });
@@ -158,10 +171,15 @@ export const createOrder = async (req, res) => {
                 session.endSession();
                 return res.status(400).json({ success: false, message: "Mã giảm giá không trong thời gian sử dụng." });
             }
-            if (appliedPromo.usedCount >= appliedPromo.maxUses) {
+            if (!isSystemVoucher && appliedPromo.usedCount >= appliedPromo.maxUses) {
                 await session.abortTransaction();
                 session.endSession();
                 return res.status(400).json({ success: false, message: "Mã giảm giá đã hết lượt sử dụng." });
+            }
+            if (isSystemVoucher && appliedPromo.usageLimit > 0 && appliedPromo.usedCount >= appliedPromo.usageLimit) {
+                await session.abortTransaction();
+                session.endSession();
+                return res.status(400).json({ success: false, message: "Mã giảm giá hệ thống đã hết lượt sử dụng." });
             }
             if (computedTotalAmount < appliedPromo.minOrderValue) {
                 await session.abortTransaction();
@@ -173,20 +191,22 @@ export const createOrder = async (req, res) => {
                         message: `Đơn hàng phải từ ${appliedPromo.minOrderValue}đ để áp dụng mã.`,
                     });
             }
-            if (totalQuantity < appliedPromo.minTicketQuantity) {
-                await session.abortTransaction();
-                session.endSession();
-                return res
-                    .status(400)
-                    .json({ success: false, message: `Cần mua ít nhất ${appliedPromo.minTicketQuantity} vé.` });
+            if (!isSystemVoucher) {
+                if (totalQuantity < appliedPromo.minTicketQuantity) {
+                    await session.abortTransaction();
+                    session.endSession();
+                    return res
+                        .status(400)
+                        .json({ success: false, message: `Cần mua ít nhất ${appliedPromo.minTicketQuantity} vé.` });
+                }
+                const userUsageCount = appliedPromo.usedBy.filter((u) => u.userId.toString() === userId.toString()).length;
+                if (userUsageCount >= appliedPromo.maxUsesPerUser) {
+                    await session.abortTransaction();
+                    session.endSession();
+                    return res.status(400).json({ success: false, message: "Bạn đã hết lượt dùng mã này." });
+                }
             }
-            const userUsageCount = appliedPromo.usedBy.filter((u) => u.userId.toString() === userId.toString()).length;
-            if (userUsageCount >= appliedPromo.maxUsesPerUser) {
-                await session.abortTransaction();
-                session.endSession();
-                return res.status(400).json({ success: false, message: "Bạn đã hết lượt dùng mã này." });
-            }
-            if (appliedPromo.applicableTicketTypes && appliedPromo.applicableTicketTypes.length > 0) {
+            if (!isSystemVoucher && appliedPromo.applicableTicketTypes && appliedPromo.applicableTicketTypes.length > 0) {
                 const promoTicketTypeIds = appliedPromo.applicableTicketTypes.map((id) => id.toString());
                 const hasValid = items.some((item) => promoTicketTypeIds.includes(item.ticketTypeId.toString()));
                 if (!hasValid) {
@@ -217,14 +237,20 @@ export const createOrder = async (req, res) => {
             discountAmount,
             platformFee: platformFeeValue,
             finalAmount,
+            promoCodeId: appliedPromo && !isSystemVoucher ? appliedPromo._id : null,
+            systemVoucherId: appliedPromo && isSystemVoucher ? appliedPromo._id : null,
+            promoCode: appliedPromo ? promoCode.trim().toUpperCase() : null,
             paymentMethod,
             status: paymentMethod === "wallet" ? "completed" : "pending",
+            isSystemVoucher,
         });
         await order.save({ session });
 
         if (appliedPromo) {
             appliedPromo.usedCount += 1;
-            appliedPromo.usedBy.push({ userId, orderId: order._id, usedAt: new Date() });
+            if (!isSystemVoucher) {
+                appliedPromo.usedBy.push({ userId, orderId: order._id, usedAt: new Date() });
+            }
             await appliedPromo.save({ session });
         }
 
@@ -575,6 +601,11 @@ export const cancelOrder = async (req, res) => {
             promo.usedCount = Math.max(0, promo.usedCount - 1);
             promo.usedBy = promo.usedBy.filter((u) => u.orderId.toString() !== order._id.toString());
             await promo.save();
+        }
+
+        if (order.isSystemVoucher && order.systemVoucherId) {
+            const { SystemVoucher } = await import("../vouchers/voucher.model.js");
+            await SystemVoucher.findByIdAndUpdate(order.systemVoucherId, { $inc: { usedCount: -1 } });
         }
 
         const items = await OrderItem.find({ orderId: order._id });

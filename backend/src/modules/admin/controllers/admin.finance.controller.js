@@ -10,7 +10,26 @@ export const getFinanceStats = async (req, res) => {
     try {
         const orderAgg = await Order.aggregate([
             { $match: { status: "completed" } },
-            { $group: { _id: null, gmv: { $sum: "$finalAmount" }, fee: { $sum: "$platformFee" } } },
+            { $group: { 
+                _id: null, 
+                gmv: { 
+                    $sum: {
+                        $cond: [
+                            { $eq: ["$isSystemVoucher", true] },
+                            "$totalAmount",
+                            "$finalAmount"
+                        ]
+                    }
+                }, 
+                fee: { 
+                    $sum: {
+                        $subtract: [
+                            "$platformFee",
+                            { $cond: [{ $eq: ["$isSystemVoucher", true] }, "$discountAmount", 0] }
+                        ]
+                    } 
+                } 
+            } },
         ]);
         const resaleAgg = await ResaleOrder.aggregate([
             { $match: { status: "completed" } },

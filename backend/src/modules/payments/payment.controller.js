@@ -414,7 +414,11 @@ export const sepayWebhook = async (req, res) => {
         await generateTicketsForOrder(order);
 
         if (event && event.orgId) {
-            await Event.findByIdAndUpdate(event._id, { $inc: { escrowBalance: expectedAmount } });
+            let incrementAmount = expectedAmount;
+            if (order.isSystemVoucher && order.discountAmount > 0) {
+                incrementAmount += order.discountAmount;
+            }
+            await Event.findByIdAndUpdate(event._id, { $inc: { escrowBalance: incrementAmount } });
         }
 
         await AuditLog.create({

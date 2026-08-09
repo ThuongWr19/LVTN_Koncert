@@ -486,7 +486,15 @@ export const getOrganizerDashboardStats = async (req, res) => {
 			{
 				$group: {
 					_id: null,
-					totalGross: { $sum: "$finalAmount" },
+					totalGross: {
+						$sum: {
+							$cond: [
+								{ $eq: ["$isSystemVoucher", true] },
+								"$totalAmount",
+								"$finalAmount"
+							]
+						}
+					},
 					totalPlatformFee: { $sum: "$platformFee" },
 					totalOrders: { $sum: 1 },
 				},
@@ -533,7 +541,13 @@ export const getOrganizerDashboardStats = async (req, res) => {
 			.populate("eventId", "name")
 			.populate("userId", "full_name email")
 			.sort({ createdAt: -1 })
-			.limit(5);
+			.limit(5)
+			.lean();
+
+		const recentOrdersMapped = recentOrders.map(o => ({
+			...o,
+			grossAmount: o.isSystemVoucher ? o.totalAmount : o.finalAmount
+		}));
 
 		const thirtyDaysAgo = new Date();
 		thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
@@ -549,8 +563,29 @@ export const getOrganizerDashboardStats = async (req, res) => {
 			{
 				$group: {
 					_id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: "Asia/Ho_Chi_Minh" } },
-					gross: { $sum: "$finalAmount" },
-					net: { $sum: { $subtract: ["$finalAmount", "$platformFee"] } }
+					gross: {
+						$sum: {
+							$cond: [
+								{ $eq: ["$isSystemVoucher", true] },
+								"$totalAmount",
+								"$finalAmount"
+							]
+						}
+					},
+					net: {
+						$sum: {
+							$subtract: [
+								{
+									$cond: [
+										{ $eq: ["$isSystemVoucher", true] },
+										"$totalAmount",
+										"$finalAmount"
+									]
+								},
+								"$platformFee"
+							]
+						}
+					}
 				}
 			},
 			{ $sort: { _id: 1 } }
@@ -605,7 +640,7 @@ export const getOrganizerDashboardStats = async (req, res) => {
 					activeEventsCount
 				},
 				ticketStatusDistribution,
-				recentOrders,
+				recentOrders: recentOrdersMapped,
 				revenueByDay,
 				upcomingEvents,
 				topEvents

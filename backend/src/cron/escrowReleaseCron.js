@@ -35,8 +35,14 @@ export const scheduleEscrowRelease = () => {
                     try {
                         const totalEscrow = event.escrowBalance;
 
-                        const feePercent = 0.05; // 5%
-                        const platformFee = Math.round(totalEscrow * feePercent);
+                        // Tính chính xác tổng platform fee từ tất cả đơn hàng completed của sự kiện
+                        const { Order } = await import("../modules/orders/order.model.js");
+                        const orderAgg = await Order.aggregate([
+                            { $match: { eventId: event._id, status: "completed" } },
+                            { $group: { _id: null, totalFee: { $sum: "$platformFee" } } }
+                        ]);
+                        
+                        const platformFee = orderAgg[0]?.totalFee || 0;
                         const netRevenue = totalEscrow - platformFee;
 
                         event.escrowBalance = 0;

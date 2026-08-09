@@ -65,7 +65,7 @@ class SimpleQueue {
 
                         const user = await User.findByIdAndUpdate(ticket.userId, { $inc: { walletBalance: refundAmount } }, { new: true, session });
 
-                        await Notification.create([{
+                        await Notification.insertMany([{
                             userId: ticket.userId,
                             title: "Hoàn tiền sự kiện bị hủy",
                             content: `Sự kiện "${event.name}" đã bị hủy. Hệ thống hoàn lại ${new Intl.NumberFormat("vi-VN").format(refundAmount)} VNĐ vào ví của bạn.`,
@@ -76,7 +76,7 @@ class SimpleQueue {
                             sendRefundNotificationEmail(user.email, user.full_name, event.name, refundAmount).catch(e => console.error("Lỗi gửi email:", e));
                         }
 
-                        await WalletTransaction.create([{
+                        await WalletTransaction.insertMany([{
                             userId: ticket.userId,
                             eventId: eventId,
                             amount: refundAmount,

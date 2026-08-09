@@ -1,12 +1,27 @@
-import { useState, useEffect } from "react";
+﻿import { useState, useEffect } from "react";
 import { adminService } from "../../../services/adminService.js";
 import toast from "react-hot-toast";
 
 export const useEventApproval = (defaultTab) => {
 	const [events, setEvents] = useState([]);
 	const [statusFilter, setStatusFilter] = useState(defaultTab);
+	const [timeFilter, setTimeFilter] = useState("");
 	const [searchTerm, setSearchTerm] = useState("");
 	const [error, setError] = useState(null);
+    const [page, setPage] = useState(1);
+    const [limit] = useState(10);
+    const [totalPages, setTotalPages] = useState(1);
+    const [totalEvents, setTotalEvents] = useState(0);
+    const [stats, setStats] = useState({
+        total: 0,
+        published: 0,
+        pending: 0,
+        locked: 0,
+        cancelled: 0,
+        cancelled_pending_refund: 0,
+        completed: 0,
+        pending_cancellation: 0
+    });
 
 	const [rejectModalOpen, setRejectModalOpen] = useState(false);
 	const [suspendModalOpen, setSuspendModalOpen] = useState(false);
@@ -18,44 +33,55 @@ export const useEventApproval = (defaultTab) => {
 	const [suspendReason, setSuspendReason] = useState("");
 	const [actionLoading, setActionLoading] = useState(false);
 
-	useEffect(() => {
-		const fetchEvents = async () => {
-			try {
-				setError(null);
-				const response = await adminService.getEvents();
-				if (response && response.success && response.data) {
-					const rawEvents = response.data.events || response.data || [];
-					const formattedEvents = Array.isArray(rawEvents)
-						? rawEvents.map((e) => ({
-								id: e._id,
-								banner: e.imageUrl || "https://via.placeholder.com/150",
-								name: e.name,
-								organizer: e.orgId?.name || "Không xác định",
-								creator: e.createdBy?.email || "Không xác định",
-								startDate: e.startDate,
-								status: e.status || "unknown",
-								metrics: e.metrics || { totalTickets: 0, ticketsSold: 0, grossRevenue: 0 },
-								raw: e,
-							}))
-						: [];
-					setEvents(formattedEvents);
-				} else {
-					setEvents([]);
-					setError("Dữ liệu trả về không hợp lệ từ server.");
-				}
-			} catch (err) {
-				setEvents([]);
-				setError(err.response?.data?.message || "Lỗi khi tải dữ liệu sự kiện từ máy chủ.");
-			}
-		};
-		fetchEvents();
-	}, []);
+    const fetchEvents = async () => {
+        try {
+            setError(null);
+            const response = await adminService.getEvents({
+                page,
+                limit,
+                status: statusFilter,
+                search: searchTerm,
+                timeFilter,
+            });
+            if (response && response.success && response.data) {
+                const rawEvents = response.data.events || response.data || [];
+                const formattedEvents = Array.isArray(rawEvents)
+                    ? rawEvents.map((e) => ({
+                            id: e._id,
+                            banner: e.imageUrl || "https://via.placeholder.com/150",
+                            name: e.name,
+                            organizer: e.orgId?.name || "Không xác định",
+                            creator: e.createdBy?.email || "Không xác định",
+                            startDate: e.startDate,
+                            status: e.status || "unknown",
+                            metrics: e.metrics || { totalTickets: 0, ticketsSold: 0, grossRevenue: 0 },
+                            raw: e,
+                        }))
+                    : [];
+                setEvents(formattedEvents);
+                if (response.data.pagination) {
+                    setTotalPages(response.data.pagination.totalPages || 1);
+                    setTotalEvents(response.data.pagination.total || 0);
+                }
+                if (response.data.stats) {
+                    setStats(response.data.stats);
+                }
+            } else {
+                setEvents([]);
+                setError("Dữ liệu trả về không hợp lệ từ server.");
+            }
+        } catch (err) {
+            setEvents([]);
+            setError(err.response?.data?.message || "Lỗi khi tải dữ liệu sự kiện từ máy chủ.");
+        }
+    };
 
-	const filteredEvents = events.filter((ev) => {
-		const matchesSearch = ev.name.toLowerCase().includes(searchTerm.toLowerCase()) || ev.organizer.toLowerCase().includes(searchTerm.toLowerCase());
-		const matchesStatus = statusFilter === "All" || ev.status.toLowerCase() === statusFilter.toLowerCase();
-		return matchesSearch && matchesStatus;
-	});
+	useEffect(() => {
+		fetchEvents();
+	}, [page, limit, statusFilter, searchTerm, timeFilter]);
+
+    // Bỏ filter ở client vì backend đã xử lý
+	const filteredEvents = events;
 
 	const handleApprove = async (event) => {
 		try {
@@ -77,13 +103,14 @@ export const useEventApproval = (defaultTab) => {
 		try {
 			setActionLoading(true);
 			await adminService.approveEvent(selectedEvent.id, false, rejectReason);
-			setEvents(events.map((e) => (e.id === selectedEvent.id ? { ...e, status: "draft" } : e)));
+			setEvents(events.map((e) => (e.id === selectedEvent.id ? { ...e, status: "rejected" } : e)));
+            setRejectModalOpen(false);
 		} catch (error) {
 			console.error("Failed to reject", error);
-		}
-		setRejectModalOpen(false);
-		setSelectedEvent(null);
-		setActionLoading(false);
+		} finally {
+            setSelectedEvent(null);
+            setActionLoading(false);
+        }
 	};
 
 	const handleSuspendClick = (event) => {
@@ -98,14 +125,12 @@ export const useEventApproval = (defaultTab) => {
 			setActionLoading(true);
 			await adminService.toggleLockEvent(selectedEvent.id, true, suspendReason);
 			setEvents(events.map((e) => (e.id === selectedEvent.id ? { ...e, status: "locked" } : e)));
-			if (detailModalOpen) {
-				setSelectedEvent((prev) => ({ ...prev, status: "locked", raw: { ...prev.raw, lockedReason: suspendReason } }));
-			}
+            setSuspendModalOpen(false);
 		} catch (error) {
 			console.error("Failed to suspend", error);
-		}
-		setSuspendModalOpen(false);
-		setActionLoading(false);
+		} finally {
+            setActionLoading(false);
+        }
 	};
 
 	const handleUnlock = async (event) => {
@@ -113,9 +138,6 @@ export const useEventApproval = (defaultTab) => {
 			setActionLoading(true);
 			await adminService.toggleLockEvent(event.id, false);
 			setEvents(events.map((e) => (e.id === event.id ? { ...e, status: "published" } : e)));
-			if (detailModalOpen) {
-				setSelectedEvent((prev) => ({ ...prev, status: "published" }));
-			}
 			toast.success("Đã mở khóa sự kiện");
 		} catch (error) {
 			console.error("Failed to unlock", error);
@@ -124,24 +146,11 @@ export const useEventApproval = (defaultTab) => {
 		}
 	};
 
-	const handleToggleFeatured = async (event) => {
-		try {
-			const newStatus = !event.raw?.isFeatured;
-			await adminService.toggleEventFeatured(event.id, newStatus);
-			setEvents(events.map((e) => (e.id === event.id ? { ...e, raw: { ...e.raw, isFeatured: newStatus } } : e)));
-			if (detailModalOpen && selectedEvent?.id === event.id) {
-				setSelectedEvent((prev) => ({ ...prev, raw: { ...prev.raw, isFeatured: newStatus } }));
-			}
-		} catch (error) {
-			console.error("Failed to toggle featured", error);
-		}
-	};
-
 	const fetchCancellationRequest = async (eventId) => {
 		try {
 			const res = await adminService.getEventCancellationRequests();
 			if (res.success && res.data?.requests) {
-				const req = res.data.requests.find(r => r.eventId?._id === eventId && r.status === 'pending');
+				const req = res.data.requests.find(r => r.eventId?._id === eventId && r.status === "pending");
 				setCancellationRequestInfo(req || null);
 			}
 		} catch (error) {
@@ -192,6 +201,8 @@ export const useEventApproval = (defaultTab) => {
 		filteredEvents,
 		statusFilter,
 		setStatusFilter,
+		timeFilter,
+		setTimeFilter,
 		searchTerm,
 		setSearchTerm,
 		error,
@@ -214,12 +225,16 @@ export const useEventApproval = (defaultTab) => {
 		fetchCancellationRequest,
 		handleApproveCancellation,
 		confirmRejectCancellation,
+		page,
+		setPage,
+		totalPages,
+		totalEvents,
+		stats,
 		handleApprove,
 		handleRejectClick,
 		confirmReject,
 		handleSuspendClick,
 		confirmSuspend,
 		handleUnlock,
-		handleToggleFeatured,
 	};
 };
