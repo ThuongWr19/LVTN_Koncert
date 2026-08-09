@@ -119,6 +119,30 @@ export const getEventDetails = async (req, res) => {
             };
         });
 
+        const thirtyDaysAgo = new Date();
+        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+        const salesData = await Order.aggregate([
+            {
+                $match: {
+                    eventId: new mongoose.Types.ObjectId(eventId),
+                    status: "completed",
+                    createdAt: { $gte: thirtyDaysAgo }
+                }
+            },
+            {
+                $group: {
+                    _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: "Asia/Ho_Chi_Minh" } },
+                    revenue: { $sum: "$finalAmount" }
+                }
+            },
+            { $sort: { _id: 1 } }
+        ]);
+
+        const salesVelocity = salesData.map(d => ({
+            date: d._id,
+            revenue: d.revenue
+        }));
+
         const metrics = {
             grossRevenue,
             platformFee,
@@ -129,7 +153,48 @@ export const getEventDetails = async (req, res) => {
             ticketTypesWithStats
         };
 
-        return res.status(200).json({ success: true, data: { event, metrics } });
+        return res.status(200).json({ success: true, data: { event, metrics, salesVelocity } });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi hệ thống", error: error.message });
+    }
+};
+
+export const getEventOrders = async (req, res) => {
+    try {
+        const { eventId } = req.params;
+        const { page = 1, limit = 10, search, status } = req.query;
+
+        const parsedPage = parseInt(page);
+        const parsedLimit = parseInt(limit);
+        const skip = (parsedPage - 1) * parsedLimit;
+
+        let query = { eventId: new mongoose.Types.ObjectId(eventId) };
+        if (status && status !== "All") query.status = status;
+
+        if (search) {
+            query.orderCode = { $regex: search, $options: "i" };
+        }
+
+        const orders = await Order.find(query)
+            .populate("userId", "full_name email")
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(parsedLimit);
+
+        const totalOrders = await Order.countDocuments(query);
+
+        return res.status(200).json({
+            success: true,
+            data: {
+                orders,
+                pagination: {
+                    total: totalOrders,
+                    page: parsedPage,
+                    limit: parsedLimit,
+                    totalPages: Math.ceil(totalOrders / parsedLimit),
+                },
+            },
+        });
     } catch (error) {
         return res.status(500).json({ success: false, message: "Lỗi hệ thống", error: error.message });
     }

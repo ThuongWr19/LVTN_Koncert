@@ -11,6 +11,16 @@ export const adminService = {
         return response.data;
     },
 
+    getUserTickets: async (userId, params = {}) => {
+        const response = await axiosInstance.get(`/admin/users/${userId}/tickets`, { params });
+        return response.data;
+    },
+
+    getUserWalletTransactions: async (userId, params = {}) => {
+        const response = await axiosInstance.get(`/admin/users/${userId}/transactions`, { params });
+        return response.data;
+    },
+
     getUsers: async () => {
         const response = await axiosInstance.get("/admin/users?limit=1000");
         return response.data;
@@ -46,6 +56,11 @@ export const adminService = {
         return response.data;
     },
 
+    getOrganizerDetails: async (orgId) => {
+        const response = await axiosInstance.get(`/admin/organizers/${orgId}/details`);
+        return response.data;
+    },
+
     getTicketTypes: async () => {
         const response = await axiosInstance.get("/admin/ticket-types");
         return response.data;
@@ -58,6 +73,11 @@ export const adminService = {
 
     getEventDetails: async (eventId) => {
         const response = await axiosInstance.get(`/admin/events/${eventId}`);
+        return response.data;
+    },
+
+    getEventOrders: async (eventId, params = {}) => {
+        const response = await axiosInstance.get(`/admin/events/${eventId}/orders`, { params });
         return response.data;
     },
 
@@ -193,6 +213,21 @@ export const adminService = {
 
     rejectWithdrawal: async (id, adminNote) => {
         const response = await axiosInstance.put(`/admin/finances/withdrawals/${id}/reject`, { adminNote });
+        return response.data;
+    },
+
+    getUserTransactions: async (params = {}) => {
+        const response = await axiosInstance.get("/admin/finances/user-transactions", { params });
+        return response.data;
+    },
+
+    getOrgTransactions: async (params = {}) => {
+        const response = await axiosInstance.get("/admin/finances/org-transactions", { params });
+        return response.data;
+    },
+
+    topupUser: async (userId, data) => {
+        const response = await axiosInstance.post(`/admin/users/${userId}/topup`, data);
         return response.data;
     },
 

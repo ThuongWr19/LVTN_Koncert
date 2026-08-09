@@ -6,6 +6,7 @@ import { io } from "socket.io-client";
 import orderService from "../../services/orderService";
 import eventService from "../../services/eventService";
 import publicService from "../../services/publicService";
+import userServices from "../../services/userServices";
 import SePayQR from "./components/SePayQR";
 import CheckoutPromoModal from "./components/CheckoutPromoModal";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
@@ -26,6 +27,8 @@ const CheckoutPage = () => {
     const [error, setError] = useState(null);
     const [isCreatingOrder, setIsCreatingOrder] = useState(false);
     const [paymentTime, setPaymentTime] = useState(15);
+    const [paymentMethod, setPaymentMethod] = useState("sepay");
+    const [walletBalance, setWalletBalance] = useState(0);
     const hasFetched = useRef(false);
 
     const [promoInput, setPromoInput] = useState("");
@@ -38,17 +41,8 @@ const CheckoutPage = () => {
         if (!eventId || orderId) return;
 
         checkoutSocket.connect();
-        checkoutSocket.on("force_refresh_seats", (data) => {
-            if (data.eventId === eventId) {
-                setSeatsExpired(true);
-                toast.error(`Đã hết thời gian thanh toán (${paymentTime} phút). Vui lòng quay lại chọn ghế mới.`, {
-                    duration: 8000,
-                });
-            }
-        });
-
+        
         return () => {
-            checkoutSocket.off("force_refresh_seats");
             checkoutSocket.disconnect();
         };
     }, [eventId, orderId, paymentTime]);
@@ -98,6 +92,18 @@ const CheckoutPage = () => {
                     const eventRes = await publicService.getEventDetail(eventId);
                     if (eventRes.data.success) {
                         setEventDetail(eventRes.data.data.event || eventRes.data.data);
+                    }
+                }
+
+                // Fetch wallet balance if not an existing order
+                if (!orderId) {
+                    try {
+                        const walletRes = await userServices.getWallet();
+                        if (walletRes.data.success) {
+                            setWalletBalance(walletRes.data.balance || 0);
+                        }
+                    } catch (err) {
+                        console.error("Lỗi lấy thông tin ví", err);
                     }
                 }
 
@@ -251,7 +257,7 @@ const CheckoutPage = () => {
 
             const items = Array.from(itemsMap.values());
 
-            const payload = { eventId, items, totalAmount, paymentMethod: "sepay" };
+            const payload = { eventId, items, totalAmount, paymentMethod };
 
             if (appliedPromo) {
                 payload.promoCode = appliedPromo.code;
@@ -260,9 +266,14 @@ const CheckoutPage = () => {
             const response = await orderService.createOrder(payload);
 
             if (response.data.success) {
-                setOrderData(response.data.data);
-                toast.success("Tạo đơn hàng thành công, vui lòng thanh toán!");
-                navigate(`/checkout/payment/${response.data.data.orderId}`, { replace: true });
+                if (paymentMethod === "wallet") {
+                    toast.success("Thanh toán thành công! Chúc bạn có trải nghiệm tuyệt vời.");
+                    navigate(`/account?tab=tickets`, { replace: true });
+                } else {
+                    setOrderData(response.data.data);
+                    toast.success("Tạo đơn hàng thành công, vui lòng thanh toán!");
+                    navigate(`/checkout/payment/${response.data.data.orderId}`, { replace: true });
+                }
             } else setError("Không thể tạo đơn hàng");
         } catch (err) {
             console.error(err);
@@ -507,6 +518,51 @@ const CheckoutPage = () => {
                                 </div>
                             </div>
 
+                            {!orderId && (
+                                <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-6 mt-6">
+                                    <h3 className="text-lg font-bold text-gray-900 mb-4">Phương thức thanh toán</h3>
+                                    <div className="space-y-3">
+                                        <label className={`flex items-center gap-3 p-4 rounded-xl border cursor-pointer transition-colors ${paymentMethod === 'sepay' ? 'border-[#1F7A54] bg-emerald-50/30' : 'border-gray-200 hover:bg-gray-50'}`}>
+                                            <input 
+                                                type="radio" 
+                                                name="paymentMethod" 
+                                                value="sepay"
+                                                checked={paymentMethod === "sepay"}
+                                                onChange={(e) => setPaymentMethod(e.target.value)}
+                                                className="w-4 h-4 text-[#1F7A54] focus:ring-[#1F7A54]"
+                                            />
+                                            <div className="flex-1">
+                                                <p className="font-bold text-gray-900">Thanh toán Chuyển khoản (SePay)</p>
+                                                <p className="text-xs text-gray-500">Quét mã QR bằng ứng dụng ngân hàng</p>
+                                            </div>
+                                        </label>
+                                        
+                                        <label className={`flex items-center gap-3 p-4 rounded-xl border cursor-pointer transition-colors ${paymentMethod === 'wallet' ? 'border-[#1F7A54] bg-emerald-50/30' : 'border-gray-200 hover:bg-gray-50'}`}>
+                                            <input 
+                                                type="radio" 
+                                                name="paymentMethod" 
+                                                value="wallet"
+                                                checked={paymentMethod === "wallet"}
+                                                onChange={(e) => setPaymentMethod(e.target.value)}
+                                                className="w-4 h-4 text-[#1F7A54] focus:ring-[#1F7A54]"
+                                            />
+                                            <div className="flex-1">
+                                                <div className="flex justify-between items-center">
+                                                    <p className="font-bold text-gray-900">Ví Koncert</p>
+                                                    <p className="font-bold text-[#1F7A54]">{formatCurrency(walletBalance)}</p>
+                                                </div>
+                                                <p className="text-xs text-gray-500">Thanh toán ngay lập tức</p>
+                                                {paymentMethod === "wallet" && walletBalance < finalAmount && (
+                                                    <p className="text-xs text-red-500 font-bold mt-1">
+                                                        Số dư ví không đủ. Bạn cần thêm {formatCurrency(finalAmount - walletBalance)} để thanh toán.
+                                                    </p>
+                                                )}
+                                            </div>
+                                        </label>
+                                    </div>
+                                </div>
+                            )}
+
                             {seatsExpired && (
                                 <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-2xl flex items-start gap-3">
                                     <div className="w-6 h-6 rounded-full bg-red-500 flex items-center justify-center shrink-0 mt-0.5">
@@ -530,8 +586,8 @@ const CheckoutPage = () => {
 
                             <button
                                 onClick={handleSubmitCheckout}
-                                disabled={isCreatingOrder || seatsExpired}
-                                className="w-full py-4.5 bg-[#2EB87E] text-white rounded-2xl font-black text-lg hover:bg-[#1F7A54] disabled:opacity-70 disabled:cursor-not-allowed transition-all shadow-[0_8px_30px_rgb(31,122,84,0.3)] hover:shadow-[0_8px_30px_rgb(31,122,84,0.5)] hover:-translate-y-1 flex items-center justify-center gap-2"
+                                disabled={isCreatingOrder || seatsExpired || (paymentMethod === "wallet" && walletBalance < finalAmount)}
+                                className="w-full py-4.5 mt-6 bg-[#2EB87E] text-white rounded-2xl font-black text-lg hover:bg-[#1F7A54] disabled:opacity-70 disabled:cursor-not-allowed transition-all shadow-[0_8px_30px_rgb(31,122,84,0.3)] hover:shadow-[0_8px_30px_rgb(31,122,84,0.5)] hover:-translate-y-1 flex items-center justify-center gap-2"
                             >
                                 {isCreatingOrder ? (
                                     <>

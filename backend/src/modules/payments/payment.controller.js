@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import mongoose from "mongoose";
 import { Order, ResaleOrder } from "../orders/order.model.js";
 import { Payment, TopupRequest } from "./payment.model.js";
 import { OrderItem } from "../orders/orderItem.model.js";
@@ -20,7 +21,7 @@ const verifySignature = (rawBody, signature, timestamp) => {
     return signature === expected;
 };
 
-const generateTicketsForOrder = async (order) => {
+export const generateTicketsForOrder = async (order) => {
     const items = await OrderItem.find({ orderId: order._id });
     for (const item of items) {
         const ticketType = await TicketType.findById(item.ticketTypeId);
@@ -179,49 +180,101 @@ export const sepayWebhook = async (req, res) => {
     }
 
     if (isTopup) {
-        const topupReq = await TopupRequest.findOne({ paymentCode: code });
-        if (!topupReq) {
-            return res.status(200).json({ success: true, message: "Topup request not found - Ignored" });
-        }
-        if (topupReq.status !== "pending") {
-            return res.status(200).json({ success: true, message: "Topup already processed" });
-        }
+        const session = await mongoose.startSession();
+        try {
+            session.startTransaction();
 
-        topupReq.status = "success";
-        await topupReq.save();
-
-        await Organization.findByIdAndUpdate(topupReq.orgId, { $inc: { walletBalance: transferAmount } });
-
-        await OrgWalletTransaction.create({
-            orgId: topupReq.orgId,
-            amount: transferAmount,
-            type: "topup",
-            status: "success",
-            referenceId: topupReq._id,
-            description: `Nạp tiền thật vào ví qua SePay (Mã: ${code})`,
-        });
-
-        const notifiableMembers = await OrganizerMember.find({ orgId: topupReq.orgId, role: { $in: ["owner", "manager"] } });
-        const notificationMsg = `Giao dịch nạp ${transferAmount.toLocaleString()}đ vào ví tổ chức đã thành công (Mã: ${code}).`;
-
-        for (const member of notifiableMembers) {
-            await Notification.create({
-                userId: member.userId,
-                title: "Nạp tiền thành công",
-                content: notificationMsg,
-                type: "organizer",
-                metadata: { orgId: topupReq.orgId }
-            });
-            if (global.io) {
-                global.io.to(member.userId.toString()).emit("new_notification", {
-                    title: "Nạp tiền thành công",
-                    message: notificationMsg,
-                    type: "organizer"
-                });
+            const topupReq = await TopupRequest.findOne({ paymentCode: code }).session(session);
+            if (!topupReq) {
+                await session.abortTransaction();
+                session.endSession();
+                return res.status(200).json({ success: true, message: "Topup request not found - Ignored" });
             }
-        }
+            if (topupReq.status !== "pending") {
+                await session.abortTransaction();
+                session.endSession();
+                return res.status(200).json({ success: true, message: "Topup already processed" });
+            }
 
-        return res.status(200).json({ success: true, message: "Topup processed successfully" });
+            topupReq.status = "success";
+            await topupReq.save({ session });
+
+            let notifiableMembers = [];
+            const notificationMsgOrg = `Giao dịch nạp ${transferAmount.toLocaleString()}đ vào ví tổ chức đã thành công (Mã: ${code}).`;
+            const notificationMsgUser = `Giao dịch nạp ${transferAmount.toLocaleString()}đ vào ví đã thành công (Mã: ${code}).`;
+
+            if (topupReq.orgId) {
+                await Organization.findByIdAndUpdate(topupReq.orgId, { $inc: { walletBalance: transferAmount } }, { session });
+                await OrgWalletTransaction.create([{
+                    orgId: topupReq.orgId,
+                    amount: transferAmount,
+                    type: "topup",
+                    status: "success",
+                    referenceId: topupReq._id,
+                    description: `Nạp tiền thật vào ví qua SePay (Mã: ${code})`,
+                }], { session });
+
+                notifiableMembers = await OrganizerMember.find({ orgId: topupReq.orgId, role: { $in: ["owner", "manager"] } }).session(session);
+            } else if (topupReq.userId) {
+                await User.findByIdAndUpdate(topupReq.userId, { $inc: { walletBalance: transferAmount } }, { session });
+                await WalletTransaction.create([{
+                    userId: topupReq.userId,
+                    amount: transferAmount,
+                    type: "topup",
+                    status: "success",
+                    referenceId: topupReq._id,
+                    description: `Nạp tiền vào ví qua SePay (Mã: ${code})`,
+                }], { session });
+            }
+
+            await session.commitTransaction();
+            session.endSession();
+
+            // Gửi Notifications ngoài Transaction để không bị block
+            if (topupReq.orgId) {
+                for (const member of notifiableMembers) {
+                    await Notification.create({
+                        userId: member.userId,
+                        title: "Nạp tiền thành công",
+                        content: notificationMsgOrg,
+                        type: "organizer",
+                        metadata: { orgId: topupReq.orgId }
+                    });
+                    if (global.io) {
+                        global.io.to(member.userId.toString()).emit("new_notification", {
+                            title: "Nạp tiền thành công",
+                            message: notificationMsgOrg,
+                            type: "organizer"
+                        });
+                    }
+                }
+            } else if (topupReq.userId) {
+                await Notification.create({
+                    userId: topupReq.userId,
+                    title: "Nạp tiền thành công",
+                    content: notificationMsgUser,
+                    type: "system"
+                });
+                console.log(`[Webhook] Emitting new_notification to user ${topupReq.userId}`);
+                if (global.io) {
+                    global.io.to(topupReq.userId.toString()).emit("new_notification", {
+                        title: "Nạp tiền thành công",
+                        message: notificationMsgUser,
+                        type: "system"
+                    });
+                    console.log(`[Webhook] Emission done`);
+                } else {
+                    console.log(`[Webhook] global.io is undefined!`);
+                }
+            }
+
+            return res.status(200).json({ success: true, message: "Topup processed successfully" });
+        } catch (error) {
+            await session.abortTransaction();
+            session.endSession();
+            console.error("Topup processing error:", error);
+            return res.status(500).json({ success: false, message: "Internal server error" });
+        }
     }
 
     const isResale = /^REKNC/i.test(code || "");

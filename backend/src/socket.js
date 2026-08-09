@@ -59,6 +59,15 @@ export const setupSocketHandlers = (io) => {
             }
         });
 
+        socket.on("join_user", (userId) => {
+            if (userId) {
+                console.log(`[Socket] User ${userId} joined their room (socket.id: ${socket.id})`);
+                socket.join(userId.toString());
+            } else {
+                console.log(`[Socket] join_user called without userId`);
+            }
+        });
+
         socket.on("confirm_checkout", () => {
             heldSeatsMap.delete(socket.id);
         });

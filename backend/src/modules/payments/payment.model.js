@@ -35,7 +35,8 @@ export const WithdrawalRequest = mongoose.model("WithdrawalRequest", withdrawalR
 
 const topupRequestSchema = new mongoose.Schema(
     {
-        orgId: { type: mongoose.Schema.Types.ObjectId, ref: "Organization", required: true },
+        orgId: { type: mongoose.Schema.Types.ObjectId, ref: "Organization" },
+        userId: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
         amount: { type: Number, required: true },
         paymentCode: { type: String, required: true, unique: true },
         status: { type: String, enum: ["pending", "success", "failed"], default: "pending" }

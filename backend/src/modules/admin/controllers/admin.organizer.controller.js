@@ -336,3 +336,51 @@ export const toggleLockOrganization = async (req, res) => {
         return res.status(500).json({ success: false, message: "Lỗi server:", error: error.message });
     }
 };
+
+export const getOrganizerDetails = async (req, res) => {
+    try {
+        const { orgId } = req.params;
+        const org = await Organization.findById(orgId).lean();
+        
+        if (!org) {
+            return res.status(404).json({ success: false, message: "Không tìm thấy ban tổ chức." });
+        }
+
+        const ownerMember = await OrganizerMember.findOne({ orgId, role: "owner" })
+            .populate("userId", "full_name email phone avatarUrl")
+            .lean();
+
+        const eventsCount = await Event.countDocuments({ orgId });
+        
+        const events = await Event.find({ orgId })
+            .sort({ createdAt: -1 })
+            .select("name status startDate")
+            .lean();
+
+        const auditLogs = await AuditLog.find({
+            $or: [
+                { target_id: org._id },
+            ]
+        })
+        .populate("actor_id", "full_name")
+        .sort({ createdAt: -1 })
+        .limit(20)
+        .lean();
+
+        return res.status(200).json({
+            success: true,
+            data: {
+                organization: org,
+                owner: ownerMember?.userId || null,
+                stats: {
+                    eventsCount
+                },
+                events,
+                auditLogs
+            }
+        });
+
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi hệ thống", error: error.message });
+    }
+};

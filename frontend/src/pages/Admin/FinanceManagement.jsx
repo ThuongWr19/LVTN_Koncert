@@ -10,13 +10,42 @@ import LoadingSpinner from "../../components/common/LoadingSpinner";
 import Pagination from "../../components/common/Pagination";
 import { exportToExcel } from '../../utils/excelUtils';
 
+const TX_TYPE_MAP = {
+    "deposit": "Nạp tiền",
+    "withdrawal": "Rút tiền",
+    "ticket_purchase": "Mua vé",
+    "ticket_sale": "Bán vé",
+    "resale_sale": "Bán lại vé",
+    "refund": "Hoàn tiền",
+    "refund_event_cancelled": "Hoàn tiền (sự kiện hủy)",
+    "system_addition": "Cộng tiền hệ thống",
+    "system_deduction": "Trừ tiền hệ thống",
+    "platform_fee": "Phí nền tảng",
+    "escrow_release": "Nhận tiền giữ chỗ",
+    "event_deposit": "Cọc sự kiện",
+    "deposit_refund": "Hoàn cọc sự kiện",
+    "mock_topup": "Nạp tiền (Test)",
+    "topup": "Nạp tiền"
+};
+
+const TX_STATUS_MAP = {
+    "pending": "Chờ xử lý",
+    "completed": "Hoàn thành",
+    "success": "Hoàn thành",
+    "failed": "Thất bại",
+    "cancelled": "Đã hủy"
+};
+
 const FinanceManagement = () => {
     const [stats, setStats] = useState({ pending: { totalAmount: 0, count: 0 }, approved: { totalAmount: 0, count: 0 } });
     const [withdrawals, setWithdrawals] = useState([]);
     const [loading, setLoading] = useState(true);
     const [statsLoading, setStatsLoading] = useState(true);
+    const [mainTab, setMainTab] = useState("withdrawals"); // 'withdrawals', 'user_transactions', 'org_transactions'
     const [activeTab, setActiveTab] = useState("pending");
     const [pagination, setPagination] = useState({ page: 1, limit: 10, totalPages: 1, total: 0 });
+    const [userTransactions, setUserTransactions] = useState([]);
+    const [orgTransactions, setOrgTransactions] = useState([]);
     
     const [showApproveModal, setShowApproveModal] = useState(false);
     const [proofFile, setProofFile] = useState(null);
@@ -63,13 +92,67 @@ const FinanceManagement = () => {
         }
     }, [pagination.limit]);
 
+    const fetchUserTransactions = useCallback(async (page = 1) => {
+        try {
+            setLoading(true);
+            const res = await adminService.getUserTransactions({ page, limit: pagination.limit });
+            if (res.success) {
+                setUserTransactions(res.data.transactions);
+                setPagination(prev => ({ 
+                    ...prev, 
+                    page: res.data.pagination.page, 
+                    totalPages: res.data.pagination.totalPages, 
+                    total: res.data.pagination.total 
+                }));
+            }
+        } catch (error) {
+            toast.error("Lỗi lấy giao dịch người dùng");
+            console.error(error);
+        } finally {
+            setLoading(false);
+        }
+    }, [pagination.limit]);
+
+    const fetchOrgTransactions = useCallback(async (page = 1) => {
+        try {
+            setLoading(true);
+            const res = await adminService.getOrgTransactions({ page, limit: pagination.limit });
+            if (res.success) {
+                setOrgTransactions(res.data.transactions);
+                setPagination(prev => ({ 
+                    ...prev, 
+                    page: res.data.pagination.page, 
+                    totalPages: res.data.pagination.totalPages, 
+                    total: res.data.pagination.total 
+                }));
+            }
+        } catch (error) {
+            toast.error("Lỗi lấy giao dịch ban tổ chức");
+            console.error(error);
+        } finally {
+            setLoading(false);
+        }
+    }, [pagination.limit]);
+
+
     useEffect(() => {
         fetchStats();
     }, [fetchStats]);
 
     useEffect(() => {
-        fetchWithdrawals(pagination.page, activeTab);
-    }, [pagination.page, activeTab, fetchWithdrawals]);
+        if (mainTab === "withdrawals") {
+            fetchWithdrawals(pagination.page, activeTab);
+        } else if (mainTab === "user_transactions") {
+            fetchUserTransactions(pagination.page);
+        } else if (mainTab === "org_transactions") {
+            fetchOrgTransactions(pagination.page);
+        }
+    }, [pagination.page, activeTab, mainTab, fetchWithdrawals, fetchUserTransactions, fetchOrgTransactions]);
+
+    const handleMainTabChange = (tab) => {
+        setMainTab(tab);
+        setPagination(prev => ({ ...prev, page: 1 }));
+    };
 
     const handleTabChange = (tab) => {
         setActiveTab(tab);
@@ -191,7 +274,12 @@ const FinanceManagement = () => {
                     <p className="text-gray-500 mt-2">Duyệt yêu cầu rút tiền và quản lý dòng tiền của hệ thống.</p>
                 </div>
                 <button 
-                    onClick={() => { fetchStats(); fetchWithdrawals(pagination.page, activeTab); }}
+                    onClick={() => {
+                        fetchStats();
+                        if (mainTab === "withdrawals") fetchWithdrawals(pagination.page, activeTab);
+                        if (mainTab === "user_transactions") fetchUserTransactions(pagination.page);
+                        if (mainTab === "org_transactions") fetchOrgTransactions(pagination.page);
+                    }}
                     className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors shadow-sm"
                 >
                     <RefreshCcw className="w-4 h-4" /> Làm mới
@@ -237,6 +325,29 @@ const FinanceManagement = () => {
                 </div>
             </div>
 
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden mb-6">
+                <div className="border-b border-gray-100 flex flex-wrap gap-2 p-2">
+                    {[
+                        { id: "withdrawals", label: "Yêu cầu Rút tiền" },
+                        { id: "user_transactions", label: "Giao dịch Người dùng" },
+                        { id: "org_transactions", label: "Giao dịch Ban tổ chức" }
+                    ].map((tab) => (
+                        <button
+                            key={tab.id}
+                            onClick={() => handleMainTabChange(tab.id)}
+                            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
+                                mainTab === tab.id
+                                ? "bg-[#1F7A54] text-white shadow-sm"
+                                : "text-gray-600 hover:bg-gray-100"
+                            }`}
+                        >
+                            {tab.label}
+                        </button>
+                    ))}
+                </div>
+            </div>
+
+            {mainTab === "withdrawals" && (
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
                 <div className="border-b border-gray-100 flex overflow-x-auto no-scrollbar">
                     {["pending", "approved", "rejected"].map((tab) => (
@@ -384,7 +495,143 @@ const FinanceManagement = () => {
                     </div>
                 )}
             </div>
+            )}
 
+            {mainTab === "user_transactions" && (
+                <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-sm text-left">
+                            <thead className="text-xs text-gray-500 uppercase bg-gray-50 border-b border-gray-100">
+                                <tr>
+                                    <th className="px-6 py-4 font-semibold">Thời gian</th>
+                                    <th className="px-6 py-4 font-semibold">Người dùng</th>
+                                    <th className="px-6 py-4 font-semibold">Loại GD</th>
+                                    <th className="px-6 py-4 font-semibold text-right">Số tiền</th>
+                                    <th className="px-6 py-4 font-semibold">Trạng thái</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100">
+                                {loading ? (
+                                    <tr>
+                                        <td colSpan="5" className="px-6 py-12 text-center">
+                                            <LoadingSpinner />
+                                        </td>
+                                    </tr>
+                                ) : userTransactions.length === 0 ? (
+                                    <tr>
+                                        <td colSpan="5" className="px-6 py-12 text-center text-gray-500">
+                                            Không có giao dịch nào.
+                                        </td>
+                                    </tr>
+                                ) : (
+                                    userTransactions.map((tx) => (
+                                        <tr key={tx._id} className="hover:bg-gray-50/50 transition-colors">
+                                            <td className="px-6 py-4 whitespace-nowrap text-gray-500">
+                                                {formatDate(tx.createdAt)}
+                                            </td>
+                                            <td className="px-6 py-4 font-medium text-gray-900">
+                                                {tx.userId?.full_name || "N/A"}
+                                            </td>
+                                            <td className="px-6 py-4">
+                                                {TX_TYPE_MAP[tx.type] || tx.type}
+                                            </td>
+                                            <td className="px-6 py-4 text-right font-semibold text-[#1F7A54]">
+                                                {formatCurrency(tx.amount)}
+                                            </td>
+                                            <td className="px-6 py-4">
+                                                <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                                                    tx.status === "completed" || tx.status === "success" ? "bg-green-100 text-green-700" :
+                                                    tx.status === "pending" ? "bg-yellow-100 text-yellow-700" :
+                                                    "bg-red-100 text-red-700"
+                                                }`}>
+                                                    {TX_STATUS_MAP[tx.status] || tx.status}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    ))
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                    {pagination.totalPages > 1 && (
+                        <div className="p-4 border-t border-gray-100">
+                            <Pagination 
+                                currentPage={pagination.page}
+                                totalPages={pagination.totalPages}
+                                onPageChange={(p) => setPagination(prev => ({ ...prev, page: p }))}
+                            />
+                        </div>
+                    )}
+                </div>
+            )}
+
+            {mainTab === "org_transactions" && (
+                <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-sm text-left">
+                            <thead className="text-xs text-gray-500 uppercase bg-gray-50 border-b border-gray-100">
+                                <tr>
+                                    <th className="px-6 py-4 font-semibold">Thời gian</th>
+                                    <th className="px-6 py-4 font-semibold">Ban tổ chức</th>
+                                    <th className="px-6 py-4 font-semibold">Loại GD</th>
+                                    <th className="px-6 py-4 font-semibold text-right">Số tiền</th>
+                                    <th className="px-6 py-4 font-semibold">Trạng thái</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100">
+                                {loading ? (
+                                    <tr>
+                                        <td colSpan="5" className="px-6 py-12 text-center">
+                                            <LoadingSpinner />
+                                        </td>
+                                    </tr>
+                                ) : orgTransactions.length === 0 ? (
+                                    <tr>
+                                        <td colSpan="5" className="px-6 py-12 text-center text-gray-500">
+                                            Không có giao dịch nào.
+                                        </td>
+                                    </tr>
+                                ) : (
+                                    orgTransactions.map((tx) => (
+                                        <tr key={tx._id} className="hover:bg-gray-50/50 transition-colors">
+                                            <td className="px-6 py-4 whitespace-nowrap text-gray-500">
+                                                {formatDate(tx.createdAt)}
+                                            </td>
+                                            <td className="px-6 py-4 font-medium text-gray-900">
+                                                {tx.orgId?.name || "N/A"}
+                                            </td>
+                                            <td className="px-6 py-4">
+                                                {TX_TYPE_MAP[tx.type] || tx.type}
+                                            </td>
+                                            <td className="px-6 py-4 text-right font-semibold text-[#1F7A54]">
+                                                {formatCurrency(tx.amount)}
+                                            </td>
+                                            <td className="px-6 py-4">
+                                                <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                                                    tx.status === "completed" || tx.status === "success" ? "bg-green-100 text-green-700" :
+                                                    tx.status === "pending" ? "bg-yellow-100 text-yellow-700" :
+                                                    "bg-red-100 text-red-700"
+                                                }`}>
+                                                    {TX_STATUS_MAP[tx.status] || tx.status}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    ))
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                    {pagination.totalPages > 1 && (
+                        <div className="p-4 border-t border-gray-100">
+                            <Pagination 
+                                currentPage={pagination.page}
+                                totalPages={pagination.totalPages}
+                                onPageChange={(p) => setPagination(prev => ({ ...prev, page: p }))}
+                            />
+                        </div>
+                    )}
+                </div>
+            )}
             {showApproveModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in">
                     <div className="bg-white rounded-2xl w-full max-w-md overflow-hidden shadow-2xl animate-scale-in">

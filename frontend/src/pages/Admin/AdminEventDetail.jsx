@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { 
     ArrowLeft, 
@@ -44,8 +44,13 @@ export default function AdminEventDetailPage() {
     const [cancellationRequestInfo, setCancellationRequestInfo] = useState(null);
 
     const [actionLoading, setActionLoading] = useState(false);
+    
+    const [mainTab, setMainTab] = useState("overview"); // 'overview', 'orders'
+    const [orders, setOrders] = useState([]);
+    const [ordersLoading, setOrdersLoading] = useState(false);
+    const [orderPagination, setOrderPagination] = useState({ page: 1, limit: 10, totalPages: 1, total: 0 });
 
-    const fetchDetails = async () => {
+    const fetchDetails = useCallback(async () => {
         try {
             setLoading(true);
             const res = await adminService.getEventDetails(id);
@@ -57,9 +62,9 @@ export default function AdminEventDetailPage() {
         } finally {
             setLoading(false);
         }
-    };
+    }, [id]);
     
-    const fetchCancellationRequest = async () => {
+    const fetchCancellationRequest = useCallback(async () => {
         try {
             const res = await adminService.getCancellationRequest(id);
             if (res.success) {
@@ -68,18 +73,44 @@ export default function AdminEventDetailPage() {
         } catch (error) {
             toast.error(error.response?.data?.message || "Lỗi tải thông tin yêu cầu hủy");
         }
-    };
+    }, [id]);
+
+    const fetchOrders = useCallback(async (page = 1) => {
+        try {
+            setOrdersLoading(true);
+            const res = await adminService.getEventOrders(id, { page, limit: orderPagination.limit });
+            if (res.success) {
+                setOrders(res.data.orders);
+                setOrderPagination(prev => ({
+                    ...prev,
+                    page: res.data.pagination.page,
+                    totalPages: res.data.pagination.totalPages,
+                    total: res.data.pagination.total
+                }));
+            }
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Lỗi khi lấy danh sách đơn hàng");
+        } finally {
+            setOrdersLoading(false);
+        }
+    }, [id, orderPagination.limit]);
 
     useEffect(() => {
         fetchDetails();
         // We can fetch cancellation request if status is pending_cancellation
-    }, [id]);
+    }, [id, fetchDetails]);
 
     useEffect(() => {
         if (data?.event?.status === "pending_cancellation") {
             fetchCancellationRequest();
         }
-    }, [data?.event?.status]);
+    }, [data?.event?.status, fetchCancellationRequest]);
+
+    useEffect(() => {
+        if (mainTab === "orders") {
+            fetchOrders(orderPagination.page);
+        }
+    }, [mainTab, orderPagination.page, id, fetchOrders]);
 
     const handleForceCancel = async () => {
         if (!forceCancelReason.trim()) {
@@ -218,7 +249,7 @@ export default function AdminEventDetailPage() {
                 <div className="flex items-start gap-4 flex-1">
                     <button 
                         onClick={() => navigate("/admin/events")}
-                        className="p-2 hover:bg-gray-100 rounded-full transition-colors mt-1 flex-shrink-0"
+                        className="p-2 hover:bg-gray-100 rounded-full transition-colors mt-1 shrink-0"
                     >
                         <ArrowLeft className="w-6 h-6 text-gray-600" />
                     </button>
@@ -236,7 +267,7 @@ export default function AdminEventDetailPage() {
                 </div>
                 
                 {/* Actions */}
-                <div className="flex flex-wrap items-center gap-3 flex-shrink-0 pt-1 md:pt-0">
+                <div className="flex flex-wrap items-center gap-3 shrink-0 pt-1 md:pt-0">
                     {event.status === "pending" && (
                         <>
                             <button
@@ -299,8 +330,26 @@ export default function AdminEventDetailPage() {
                 </div>
             </div>
 
-            {/* Metrics Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+            {/* Tabs */}
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-2 flex gap-2">
+                <button
+                    onClick={() => setMainTab("overview")}
+                    className={`px-6 py-2.5 rounded-xl font-semibold text-sm transition-colors ${mainTab === "overview" ? "bg-[#1F7A54] text-white" : "text-gray-600 hover:bg-gray-50"}`}
+                >
+                    Tổng quan
+                </button>
+                <button
+                    onClick={() => setMainTab("orders")}
+                    className={`px-6 py-2.5 rounded-xl font-semibold text-sm transition-colors ${mainTab === "orders" ? "bg-[#1F7A54] text-white" : "text-gray-600 hover:bg-gray-50"}`}
+                >
+                    Đơn hàng
+                </button>
+            </div>
+
+            {mainTab === "overview" && (
+                <>
+                    {/* Metrics Cards */}
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                 <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
                     <p className="text-sm text-gray-500 font-medium">Doanh thu gộp</p>
                     <h3 className="text-2xl font-bold text-gray-900 mt-2">{formatCurrency(metrics.grossRevenue)}</h3>
@@ -323,7 +372,7 @@ export default function AdminEventDetailPage() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
                     <h3 className="text-lg font-bold text-gray-900 mb-6">Tốc độ bán vé (30 ngày qua)</h3>
-                    <div className="h-[300px]">
+                    <div className="h-80">
                         <ResponsiveContainer width="100%" height="100%">
                             <AreaChart data={salesVelocity}>
                                 <defs>
@@ -347,7 +396,7 @@ export default function AdminEventDetailPage() {
 
                 <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
                     <h3 className="text-lg font-bold text-gray-900 mb-6">Phân bổ hạng vé</h3>
-                    <div className="h-[300px]">
+                    <div className="h-80">
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={ticketClassDistribution} layout="vertical" margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
                                 <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f3f4f6" />
@@ -366,6 +415,23 @@ export default function AdminEventDetailPage() {
                             </BarChart>
                         </ResponsiveContainer>
                     </div>
+                </div>
+            </div>
+
+            {/* Event Details Section */}
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mt-6 mb-6">
+                <h3 className="text-lg font-bold text-gray-900 mb-4">Chi tiết Sự kiện</h3>
+                {event.coverImage && (
+                    <div className="mb-6">
+                        <img src={event.coverImage} alt="Cover" className="w-full max-h-100 object-cover rounded-xl shadow-sm" />
+                    </div>
+                )}
+                <div className="prose max-w-none text-gray-600 text-sm">
+                    {event.description ? (
+                        <div dangerouslySetInnerHTML={{ __html: event.description }} />
+                    ) : (
+                        <p className="italic text-gray-400">Không có mô tả cho sự kiện này.</p>
+                    )}
                 </div>
             </div>
 
@@ -396,6 +462,97 @@ export default function AdminEventDetailPage() {
                     </div>
                 </div>
             </div>
+            </>
+            )}
+
+            {mainTab === "orders" && (
+                <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                    <div className="p-6 border-b border-gray-100 flex items-center justify-between">
+                        <h3 className="text-lg font-bold text-gray-900">Danh sách đơn hàng</h3>
+                        <span className="px-3 py-1 bg-gray-100 text-gray-600 rounded-full text-xs font-semibold">
+                            Tổng cộng: {orderPagination.total} đơn
+                        </span>
+                    </div>
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-sm text-left">
+                            <thead className="text-xs text-gray-500 uppercase bg-gray-50 border-b border-gray-100">
+                                <tr>
+                                    <th className="px-6 py-4 font-semibold">Mã đơn</th>
+                                    <th className="px-6 py-4 font-semibold">Ngày tạo</th>
+                                    <th className="px-6 py-4 font-semibold">Khách hàng</th>
+                                    <th className="px-6 py-4 font-semibold text-right">Tổng tiền</th>
+                                    <th className="px-6 py-4 font-semibold">PTTT</th>
+                                    <th className="px-6 py-4 font-semibold">Trạng thái</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100">
+                                {ordersLoading ? (
+                                    <tr>
+                                        <td colSpan="6" className="px-6 py-12 text-center">
+                                            <div className="flex items-center justify-center">
+                                                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#1F7A54]"></div>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ) : orders.length === 0 ? (
+                                    <tr>
+                                        <td colSpan="6" className="px-6 py-12 text-center text-gray-500">
+                                            Chưa có đơn hàng nào cho sự kiện này.
+                                        </td>
+                                    </tr>
+                                ) : (
+                                    orders.map((order) => (
+                                        <tr key={order._id} className="hover:bg-gray-50/50 transition-colors">
+                                            <td className="px-6 py-4 font-mono font-medium text-gray-900">
+                                                {order.orderCode}
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap text-gray-500">
+                                                {formatDate(order.createdAt)}
+                                            </td>
+                                            <td className="px-6 py-4">
+                                                <div className="flex flex-col">
+                                                    <span className="font-semibold text-gray-900">{order.userId?.full_name || "Khách"}</span>
+                                                    <span className="text-xs text-gray-500">{order.userId?.email}</span>
+                                                </div>
+                                            </td>
+                                            <td className="px-6 py-4 text-right font-bold text-[#1F7A54]">
+                                                {formatCurrency(order.finalAmount)}
+                                            </td>
+                                            <td className="px-6 py-4 uppercase text-xs font-semibold text-gray-500">
+                                                {order.paymentMethod === 'wallet' ? 'Ví hệ thống' : order.paymentMethod === 'zalopay' ? 'ZaloPay' : order.paymentMethod}
+                                            </td>
+                                            <td className="px-6 py-4">
+                                                <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                                                    order.status === "completed" ? "bg-green-100 text-green-700" :
+                                                    order.status === "pending" ? "bg-yellow-100 text-yellow-700" :
+                                                    "bg-red-100 text-red-700"
+                                                }`}>
+                                                    {order.status === "completed" ? "Thành công" : order.status === "pending" ? "Chờ thanh toán" : "Thất bại"}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    ))
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                    {orderPagination.totalPages > 1 && (
+                        <div className="p-4 border-t border-gray-100 flex justify-center">
+                            <div className="flex gap-2">
+                                {Array.from({ length: orderPagination.totalPages }).map((_, idx) => (
+                                    <button
+                                        key={idx}
+                                        onClick={() => setOrderPagination(prev => ({ ...prev, page: idx + 1 }))}
+                                        className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${orderPagination.page === idx + 1 ? "bg-[#1F7A54] text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}
+                                    >
+                                        {idx + 1}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                </div>
+            )}
 
             {/* Force Cancel Modal */}
             {forceCancelModalOpen && (

@@ -12,8 +12,11 @@ import {
 } from "./controllers/admin.venue.controller.js";
 import {
     getAllUsers,
-    toggleLockUser,
     getUserDetails,
+    toggleLockUser,
+    adminTopupUser,
+    getUserTickets,
+    getUserWalletTransactions
 } from "./controllers/admin.user.controller.js";
 import {
     getSystemVouchers,
@@ -26,6 +29,7 @@ import {
     rejectOrganizerRequest,
     getAllOrganizations,
     toggleLockOrganization,
+    getOrganizerDetails
 } from "./controllers/admin.organizer.controller.js";
 import {
     getAllEvents,
@@ -36,6 +40,7 @@ import {
     approveEventCancellation,
     rejectEventCancellation,
     getEventCancellationRequests,
+    getEventOrders,
 } from "./controllers/admin.event.controller.js";
 import {
     getDashboardStats,
@@ -58,6 +63,8 @@ import {
     getWithdrawals,
     approveWithdrawal,
     rejectWithdrawal,
+    getUserTransactions,
+    getOrgTransactions
 } from "./controllers/admin.finance.controller.js";
 import { verifyToken, isAdmin } from "../../middleware/middleware.js";
 import { uploadCloud } from "../../middleware/upload.middleware.js";
@@ -78,17 +85,23 @@ router.put("/vouchers/:id", updateSystemVoucher);
 
 router.get("/users", getAllUsers);
 router.get("/users/:userId/details", getUserDetails);
+router.get("/users/:userId/tickets", getUserTickets);
+router.get("/users/:userId/transactions", getUserWalletTransactions);
 router.put("/users/:userId/lock", toggleLockUser);
+router.post("/users/:userId/topup", adminTopupUser);
 
+// Organizers
 router.get("/organizer/requests", getOrganizerRequests);
 router.post("/organizer/requests/:requestId/approve", approveOrganizerRequest);
 router.post("/organizer/requests/:requestId/reject", rejectOrganizerRequest);
 router.get("/organizers", getAllOrganizations);
+router.get("/organizers/:orgId/details", getOrganizerDetails);
 router.put("/organizers/:orgId/lock", toggleLockOrganization);
 
 router.get("/events", getAllEvents);
 router.get("/events/cancellations", getEventCancellationRequests);
 router.get("/events/:eventId", getEventDetails);
+router.get("/events/:eventId/orders", getEventOrders);
 router.post("/events/:eventId/approve", approveEvent);
 router.post("/events/:eventId/force-cancel", forceCancelEvent);
 router.post("/events/:eventId/cancellation/approve", approveEventCancellation);
@@ -120,5 +133,7 @@ router.get("/finances/stats", getFinanceStats);
 router.get("/finances/withdrawals", getWithdrawals);
 router.put("/finances/withdrawals/:id/approve", uploadCloud.single("proofImage"), approveWithdrawal);
 router.put("/finances/withdrawals/:id/reject", rejectWithdrawal);
+router.get("/finances/user-transactions", getUserTransactions);
+router.get("/finances/org-transactions", getOrgTransactions);
 
 export default router;

@@ -32,7 +32,7 @@ const PaymentSuccess = () => {
         );
 
     return (
-        <div className="min-h-screen bg-gray-100 flex items-centers justify-center p-4">
+        <div className="h-fit flex items-centers justify-center p-4 my-auto">
             <div className="bg-white rounded-2xl shadow-xl p-8 max-w-md w-full text-center">
                 <CheckCircle className="w-20 h-20 text-green-500 mx-auto mb-4" />
                 <h1 className="text-2xl font-bold text-gray-900 mb-2">Thanh toán thành công!</h1>

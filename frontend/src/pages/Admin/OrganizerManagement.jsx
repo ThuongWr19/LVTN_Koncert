@@ -1,9 +1,32 @@
 import { useState, useEffect } from 'react';
-import { Building2, FileText, CheckCircle, XCircle, Search, Ban, X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Building2, FileText, CheckCircle, XCircle, Search, Ban, X, ChevronLeft, ChevronRight, Eye, Activity } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { useNavigate } from 'react-router-dom';
 import { adminService } from '../../services/adminService';
 import { exportToExcel } from '../../utils/excelUtils';
 
+const EVENT_STATUS_MAP = {
+    pending: "Chờ duyệt",
+    published: "Đang diễn ra",
+    locked: "Bị khóa",
+    cancelled: "Đã hủy",
+    cancelled_pending_refund: "Đang hoàn tiền",
+    completed: "Đã kết thúc",
+    draft: "Bản nháp"
+};
+
+const EVENT_STATUS_COLOR = {
+    pending: "bg-yellow-100 text-yellow-800",
+    published: "bg-green-100 text-green-800",
+    locked: "bg-red-100 text-red-800",
+    cancelled: "bg-gray-100 text-gray-800",
+    cancelled_pending_refund: "bg-orange-100 text-orange-800",
+    completed: "bg-blue-100 text-blue-800",
+    draft: "bg-gray-100 text-gray-800"
+};
+
 const OrganizerManagementPage = () => {
+    const navigate = useNavigate();
     const [activeTab, setActiveTab] = useState('requests'); 
     const [requests, setRequests] = useState([]);
     const [activeOrganizers, setActiveOrganizers] = useState([]);
@@ -17,6 +40,10 @@ const OrganizerManagementPage = () => {
     const [selectedOrg, setSelectedOrg] = useState(null);
     const [rejectReason, setRejectReason] = useState('');
     const [suspendReason, setSuspendReason] = useState('');
+
+    const [detailsModalOpen, setDetailsModalOpen] = useState(false);
+    const [selectedOrgDetails, setSelectedOrgDetails] = useState(null);
+    const [detailsLoading, setDetailsLoading] = useState(false);
 
     useEffect(() => {
         const fetchRequests = async () => {
@@ -130,6 +157,22 @@ const OrganizerManagementPage = () => {
             setActiveOrganizers(activeOrganizers.map(o => (o.id || o._id) === (org.id || org._id) ? { ...o, status: 'Active' } : o));
         } catch (error) {
             console.error("Failed to restore organization", error);
+        }
+    };
+
+    const handleViewDetails = async (org) => {
+        setDetailsModalOpen(true);
+        setDetailsLoading(true);
+        setSelectedOrgDetails(null);
+        try {
+            const res = await adminService.getOrganizerDetails(org.id || org._id);
+            if (res.success) {
+                setSelectedOrgDetails(res.data);
+            }
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Lỗi tải thông tin chi tiết");
+        } finally {
+            setDetailsLoading(false);
         }
     };
 
@@ -314,27 +357,31 @@ const OrganizerManagementPage = () => {
                                 </thead>
                                 <tbody>
                                     {paginatedOrganizers.map((org) => (
-                                            <tr key={org.id || org._id} className="border-b border-gray-100 last:border-0 hover:bg-gray-50 transition-colors">
+                                            <tr 
+                                                key={org.id || org._id} 
+                                                onClick={() => handleViewDetails(org)}
+                                                className="border-b border-gray-100 last:border-0 hover:bg-gray-100 cursor-pointer transition-colors"
+                                            >
                                                 <td className="px-6 py-4 font-medium text-gray-800">{org.name}</td>
                                                 <td className="px-6 py-4 text-gray-600">{org.taxId}</td>
                                                 <td className="px-6 py-4 text-gray-600">{org.representative}</td>
                                                 <td className="px-6 py-4 text-gray-600">{org.eventsCount}</td>
                                                 <td className="px-6 py-4">
-                                                    <span className={`px-2.5 py-1 rounded-full text-xs font-medium ${org.status === 'Active' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                                                        {org.status}
+                                                    <span className={`px-2.5 py-1 rounded-full text-xs font-medium ${org.status === 'Active' || org.status === 'approved' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                                                        {org.status === 'Active' || org.status === 'approved' ? 'Hoạt động' : 'Bị đình chỉ'}
                                                     </span>
                                                 </td>
-                                                <td className="px-6 py-4 text-right">
-                                                    {org.status === 'Active' ? (
+                                                <td className="px-6 py-4 text-right space-x-2">
+                                                    {org.status === 'Active' || org.status === 'approved' ? (
                                                         <button
-                                                            onClick={() => handleSuspendClick(org)}
+                                                            onClick={(e) => { e.stopPropagation(); handleSuspendClick(org); }}
                                                             className="inline-flex items-center px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-xs font-medium hover:bg-red-100 transition-colors"
                                                         >
                                                             <Ban className="w-3.5 h-3.5 mr-1.5" /> Đình chỉ
                                                         </button>
                                                     ) : (
                                                         <button
-                                                            onClick={() => handleRestore(org)}
+                                                            onClick={(e) => { e.stopPropagation(); handleRestore(org); }}
                                                             className="inline-flex items-center px-3 py-1.5 bg-gray-100 text-gray-700 rounded-lg text-xs font-medium hover:bg-gray-200 transition-colors"
                                                         >
                                                             Phục hồi
@@ -476,6 +523,132 @@ const OrganizerManagementPage = () => {
                             >
                                 Xác nhận đình chỉ
                             </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {detailsModalOpen && (
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-xl shadow-xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
+                        <div className="flex justify-between items-center p-4 border-b border-gray-100">
+                            <h3 className="font-semibold text-lg text-gray-800">Chi tiết Ban tổ chức</h3>
+                            <button onClick={() => setDetailsModalOpen(false)} className="text-gray-400 hover:text-gray-600">
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+                        <div className="p-6 overflow-y-auto custom-scrollbar flex-1">
+                            {detailsLoading ? (
+                                <div className="flex justify-center py-12">
+                                    <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-[#1F7A54]"></div>
+                                </div>
+                            ) : selectedOrgDetails ? (
+                                <div className="space-y-6">
+                                    <div className="flex items-center gap-4 bg-gray-50 p-4 rounded-xl">
+                                        <div className="w-16 h-16 bg-white border border-gray-200 rounded-lg flex items-center justify-center text-xl font-bold text-gray-500 uppercase">
+                                            {selectedOrgDetails.organization?.name?.charAt(0)}
+                                        </div>
+                                        <div>
+                                            <h4 className="text-xl font-bold text-gray-900">{selectedOrgDetails.organization?.name}</h4>
+                                            <p className="text-gray-500 text-sm">MST: {selectedOrgDetails.organization?.taxCode}</p>
+                                        </div>
+                                    </div>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                        <div className="border border-gray-100 rounded-xl p-5 shadow-sm">
+                                            <h5 className="font-semibold text-gray-900 mb-4">Thông tin Người đại diện</h5>
+                                            <div className="space-y-3 text-sm">
+                                                <div className="flex justify-between border-b border-gray-50 pb-2">
+                                                    <span className="text-gray-500">Họ và tên:</span>
+                                                    <span className="font-medium">{selectedOrgDetails.owner?.full_name || "N/A"}</span>
+                                                </div>
+                                                <div className="flex justify-between border-b border-gray-50 pb-2">
+                                                    <span className="text-gray-500">Email:</span>
+                                                    <span className="font-medium">{selectedOrgDetails.owner?.email || "N/A"}</span>
+                                                </div>
+                                                <div className="flex justify-between">
+                                                    <span className="text-gray-500">Điện thoại:</span>
+                                                    <span className="font-medium">{selectedOrgDetails.owner?.phone || "N/A"}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div className="border border-gray-100 rounded-xl p-5 shadow-sm bg-[#1F7A54]/5">
+                                            <h5 className="font-semibold text-gray-900 mb-4">Thống kê</h5>
+                                            <div className="space-y-3">
+                                                <div className="bg-white p-3 rounded-lg flex justify-between items-center shadow-sm">
+                                                    <span className="text-gray-600 font-medium text-sm">Tổng sự kiện</span>
+                                                    <span className="font-bold text-[#1F7A54] text-xl">{selectedOrgDetails.stats?.eventsCount || 0}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="border border-gray-100 rounded-xl p-5 shadow-sm">
+                                        <h5 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                                            <FileText className="w-4 h-4" /> Sự kiện đã tạo
+                                        </h5>
+                                        {selectedOrgDetails.events?.length > 0 ? (
+                                            <div className="overflow-x-auto">
+                                                <table className="w-full text-sm text-left">
+                                                    <thead className="bg-gray-50 text-gray-600 font-medium border-b border-gray-200 text-xs uppercase">
+                                                        <tr>
+                                                            <th className="px-4 py-3">Tên sự kiện</th>
+                                                            <th className="px-4 py-3">Ngày diễn ra</th>
+                                                            <th className="px-4 py-3">Trạng thái</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        {selectedOrgDetails.events.map(ev => (
+                                                            <tr 
+                                                                key={ev._id} 
+                                                                onClick={() => navigate(`/admin/events/${ev._id}`)}
+                                                                className="border-b border-gray-50 last:border-0 hover:bg-gray-100 cursor-pointer transition-colors"
+                                                            >
+                                                                <td className="px-4 py-3 font-medium text-[#1F7A54] hover:underline">{ev.name}</td>
+                                                                <td className="px-4 py-3 text-gray-500">{new Date(ev.startDate).toLocaleDateString("vi-VN")}</td>
+                                                                <td className="px-4 py-3">
+                                                                    <span className={`px-2 py-1 rounded text-xs font-semibold ${EVENT_STATUS_COLOR[ev.status] || 'bg-gray-100 text-gray-800'}`}>
+                                                                        {EVENT_STATUS_MAP[ev.status] || ev.status}
+                                                                    </span>
+                                                                </td>
+                                                            </tr>
+                                                        ))}
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        ) : (
+                                            <p className="text-gray-500 text-sm italic">Chưa có sự kiện nào.</p>
+                                        )}
+                                    </div>
+
+                                    <div className="border border-gray-100 rounded-xl p-5 shadow-sm">
+                                        <h5 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                                            <Activity className="w-4 h-4" /> Lịch sử hoạt động (Audit Logs)
+                                        </h5>
+                                        {selectedOrgDetails.auditLogs?.length > 0 ? (
+                                            <div className="space-y-3">
+                                                {selectedOrgDetails.auditLogs.map(log => (
+                                                    <div key={log._id} className="flex gap-3 text-sm pb-3 border-b border-gray-50 last:border-0 last:pb-0">
+                                                        <div className="min-w-30 text-gray-500 text-xs">
+                                                            {new Date(log.createdAt).toLocaleString("vi-VN")}
+                                                        </div>
+                                                        <div>
+                                                            <span className="font-medium text-gray-800">{log.action}</span>
+                                                            <span className="text-gray-500 ml-2">- {log.reason}</span>
+                                                            <div className="text-xs text-gray-400 mt-1">
+                                                                Thực hiện bởi: {log.actor_id?.full_name || "Admin"}
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        ) : (
+                                            <p className="text-gray-500 text-sm italic">Chưa có lịch sử hoạt động.</p>
+                                        )}
+                                    </div>
+                                </div>
+                            ) : (
+                                <p className="text-center text-red-500">Không tìm thấy thông tin.</p>
+                            )}
                         </div>
                     </div>
                 </div>

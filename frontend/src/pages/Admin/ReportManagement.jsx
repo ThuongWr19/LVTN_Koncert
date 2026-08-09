@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { Flag, Eye, CheckCircle, XCircle, AlertTriangle } from "lucide-react";
 import toast from "react-hot-toast";
@@ -9,7 +9,7 @@ const ReportManagement = () => {
     const [loading, setLoading] = useState(true);
     const [statusFilter, setStatusFilter] = useState("pending");
 
-    const fetchReports = async () => {
+    const fetchReports = useCallback(async () => {
         try {
             setLoading(true);
             const res = await reportService.getAdminReports(statusFilter);
@@ -21,11 +21,11 @@ const ReportManagement = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [statusFilter]);
 
     useEffect(() => {
         fetchReports();
-    }, [statusFilter]);
+    }, [fetchReports]);
 
     const handleUpdateStatus = async (id, status) => {
         try {
@@ -117,7 +117,7 @@ const ReportManagement = () => {
                                                             {report.eventId.name}
                                                         </p>
                                                         <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full mt-1 inline-block">
-                                                            {report.eventId.status}
+                                                            {report.eventId.status === "pending" ? "Chờ duyệt" : report.eventId.status === "published" ? "Đang diễn ra" : report.eventId.status === "locked" ? "Bị khóa" : report.eventId.status === "cancelled" ? "Đã hủy" : report.eventId.status === "pending_cancellation" ? "Chờ hủy" : report.eventId.status === "draft" ? "Bản nháp" : report.eventId.status}
                                                         </span>
                                                     </div>
                                                 </div>

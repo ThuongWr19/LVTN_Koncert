@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { User } from "../../users/user.model.js";
+import { User, WalletTransaction } from "../../users/user.model.js";
 import { Order, ResaleOrder } from "../../orders/order.model.js";
 import { AuditLog } from "../admin.model.js";
 import { Organization, OrganizerMember } from "../../organizers/organizer.model.js";
@@ -156,11 +156,144 @@ export const toggleLockUser = async (req, res) => {
             action: lock ? "lock_user" : "unlock_user",
             target_type: "User",
             target_id: user._id,
+
             reason: reason || (lock ? "Khóa tài khoản User" : "Mở khóa User"),
             severity: "warning",
             details: { lock_status: lock },
         });
         return res.status(200).json({ success: true, message: "Đã cập nhật trạng thái tài khoản" });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi server:", error: error.message });
+    }
+};
+
+// [POST] /api/admin/users/:userId/topup
+export const adminTopupUser = async (req, res) => {
+    const session = await mongoose.startSession();
+    session.startTransaction();
+    try {
+        const { userId } = req.params;
+        const { amount, reason } = req.body;
+        
+        if (!amount || amount <= 0) {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(400).json({ success: false, message: "Số tiền nạp không hợp lệ." });
+        }
+        
+        if (!reason || reason.trim() === "") {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(400).json({ success: false, message: "Vui lòng cung cấp lý do nạp tiền." });
+        }
+
+        const user = await User.findById(userId).session(session);
+        if (!user) {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(404).json({ success: false, message: "Không tìm thấy người dùng." });
+        }
+
+        user.walletBalance = (user.walletBalance || 0) + Number(amount);
+        await user.save({ session });
+
+        await WalletTransaction.create([{
+            userId: user._id,
+            amount: Number(amount),
+            type: "topup",
+            status: "success",
+            description: reason
+        }], { session });
+
+        await AuditLog.create([{
+            actor_id: req.user.userId,
+            action: "admin_topup_user",
+            target_type: "User",
+            target_id: user._id,
+            reason: reason,
+            severity: "warning",
+            details: { amount: Number(amount) },
+        }], { session });
+
+        await session.commitTransaction();
+        session.endSession();
+        return res.status(200).json({ success: true, message: "Đã cộng tiền vào ví người dùng thành công." });
+    } catch (error) {
+        await session.abortTransaction();
+        session.endSession();
+        return res.status(500).json({ success: false, message: "Lỗi server:", error: error.message });
+    }
+};
+
+export const getUserTickets = async (req, res) => {
+    try {
+        const { userId } = req.params;
+        const { page = 1, limit = 10, status } = req.query;
+        
+        const parsedPage = parseInt(page);
+        const parsedLimit = parseInt(limit);
+        const skip = (parsedPage - 1) * parsedLimit;
+
+        let query = { userId: new mongoose.Types.ObjectId(userId) };
+        if (status && status !== "All") query.status = status;
+
+        const Ticket = mongoose.model("Ticket");
+        const tickets = await Ticket.find(query)
+            .populate("eventId", "name startDate")
+            .populate("ticketTypeId", "name price")
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(parsedLimit)
+            .lean();
+
+        const totalTickets = await Ticket.countDocuments(query);
+
+        return res.status(200).json({
+            success: true,
+            data: {
+                tickets,
+                pagination: {
+                    total: totalTickets,
+                    page: parsedPage,
+                    limit: parsedLimit,
+                    totalPages: Math.ceil(totalTickets / parsedLimit),
+                },
+            }
+        });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi server:", error: error.message });
+    }
+};
+
+export const getUserWalletTransactions = async (req, res) => {
+    try {
+        const { userId } = req.params;
+        const { page = 1, limit = 10 } = req.query;
+
+        const parsedPage = parseInt(page);
+        const parsedLimit = parseInt(limit);
+        const skip = (parsedPage - 1) * parsedLimit;
+
+        const transactions = await WalletTransaction.find({ userId: new mongoose.Types.ObjectId(userId) })
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(parsedLimit)
+            .lean();
+
+        const total = await WalletTransaction.countDocuments({ userId: new mongoose.Types.ObjectId(userId) });
+
+        return res.status(200).json({
+            success: true,
+            data: {
+                transactions,
+                pagination: {
+                    total,
+                    page: parsedPage,
+                    limit: parsedLimit,
+                    totalPages: Math.ceil(total / parsedLimit)
+                }
+            }
+        });
     } catch (error) {
         return res.status(500).json({ success: false, message: "Lỗi server:", error: error.message });
     }

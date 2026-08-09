@@ -184,13 +184,14 @@ const EventApprovalPage = () => {
 							{paginatedEvents.map((event) => (
 								<tr
 									key={event.id}
-									className="border-b border-gray-100 last:border-0 hover:bg-gray-50 transition-colors">
+									onClick={() => navigate(`/admin/events/${event.id}`)}
+									className="border-b border-gray-100 last:border-0 hover:bg-gray-100 cursor-pointer transition-colors">
 									<td className="px-6 py-4">
 										<div className="flex items-center">
 											<img
 												src={event.banner}
 												alt={event.name}
-												className="w-12 h-12 rounded-lg object-cover mr-3 flex-shrink-0"
+												className="w-12 h-12 rounded-lg object-cover mr-3 shrink-0"
 											/>
 											<div>
 												<div className="font-medium text-gray-800">{event.name}</div>
@@ -225,16 +226,6 @@ const EventApprovalPage = () => {
 										</span>
 									</td>
 									<td className="px-6 py-4">
-										<div className="flex items-center justify-end gap-2">
-										<button
-											onClick={() => {
-												navigate(`/admin/events/${event.id}`);
-											}}
-											className="inline-flex items-center p-1.5 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors"
-											title="Xem chi tiết">
-											<Eye className="w-4 h-4" />
-										</button>
-										</div>
 									</td>
 								</tr>
 							))}

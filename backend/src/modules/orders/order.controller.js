@@ -218,7 +218,7 @@ export const createOrder = async (req, res) => {
             platformFee: platformFeeValue,
             finalAmount,
             paymentMethod,
-            status: "pending",
+            status: paymentMethod === "wallet" ? "completed" : "pending",
         });
         await order.save({ session });
 
@@ -295,8 +295,49 @@ export const createOrder = async (req, res) => {
             }
         }
 
+        if (paymentMethod === "wallet") {
+            const userWallet = await User.findOneAndUpdate(
+                { _id: userId, walletBalance: { $gte: finalAmount } },
+                { $inc: { walletBalance: -finalAmount } },
+                { session, new: true }
+            );
+
+            if (!userWallet) {
+                await session.abortTransaction();
+                session.endSession();
+                return res.status(400).json({ success: false, message: "Số dư ví không đủ để thanh toán. Vui lòng nạp thêm tiền." });
+            }
+
+            const { WalletTransaction } = await import("../users/user.model.js");
+            await WalletTransaction.create([{
+                userId,
+                eventId,
+                amount: finalAmount,
+                type: "ticket_purchase",
+                status: "success",
+                referenceId: order._id,
+                description: `Thanh toán mua vé bằng ví`
+            }], { session });
+
+            if (eventId) {
+                const { Event } = await import("../events/event.model.js");
+                await Event.findByIdAndUpdate(eventId, { $inc: { escrowBalance: finalAmount } }, { session });
+            }
+        }
+
         await session.commitTransaction();
         session.endSession();
+
+        if (paymentMethod === "wallet") {
+            const { generateTicketsForOrder } = await import("../payments/payment.controller.js");
+            await generateTicketsForOrder(order);
+            
+            return res.status(201).json({
+                success: true,
+                message: "Thanh toán bằng ví thành công",
+                data: { orderId: order._id }
+            });
+        }
 
         if (paymentMethod === "sepay") {
             const bankAccount = process.env.SEPAY_BANK_ACCOUNT;

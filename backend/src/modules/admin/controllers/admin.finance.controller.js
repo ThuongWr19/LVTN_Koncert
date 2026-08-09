@@ -419,3 +419,97 @@ export const rejectWithdrawal = async (req, res) => {
     }
 }
 
+// [GET] /api/admin/finances/user-transactions
+export const getUserTransactions = async (req, res) => {
+    try {
+        const { page = 1, limit = 10, type, status, search } = req.query;
+        const parsedPage = parseInt(page);
+        const parsedLimit = parseInt(limit);
+        const skip = (parsedPage - 1) * parsedLimit;
+        
+        let query = {};
+        if (type && type !== "All") query.type = type;
+        if (status && status !== "All") query.status = status;
+        
+        let userIds = [];
+        if (search) {
+            const users = await User.find({
+                $or: [
+                    { full_name: { $regex: search, $options: "i" } },
+                    { email: { $regex: search, $options: "i" } }
+                ]
+            }).select('_id');
+            userIds = users.map(u => u._id);
+            query.userId = { $in: userIds };
+        }
+
+        const transactions = await WalletTransaction.find(query)
+            .populate("userId", "full_name email avatarUrl")
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(parsedLimit);
+
+        const total = await WalletTransaction.countDocuments(query);
+
+        return res.status(200).json({
+            success: true,
+            data: {
+                transactions,
+                pagination: {
+                    total,
+                    page: parsedPage,
+                    limit: parsedLimit,
+                    totalPages: Math.ceil(total / parsedLimit)
+                }
+            }
+        });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi server", error: error.message });
+    }
+};
+
+// [GET] /api/admin/finances/org-transactions
+export const getOrgTransactions = async (req, res) => {
+    try {
+        const { page = 1, limit = 10, type, status, search } = req.query;
+        const parsedPage = parseInt(page);
+        const parsedLimit = parseInt(limit);
+        const skip = (parsedPage - 1) * parsedLimit;
+        
+        let query = {};
+        if (type && type !== "All") query.type = type;
+        if (status && status !== "All") query.status = status;
+        
+        let orgIds = [];
+        if (search) {
+            const orgs = await Organization.find({
+                name: { $regex: search, $options: "i" }
+            }).select('_id');
+            orgIds = orgs.map(o => o._id);
+            query.orgId = { $in: orgIds };
+        }
+
+        const transactions = await OrgWalletTransaction.find(query)
+            .populate("orgId", "name logoUrl email")
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(parsedLimit);
+
+        const total = await OrgWalletTransaction.countDocuments(query);
+
+        return res.status(200).json({
+            success: true,
+            data: {
+                transactions,
+                pagination: {
+                    total,
+                    page: parsedPage,
+                    limit: parsedLimit,
+                    totalPages: Math.ceil(total / parsedLimit)
+                }
+            }
+        });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi server", error: error.message });
+    }
+};

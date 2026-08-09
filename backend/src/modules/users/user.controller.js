@@ -327,9 +327,43 @@ export const getWallet = async (req, res) => {
 		const user = await User.findById(userId).select("walletBalance bankInfo");
 		if (!user) return res.status(404).json({ success: false, message: "User not found" });
 
-		const transactions = await WalletTransaction.find({ userId }).sort({ createdAt: -1 });
+		const { page = 1, limit = 10, type, status, search } = req.query;
+		const skip = (parseInt(page) - 1) * parseInt(limit);
 
-		return res.status(200).json({ success: true, balance: user.walletBalance, bankInfo: user.bankInfo, transactions });
+		const query = { userId };
+
+		if (type && type !== "all") {
+			query.type = type;
+		}
+
+		if (status && status !== "all") {
+			query.status = status;
+		}
+
+		if (search) {
+			query.description = { $regex: search, $options: "i" };
+		}
+
+		const totalTransactions = await WalletTransaction.countDocuments(query);
+		const transactions = await WalletTransaction.find(query)
+			.sort({ createdAt: -1 })
+			.skip(skip)
+			.limit(parseInt(limit));
+
+		const totalPages = Math.ceil(totalTransactions / parseInt(limit)) || 1;
+
+		return res.status(200).json({
+			success: true,
+			balance: user.walletBalance,
+			bankInfo: user.bankInfo,
+			transactions,
+			pagination: {
+				totalItems: totalTransactions,
+				totalPages,
+				currentPage: parseInt(page),
+				limit: parseInt(limit)
+			}
+		});
 	} catch (error) {
 		return res.status(500).json({ success: false, message: error.message });
 	}
@@ -398,6 +432,47 @@ export const requestWithdrawal = async (req, res) => {
 		});
 
 		return res.status(200).json({ success: true, message: "Tạo yêu cầu rút tiền thành công. Vui lòng chờ admin duyệt." });
+	} catch (error) {
+		return res.status(500).json({ success: false, message: error.message });
+	}
+};
+
+// [POST] /api/users/wallet/topup
+export const topupWallet = async (req, res) => {
+	try {
+		const userId = req.user.userId;
+		const { amount } = req.body;
+
+		if (!amount || isNaN(amount) || amount < 10000) {
+			return res.status(400).json({ success: false, message: "Số tiền nạp tối thiểu là 10.000 VNĐ" });
+		}
+
+		const paymentCode = `KNCTUP${Date.now()}${Math.random().toString(36).substring(2, 6)}`.toUpperCase();
+
+		const { TopupRequest } = await import("../payments/payment.model.js");
+		const topup = await TopupRequest.create({
+			userId,
+			amount,
+			paymentCode,
+			status: "pending"
+		});
+
+		const bankAccount = process.env.SEPAY_BANK_ACCOUNT || "0396030103";
+		const bankName = process.env.SEPAY_BANK_NAME || "MBBank";
+		const desPrefix = bankName === "VietinBank" ? "SEVQR" : "";
+		const qrCodeUrl = `https://qr.sepay.vn/img?acc=${bankAccount}&bank=${bankName}&amount=${amount}&des=${desPrefix}${paymentCode}`;
+
+		return res.status(200).json({ 
+			success: true, 
+			message: "Tạo yêu cầu nạp tiền thành công",
+			data: {
+				qrCodeUrl,
+				paymentCode,
+				amount,
+				bankAccount,
+				bankName
+			}
+		});
 	} catch (error) {
 		return res.status(500).json({ success: false, message: error.message });
 	}
