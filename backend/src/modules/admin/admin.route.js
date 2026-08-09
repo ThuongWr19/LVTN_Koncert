@@ -1,64 +1,80 @@
 import express from "express";
 import {
+    getVenues,
+    createVenue,
+    getVenueById,
+    updateVenue,
+    deleteVenue,
+    getCategories,
+    createCategory,
+    updateCategory,
+    deleteCategory,
+} from "./controllers/admin.venue.controller.js";
+import {
     getAllUsers,
     toggleLockUser,
     getUserDetails,
+} from "./controllers/admin.user.controller.js";
+import {
+    getSystemVouchers,
+    createSystemVoucher,
+    updateSystemVoucher,
+} from "./controllers/admin.voucher.controller.js";
+import {
     getOrganizerRequests,
     approveOrganizerRequest,
     rejectOrganizerRequest,
     getAllOrganizations,
     toggleLockOrganization,
+} from "./controllers/admin.organizer.controller.js";
+import {
     getAllEvents,
     getEventDetails,
     forceCancelEvent,
     approveEvent,
-    getVenues,
-    getVenueById,
-    createVenue,
-    updateVenue,
-    deleteVenue,
     toggleLockEvent,
     approveEventCancellation,
     rejectEventCancellation,
     getEventCancellationRequests,
+} from "./controllers/admin.event.controller.js";
+import {
+    getDashboardStats,
+} from "./controllers/admin.dashboard.controller.js";
+import {
     getSettings,
     updateSettings,
-    getCategories,
-    createCategory,
-    updateCategory,
-    deleteCategory,
     getAuditLogs,
-    getDashboardStats,
+} from "./controllers/admin.system.controller.js";
+import {
+    getAdvertisementPackages,
+    createAdvertisementPackage,
+    updateAdvertisementPackage,
+} from "./controllers/admin.ads.controller.js";
+import {
+    getFinanceStats,
     updatePlatformFee,
     getPlatformFees,
     deletePlatformFee,
     getWithdrawals,
     approveWithdrawal,
     rejectWithdrawal,
-    getFinanceStats,
-    getAdvertisementPackages,
-    createAdvertisementPackage,
-    updateAdvertisementPackage,
-    createAdvertisementOrder,
-    getEventAdvertisementOrders,
-    cancelAdvertisementOrder,
-} from "./admin.controller.js";
+} from "./controllers/admin.finance.controller.js";
 import { verifyToken, isAdmin } from "../../middleware/middleware.js";
 import { uploadCloud } from "../../middleware/upload.middleware.js";
 
 const router = express.Router();
 
-// Advertisements Routes (B2B) - Organizer accessible
-router.get("/advertisements/packages", verifyToken, getAdvertisementPackages); 
-router.post("/advertisements/orders", verifyToken, createAdvertisementOrder);
-router.get("/advertisements/orders/:eventId", verifyToken, getEventAdvertisementOrders);
-router.post("/advertisements/orders/:orderId/cancel", verifyToken, cancelAdvertisementOrder);
 
 // --- Admin Only Routes Below ---
 router.use(verifyToken, isAdmin);
 
+router.get("/advertisements/packages", getAdvertisementPackages);
 router.post("/advertisements/packages", createAdvertisementPackage);
 router.put("/advertisements/packages/:id", updateAdvertisementPackage);
+
+router.get("/vouchers", getSystemVouchers);
+router.post("/vouchers", createSystemVoucher);
+router.put("/vouchers/:id", updateSystemVoucher);
 
 router.get("/users", getAllUsers);
 router.get("/users/:userId/details", getUserDetails);

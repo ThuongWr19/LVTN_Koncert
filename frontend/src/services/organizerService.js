@@ -30,6 +30,10 @@ const organizerService = {
     createTopupRequest: (amount) => axiosInstance.post("/organizers/my-org/wallet/topup", { amount }),
     getTopupStatus: (topupId) => axiosInstance.get(`/organizers/my-org/wallet/topup/${topupId}/status`),
     getWalletTransactions: (params) => axiosInstance.get("/organizers/my-org/wallet/transactions", { params }),
-};
 
+    getAdvertisementPackages: () => axiosInstance.get("/organizers/advertisements/packages"),
+    createAdvertisementOrder: (data) => axiosInstance.post("/organizers/advertisements/orders", data),
+    getEventAdvertisementOrders: (eventId) => axiosInstance.get(`/organizers/advertisements/orders/${eventId}`),
+    cancelAdvertisementOrder: (orderId) => axiosInstance.post(`/organizers/advertisements/orders/${orderId}/cancel`),
+};
 export default organizerService;

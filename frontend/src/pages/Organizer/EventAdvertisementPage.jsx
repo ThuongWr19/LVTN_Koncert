@@ -1,11 +1,13 @@
 import { useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
-import { Star, CheckCircle2, Shield, X, Rocket, Clock } from "lucide-react";
+import { Star, CheckCircle2, Shield, X, Rocket, Clock, Ticket } from "lucide-react";
 import { adminService } from "../../services/adminService";
+import voucherService from "../../services/voucherService";
+import organizerService from "../../services/organizerService";
 import { toast } from "react-hot-toast";
 
 const EventAdvertisementPage = () => {
-    const { id } = useParams(); // eventId
+    const { id } = useParams();
     const [packages, setPackages] = useState([]);
     const [loading, setLoading] = useState(true);
     const [selectedPackage, setSelectedPackage] = useState(null);
@@ -13,23 +15,42 @@ const EventAdvertisementPage = () => {
     const [orderInfo, setOrderInfo] = useState(null);
     const [creatingOrder, setCreatingOrder] = useState(false);
     const [ordersHistory, setOrdersHistory] = useState([]);
-    const [sepayConfig, setSepayConfig] = useState({ account: '0000000001', bank: 'MBBank' });
+    const [sepayConfig, setSepayConfig] = useState({ account: '0000000001', bank: 'MBBank', paymentTime: 15 });
     const [timeLeft, setTimeLeft] = useState(null);
     const [selectedOrder, setSelectedOrder] = useState(null);
     const [detailModalOpen, setDetailModalOpen] = useState(false);
+    const [checkoutModalOpen, setCheckoutModalOpen] = useState(false);
+    const [voucherCodeInput, setVoucherCodeInput] = useState("");
+    const [appliedVoucherData, setAppliedVoucherData] = useState(null);
+    const [validatingVoucher, setValidatingVoucher] = useState(false);
+    const [availableVouchers, setAvailableVouchers] = useState([]);
 
     useEffect(() => {
         fetchPackages();
         fetchOrdersHistory();
+        fetchVouchers();
     }, []);
 
-    const fetchOrdersHistory = async () => {
+    async function fetchVouchers() {
         try {
-            const res = await adminService.getEventAdvertisementOrders(id);
+            const res = await voucherService.getSystemVouchers("organizer");
             if (res.success) {
-                setOrdersHistory(res.data);
-                if (res.sepayAccount) {
-                    setSepayConfig({ account: res.sepayAccount, bank: res.sepayBank });
+                const vouchersList = res.data.vouchers || res.data || [];
+                const activeVouchers = vouchersList.filter(v => v.status === "active" && (!v.usageLimit || v.usedCount < v.usageLimit) && new Date(v.validFrom) <= new Date() && new Date(v.validUntil) >= new Date());
+                setAvailableVouchers(activeVouchers);
+            }
+        } catch (error) {
+            console.error("Lỗi lấy voucher", error);
+        }
+    }
+
+    async function fetchOrdersHistory() {
+        try {
+            const res = await organizerService.getEventAdvertisementOrders(id);
+            if (res.data.success) {
+                setOrdersHistory(res.data.data);
+                if (res.data.sepayAccount) {
+                    setSepayConfig({ account: res.data.sepayAccount, bank: res.data.sepayBank, paymentTime: res.data.paymentTime || 15 });
                 }
             }
         } catch (error) {
@@ -40,8 +61,8 @@ const EventAdvertisementPage = () => {
     const handleCancelOrder = async (orderId) => {
         if (!window.confirm("Bạn có chắc chắn muốn hủy đơn hàng này?")) return;
         try {
-            const res = await adminService.cancelAdvertisementOrder(orderId);
-            if (res.success) {
+            const res = await organizerService.cancelAdvertisementOrder(orderId);
+            if (res.data.success) {
                 toast.success("Hủy đơn hàng thành công");
                 fetchOrdersHistory();
             }
@@ -54,7 +75,8 @@ const EventAdvertisementPage = () => {
         setOrderInfo({
             order,
             sepayAccount: sepayConfig.account,
-            sepayBank: sepayConfig.bank
+            sepayBank: sepayConfig.bank,
+            paymentTime: sepayConfig.paymentTime || 15
         });
         setQrModalOpen(true);
     };
@@ -64,10 +86,10 @@ const EventAdvertisementPage = () => {
         if (qrModalOpen && orderInfo?.order) {
             interval = setInterval(async () => {
                 try {
-                    const res = await adminService.getEventAdvertisementOrders(id);
-                    if (res.success) {
-                        setOrdersHistory(res.data);
-                        const updatedOrder = res.data.find(o => o._id === orderInfo.order._id);
+                    const res = await organizerService.getEventAdvertisementOrders(id);
+                    if (res.data.success) {
+                        setOrdersHistory(res.data.data);
+                        const updatedOrder = res.data.data.find(o => o._id === orderInfo.order._id);
                         if (updatedOrder && updatedOrder.status === 'paid') {
                             clearInterval(interval);
                             setQrModalOpen(false);
@@ -85,7 +107,7 @@ const EventAdvertisementPage = () => {
     useEffect(() => {
         let timerInterval;
         if (qrModalOpen && orderInfo?.order?.createdAt) {
-            const expireTime = new Date(orderInfo.order.createdAt).getTime() + 15 * 60 * 1000;
+            const expireTime = new Date(orderInfo.order.createdAt).getTime() + (orderInfo.paymentTime || 15) * 60 * 1000;
             
             const updateTimer = () => {
                 const now = new Date().getTime();
@@ -109,12 +131,12 @@ const EventAdvertisementPage = () => {
         return () => clearInterval(timerInterval);
     }, [qrModalOpen, orderInfo]);
 
-    const fetchPackages = async () => {
+    async function fetchPackages() {
         try {
             setLoading(true);
-            const res = await adminService.getAdvertisementPackages();
-            if (res.success) {
-                setPackages(res.data.filter(pkg => pkg.status === "active"));
+            const res = await organizerService.getAdvertisementPackages();
+            if (res.data.success) {
+                setPackages(res.data.data.filter(pkg => pkg.status === "active"));
             }
         } catch (error) {
             toast.error("Không thể tải danh sách gói quảng cáo");
@@ -123,22 +145,60 @@ const EventAdvertisementPage = () => {
         }
     };
 
-    const handleBuyPackage = async (pkg) => {
+    const handleOpenCheckout = (pkg) => {
+        setSelectedPackage(pkg);
+        setVoucherCodeInput("");
+        setAppliedVoucherData(null);
+        setCheckoutModalOpen(true);
+    };
+
+    const handleApplyVoucher = async () => {
+        if (!voucherCodeInput.trim()) {
+            toast.error("Vui lòng nhập mã giảm giá");
+            return;
+        }
         try {
-            setCreatingOrder(true);
-            const res = await adminService.createAdvertisementOrder({
-                eventId: id,
-                packageId: pkg._id
+            setValidatingVoucher(true);
+            const res = await voucherService.validateSystemVoucher({
+                code: voucherCodeInput.trim(),
+                target: "organizer",
+                orderAmount: selectedPackage.price
             });
             if (res.success) {
-                setSelectedPackage(pkg);
+                setAppliedVoucherData(res.data);
+                toast.success("Áp dụng mã giảm giá thành công");
+            }
+        } catch (error) {
+            setAppliedVoucherData(null);
+            toast.error(error.response?.data?.message || "Mã giảm giá không hợp lệ");
+        } finally {
+            setValidatingVoucher(false);
+        }
+    };
+
+    const handleBuyPackage = async () => {
+        try {
+            setCreatingOrder(true);
+            const res = await organizerService.createAdvertisementOrder({
+                eventId: id,
+                packageId: selectedPackage._id,
+                voucherCode: appliedVoucherData?.voucher?.code
+            });
+            if (res.data.success) {
+                setCheckoutModalOpen(false);
                 setOrderInfo({
-                    order: res.data.order,
+                    order: res.data.data,
                     sepayAccount: res.data.sepayAccount || sepayConfig.account,
-                    sepayBank: res.data.sepayBank || sepayConfig.bank
+                    sepayBank: res.data.sepayBank || sepayConfig.bank,
+                    paymentTime: res.data.paymentTime || sepayConfig.paymentTime || 15
                 });
-                setQrModalOpen(true);
-                fetchOrdersHistory();
+                if (res.data.data.amount === 0) {
+                    toast.success("Thanh toán thành công! Sự kiện của bạn đã được đẩy lên trang nổi bật.");
+                    fetchOrdersHistory();
+                } else {
+                    setQrModalOpen(true);
+                    fetchOrdersHistory();
+                }
             }
         } catch (error) {
             toast.error(error.response?.data?.message || "Có lỗi xảy ra khi tạo đơn hàng");
@@ -182,21 +242,69 @@ const EventAdvertisementPage = () => {
                 )}
             </div>
 
+            {availableVouchers.length > 0 && (
+                <div className="mb-8 max-w-5xl animate-in fade-in slide-in-from-bottom-4 duration-500">
+                    <h2 className="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
+                        <Ticket className="w-6 h-6 text-primary-500" /> Ưu đãi dành riêng cho Ban tổ chức
+                    </h2>
+                    <div className="flex gap-4 overflow-x-auto pb-4 snap-x">
+                        {availableVouchers.map(voucher => (
+                            <div key={voucher._id} className="min-w-[300px] snap-start bg-gradient-to-br from-primary-50 to-white border border-primary-100 rounded-2xl p-5 shadow-sm flex flex-col justify-between">
+                                <div>
+                                    <div className="flex justify-between items-start mb-3">
+                                        <span className="font-black text-xl text-primary-700 tracking-wider bg-white px-3 py-1 rounded-lg border border-primary-100 border-dashed">{voucher.code}</span>
+                                        <span className="text-xs font-bold px-2 py-1 bg-primary-100 text-primary-700 rounded-lg uppercase">
+                                            {voucher.discountType === "percentage" ? `Giảm ${voucher.discountValue}%` : `Giảm ${(voucher.discountValue / 1000)}k`}
+                                        </span>
+                                    </div>
+                                    <p className="text-sm text-gray-600 mb-5">
+                                        {voucher.minOrderValue > 0 ? `Áp dụng cho đơn từ ${voucher.minOrderValue.toLocaleString("vi-VN")}đ.` : "Áp dụng cho mọi gói quảng cáo."}
+                                    </p>
+                                </div>
+                                <button 
+                                    onClick={() => {
+                                        setVoucherCodeInput(voucher.code);
+                                        navigator.clipboard.writeText(voucher.code);
+                                        toast.success(`Đã sao chép mã ${voucher.code}`);
+                                    }}
+                                    className="w-full py-2.5 bg-white border-2 border-primary-200 text-primary-700 hover:bg-primary-50 hover:border-primary-300 font-bold rounded-xl transition-all text-sm"
+                                >
+                                    Sao chép mã
+                                </button>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            )}
+
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl">
                 {packages.map((pkg, idx) => (
                     <div 
                         key={pkg._id} 
-                        className={`bg-white rounded-3xl p-6 border-2 transition-all hover:-translate-y-1 hover:shadow-xl ${
-                            idx === 1 
-                                ? 'border-primary-500 shadow-lg shadow-primary-500/10 scale-105 z-10' 
-                                : 'border-gray-100 hover:border-primary-200'
-                        }`}
+                        className={`relative overflow-hidden bg-white rounded-3xl p-6 border-2 transition-all hover:-translate-y-1 hover:shadow-xl border-gray-100 hover:border-primary-200`}
                     >
-                        <div className="mb-6">
+                        {pkg.bonusDays > 0 && (
+                            <div className="absolute top-5 -right-8 rotate-45 bg-gradient-to-r from-orange-500 to-red-500 text-white text-xs font-black py-1 px-10 shadow-md">
+                                TẶNG {pkg.bonusDays} NGÀY
+                            </div>
+                        )}
+                        <div className="mb-6 mt-2">
                             <h3 className="text-lg font-bold text-gray-900 mb-2">{pkg.name}</h3>
-                            <div className="flex items-baseline gap-1">
-                                <span className="text-3xl font-black text-gray-900">{pkg.price.toLocaleString("vi-VN")}đ</span>
-                                <span className="text-gray-500 font-medium">/ {pkg.durationInDays} ngày</span>
+                            <div className="flex flex-col gap-1">
+                                <div className="flex items-baseline gap-2">
+                                    <span className="text-3xl font-black text-gray-900">{pkg.price.toLocaleString("vi-VN")}đ</span>
+                                    <span className="text-gray-500 font-medium">/ {pkg.durationInDays} ngày</span>
+                                </div>
+                                {pkg.originalPrice && pkg.originalPrice > pkg.price && (
+                                    <div className="flex items-center gap-2 mt-1">
+                                        <span className="text-sm font-medium text-gray-400 line-through">
+                                            {pkg.originalPrice.toLocaleString("vi-VN")}đ
+                                        </span>
+                                        <span className="text-xs font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded-full">
+                                            GIẢM {Math.round((1 - pkg.price / pkg.originalPrice) * 100)}%
+                                        </span>
+                                    </div>
+                                )}
                             </div>
                         </div>
 
@@ -220,16 +328,11 @@ const EventAdvertisementPage = () => {
                         </div>
 
                         <button
-                            onClick={() => handleBuyPackage(pkg)}
-                            disabled={creatingOrder}
-                            className={`w-full py-3.5 rounded-xl font-bold transition-all flex items-center justify-center gap-2 ${
-                                idx === 1 
-                                    ? 'bg-primary-600 text-white hover:bg-primary-700 shadow-lg shadow-primary-600/20' 
-                                    : 'bg-gray-50 text-gray-900 hover:bg-gray-100'
-                            }`}
+                            onClick={() => handleOpenCheckout(pkg)}
+                            className={`w-full py-3.5 rounded-xl font-bold transition-all flex items-center justify-center gap-2 bg-primary-600 text-white hover:bg-primary-700 shadow-lg shadow-primary-600/20`}
                         >
-                            {creatingOrder ? <div className="w-5 h-5 border-2 border-current border-t-transparent rounded-full animate-spin" /> : <Rocket className="w-5 h-5" />}
-                            Mua ngay {pkg.durationInDays} ngày
+                            <Rocket className="w-5 h-5" />
+                            Mua ngay {pkg.durationInDays + (pkg.bonusDays || 0)} ngày
                         </button>
                     </div>
                 ))}
@@ -240,7 +343,6 @@ const EventAdvertisementPage = () => {
                 )}
             </div>
 
-            {/* Orders History Table */}
             <div className="max-w-5xl mt-12">
                 <h2 className="text-2xl font-bold text-gray-900 mb-6">Lịch sử giao dịch & Hóa đơn</h2>
                 <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
@@ -319,7 +421,6 @@ const EventAdvertisementPage = () => {
                 </div>
             </div>
 
-            {/* Order Detail Modal */}
             {detailModalOpen && selectedOrder && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
                     <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setDetailModalOpen(false)}></div>
@@ -401,7 +502,81 @@ const EventAdvertisementPage = () => {
                 </div>
             )}
 
-            {/* QR Payment Modal */}
+            {checkoutModalOpen && selectedPackage && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+                    <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setCheckoutModalOpen(false)}></div>
+                    <div className="relative bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden animate-in fade-in zoom-in duration-200">
+                        <button 
+                            onClick={() => setCheckoutModalOpen(false)}
+                            className="absolute top-4 right-4 p-2 bg-gray-100 text-gray-500 hover:bg-gray-200 rounded-full transition-colors z-10"
+                        >
+                            <X className="w-5 h-5" />
+                        </button>
+                        <div className="p-8">
+                            <h2 className="text-2xl font-black text-gray-900 mb-6">Thanh Toán Gói Quảng Cáo</h2>
+                            
+                            <div className="bg-gray-50 rounded-2xl p-4 mb-6">
+                                <h3 className="font-bold text-gray-900 text-lg">{selectedPackage.name}</h3>
+                                <div className="flex justify-between items-center mt-2">
+                                    <span className="text-gray-500">Thời gian: {selectedPackage.durationInDays + (selectedPackage.bonusDays || 0)} ngày</span>
+                                    <span className="font-bold text-gray-900">{selectedPackage.price.toLocaleString("vi-VN")}đ</span>
+                                </div>
+                            </div>
+
+                            <div className="mb-6">
+                                <label className="block text-sm font-medium text-gray-700 mb-2 flex items-center gap-2">
+                                    <Ticket className="w-4 h-4 text-primary-500" /> Mã giảm giá (Voucher)
+                                </label>
+                                <div className="flex gap-2">
+                                    <input
+                                        type="text"
+                                        placeholder="Nhập mã CODE"
+                                        value={voucherCodeInput}
+                                        onChange={(e) => setVoucherCodeInput(e.target.value.toUpperCase())}
+                                        className="flex-1 px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 outline-none uppercase"
+                                    />
+                                    <button
+                                        onClick={handleApplyVoucher}
+                                        disabled={validatingVoucher || !voucherCodeInput}
+                                        className="px-4 py-2 bg-gray-900 text-white font-medium rounded-xl hover:bg-gray-800 disabled:opacity-50"
+                                    >
+                                        {validatingVoucher ? "..." : "Áp dụng"}
+                                    </button>
+                                </div>
+                                {appliedVoucherData && (
+                                    <div className="mt-3 p-3 bg-green-50 border border-green-200 rounded-xl">
+                                        <div className="flex justify-between items-center text-sm">
+                                            <span className="text-green-800 font-medium">Giảm giá:</span>
+                                            <span className="font-bold text-green-700">-{appliedVoucherData.discountAmount.toLocaleString("vi-VN")}đ</span>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="border-t border-gray-200 pt-4 mb-8">
+                                <div className="flex justify-between items-end">
+                                    <span className="text-gray-600 font-medium">Tổng thanh toán:</span>
+                                    <span className="text-2xl font-black text-primary-600">
+                                        {appliedVoucherData 
+                                            ? Math.max(0, selectedPackage.price - appliedVoucherData.discountAmount).toLocaleString("vi-VN")
+                                            : selectedPackage.price.toLocaleString("vi-VN")
+                                        }đ
+                                    </span>
+                                </div>
+                            </div>
+
+                            <button
+                                onClick={handleBuyPackage}
+                                disabled={creatingOrder}
+                                className="w-full py-4 bg-primary-600 text-white rounded-xl font-bold hover:bg-primary-700 transition-all shadow-lg shadow-primary-600/20 flex items-center justify-center gap-2"
+                            >
+                                {creatingOrder ? <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : "Tạo Đơn & Thanh Toán"}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {qrModalOpen && orderInfo && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
                     <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setQrModalOpen(false)}></div>
@@ -429,9 +604,6 @@ const EventAdvertisementPage = () => {
                             )}
 
                             <div className="bg-gray-50 p-4 rounded-2xl border border-gray-100 flex flex-col items-center justify-center">
-                                {/* 
-                                    VietQR format: https://qr.sepay.vn/img?acc={STK}&bank={BANK}&amount={GIA}&des={MA} 
-                                */}
                                 <img 
                                     src={`https://qr.sepay.vn/img?acc=${orderInfo.sepayAccount}&bank=${orderInfo.sepayBank}&amount=${orderInfo.order.amount}&des=${orderInfo.order.paymentCode}`}
                                     alt="QR Thanh Toán"

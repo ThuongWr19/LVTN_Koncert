@@ -134,7 +134,7 @@ export const sepayWebhook = async (req, res) => {
     const isPromo = /^KNCPRM/i.test(code || "");
 
     if (isPromo) {
-        const { AdvertisementOrder, AdvertisementPackage } = await import("../admin/admin.model.js");
+        const { AdvertisementOrder, AdvertisementPackage } = await import("../organizers/advertisement.model.js");
         const order = await AdvertisementOrder.findOne({ paymentCode: code }).populate('packageId');
         
         if (!order) return res.status(200).json({ success: true, message: "Advertisement order not found - Ignored" });
@@ -146,7 +146,7 @@ export const sepayWebhook = async (req, res) => {
         if (!event) return res.status(404).json({ success: false, message: "Event not found" });
 
         const now = new Date();
-        const duration = order.packageId?.durationInDays || 7;
+        const duration = (order.packageId?.durationInDays || 7) + (order.packageId?.bonusDays || 0);
         
         let startFrom = now;
         // Nếu sự kiện đang được quảng cáo và hạn cũ vẫn còn trong tương lai -> cộng dồn

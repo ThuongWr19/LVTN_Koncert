@@ -11,7 +11,7 @@ import { exportMultipleSheetsToExcel } from "../../utils/excelUtils";
 import { generateAdminDashboardPDF } from "../../utils/pdfUtils";
 import toast from "react-hot-toast";
 
-const StatCard = ({ title, value, icon: Icon, trend, trendUp, onClick, colorClass, bgClass, isLoading }) => (
+const StatCard = ({ title, value, icon: Icon, trend, trendUp, onClick, colorClass, bgClass, isLoading, children }) => (
     <div 
         onClick={onClick}
         className={`relative overflow-hidden bg-white p-6 rounded-2xl border border-gray-100 shadow-sm transition-all duration-300 hover:shadow-md hover:-translate-y-1 ${onClick ? 'cursor-pointer' : ''} group`}
@@ -33,6 +33,7 @@ const StatCard = ({ title, value, icon: Icon, trend, trendUp, onClick, colorClas
                 </h3>
                 <p className="text-sm font-medium text-gray-500">{title}</p>
             </div>
+            {children && <div className="mt-4">{children}</div>}
         </div>
     </div>
 );
@@ -73,13 +74,15 @@ const DashboardPage = () => {
     const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
 
     const [isLoading, setIsLoading] = useState(true);
+    const [taskFilter, setTaskFilter] = useState("all");
     const [stats, setStats] = useState({
         users: { total: 0, clients: 0, organizers: 0 },
         events: { pending: 0, active: 0, suspended: 0 },
         organizerRequests: 0,
         recentPendingTasks: [],
         revenueData: [],
-        revenueInfo: { gmv: 0, net: 0, payout: 0 }
+        revenueInfo: { gmv: 0, net: 0, payout: 0, breakdown: { tickets: 0, ads: 0 } },
+        topLists: { events: [], organizers: [] }
     });
 
     useEffect(() => {
@@ -168,16 +171,21 @@ const DashboardPage = () => {
                             total: data.users?.total || 0,
                             clients: data.users?.customers || 0,
                             organizers: data.users?.organizers || 0,
+                            admins: data.users?.admins || 0,
+                            newThisMonth: data.users?.newThisMonth || 0,
                         },
                         events: {
+                            total: data.events?.total || 0,
                             pending: data.events?.pending || 0,
                             active: data.events?.published || 0,
                             suspended: data.events?.locked || 0,
+                            newThisMonth: data.events?.newThisMonth || 0,
                         },
                         organizerRequests: data.organizations?.pendingRequests || 0,
                         recentPendingTasks: pendingTasks.slice(0, 5),
                         revenueData: data.revenueByMonth || [],
-                        revenueInfo: data.revenue || { gmv: 0, net: 0, payout: 0 },
+                        revenueInfo: data.revenue || { gmv: 0, net: 0, payout: 0, breakdown: { tickets: 0, ads: 0 } },
+                        topLists: data.topLists || { events: [], organizers: [] }
                     });
                 }
             } catch (error) {
@@ -252,7 +260,7 @@ const DashboardPage = () => {
                 <div className="flex items-center gap-3">
                     <div className="flex items-center gap-2 bg-white px-4 py-2 rounded-xl shadow-sm border border-gray-100 text-sm font-medium text-gray-600">
                         <Calendar size={16} className="text-[#1F7A54]" />
-                        {new Date().toLocaleDateString('vi-VN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+                        Báo cáo: Toàn thời gian
                     </div>
                     
                     <div className="relative">
@@ -294,21 +302,44 @@ const DashboardPage = () => {
                     colorClass="text-blue-600"
                     bgClass="bg-blue-50"
                     isLoading={isLoading}
-                />
+                    trend={stats.revenueInfo.gmvGrowth === 'new' ? 'Mới' : (stats.revenueInfo.gmvGrowth != null ? `${Math.abs(stats.revenueInfo.gmvGrowth).toFixed(1)}%` : null)}
+                    trendUp={stats.revenueInfo.gmvGrowth === 'new' || stats.revenueInfo.gmvGrowth >= 0}
+                >
+                    <div className="text-xs text-gray-400 mt-2 text-center">Toàn thời gian</div>
+                </StatCard>
                 <StatCard
                     title="Doanh Thu Thuần Của Sàn"
                     value={new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(stats.revenueInfo.net)}
                     colorClass="text-emerald-600"
                     bgClass="bg-emerald-50"
                     isLoading={isLoading}
-                />
+                    trend={stats.revenueInfo.netGrowth === 'new' ? 'Mới' : (stats.revenueInfo.netGrowth != null ? `${Math.abs(stats.revenueInfo.netGrowth).toFixed(1)}%` : null)}
+                    trendUp={stats.revenueInfo.netGrowth === 'new' || stats.revenueInfo.netGrowth >= 0}
+                >
+                    <div className="flex flex-col gap-1.5 pt-3 border-t border-gray-100">
+                        <div className="flex justify-between text-xs">
+                            <span className="text-gray-500">Từ bán vé:</span>
+                            <span className="font-semibold text-gray-700">
+                                {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(stats.revenueInfo.breakdown?.tickets || 0)}
+                            </span>
+                        </div>
+                        <div className="flex justify-between text-xs">
+                            <span className="text-gray-500">Từ gói quảng cáo:</span>
+                            <span className="font-semibold text-gray-700">
+                                {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(stats.revenueInfo.breakdown?.ads || 0)}
+                            </span>
+                        </div>
+                    </div>
+                </StatCard>
                 <StatCard
                     title="Tiền Chờ Đối Soát (Giải ngân)"
                     value={new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(stats.revenueInfo.payout)}
                     colorClass="text-amber-600"
                     bgClass="bg-amber-50"
                     isLoading={isLoading}
-                />
+                >
+                    <div className="text-xs text-gray-400 mt-2 text-center">Toàn thời gian</div>
+                </StatCard>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -318,14 +349,17 @@ const DashboardPage = () => {
                     colorClass="text-blue-600"
                     bgClass="bg-blue-50"
                     isLoading={isLoading}
+                    trend={`+${stats.users.newThisMonth || 0}`}
+                    trendUp={true}
                 />
                 <StatCard
-                    title="Sự Kiện Chờ Duyệt"
-                    value={stats.events.pending}
+                    title="Tổng Sự Kiện"
+                    value={stats.events.total}
                     colorClass="text-amber-600"
                     bgClass="bg-amber-50"
                     isLoading={isLoading}
-                    onClick={() => navigate("/admin/events?tab=pending")}
+                    trend={`+${stats.events.newThisMonth || 0}`}
+                    trendUp={true}
                 />
                 <StatCard
                     title="Sự Kiện Đang Diễn Ra"
@@ -402,7 +436,7 @@ const DashboardPage = () => {
                                 
                                 <Area 
                                     yAxisId="left" 
-                                    type="monotone" 
+                                    type="linear" 
                                     dataKey="gmv" 
                                     name="Tổng Giao Dịch" 
                                     stroke="#10B981" 
@@ -413,7 +447,7 @@ const DashboardPage = () => {
                                 />
                                 <Line 
                                     yAxisId="right" 
-                                    type="monotone" 
+                                    type="linear" 
                                     dataKey="tickets" 
                                     name="Vé Bán" 
                                     stroke="#3B82F6" 
@@ -438,12 +472,14 @@ const DashboardPage = () => {
                                     data={[
                                         { name: "Khách hàng", value: stats.users.clients },
                                         { name: "Ban tổ chức", value: stats.users.organizers },
+                                        { name: "Admin", value: stats.users.admins || 0 },
                                     ]}
                                     cx="50%" cy="50%" innerRadius={70} outerRadius={90} paddingAngle={5} dataKey="value" stroke="none"
                                 >
                                     
                                     <Cell fill="#14B8A6" /> 
                                     <Cell fill="#3B82F6" /> 
+                                    <Cell fill="#8B5CF6" /> 
                                 </Pie>
                                 <RechartsTooltip 
                                     contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
@@ -460,12 +496,13 @@ const DashboardPage = () => {
                         {[
                             { name: "Khách hàng", value: stats.users.clients },
                             { name: "Ban tổ chức", value: stats.users.organizers },
+                            { name: "Admin", value: stats.users.admins || 0 },
                         ].map((entry, index) => (
                             <div key={entry.name} className="flex items-center gap-2">
-                                <span className="w-3 h-3 rounded-full" style={{ backgroundColor: ["#14B8A6", "#3B82F6"][index] }}></span>
+                                <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: ["#14B8A6", "#3B82F6", "#8B5CF6"][index] }}></span>
                                 <div className="text-sm">
-                                    <p className="font-medium text-gray-700">{entry.name}</p>
-                                    <p className="text-xs text-gray-500">{entry.value} ({stats.users.total ? Math.round((entry.value/stats.users.total)*100) : 0}%)</p>
+                                    <p className="font-medium text-gray-700 whitespace-nowrap">{entry.name}</p>
+                                    <p className="text-xs text-gray-500 whitespace-nowrap">{entry.value} ({stats.users.total ? Math.round((entry.value/stats.users.total)*100) : 0}%)</p>
                                 </div>
                             </div>
                         ))}
@@ -480,6 +517,19 @@ const DashboardPage = () => {
                             <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
                             Công việc chờ xử lý
                         </h3>
+                    </div>
+                    <div>
+                        <select 
+                            value={taskFilter}
+                            onChange={(e) => setTaskFilter(e.target.value)}
+                            className="px-3 py-1.5 border border-gray-200 rounded-lg text-sm text-gray-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                        >
+                            <option value="all">Tất cả</option>
+                            <option value="organizer">Đăng ký BTC</option>
+                            <option value="artist">Nghệ sĩ mới</option>
+                            <option value="withdrawal">Rút tiền</option>
+                            <option value="cancellation">Hủy sự kiện</option>
+                        </select>
                     </div>
                 </div>
                 <div className="overflow-x-auto">
@@ -496,8 +546,8 @@ const DashboardPage = () => {
                         <tbody className="divide-y divide-gray-100">
                             {isLoading ? (
                                 <tr><td colSpan="5" className="px-6 py-8 text-center text-gray-400">Đang tải dữ liệu...</td></tr>
-                            ) : stats.recentPendingTasks.length > 0 ? (
-                                stats.recentPendingTasks.map((task, index) => (
+                            ) : stats.recentPendingTasks.filter(t => taskFilter === "all" || t.type === taskFilter).length > 0 ? (
+                                stats.recentPendingTasks.filter(t => taskFilter === "all" || t.type === taskFilter).map((task, index) => (
                                     <tr key={index} className="hover:bg-gray-50/80 transition-colors group">
                                         <td className="px-6 py-5">
                                             {task.type === "event" ? (
@@ -542,8 +592,69 @@ const DashboardPage = () => {
                     </table>
                 </div>
             </div>
-            </div>
 
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+                    <div className="p-6 border-b border-gray-100 flex justify-between items-center">
+                        <h3 className="text-lg font-bold text-gray-800">Top 5 Sự kiện doanh thu cao</h3>
+                    </div>
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-sm text-left">
+                            <thead className="text-xs text-gray-400 uppercase font-semibold bg-gray-50">
+                                <tr>
+                                    <th className="px-6 py-3">Sự kiện</th>
+                                    <th className="px-6 py-3 text-right">Doanh thu</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100">
+                                {stats.topLists?.events?.length > 0 ? (
+                                    stats.topLists.events.map((evt, i) => (
+                                        <tr key={i} className="hover:bg-gray-50">
+                                            <td className="px-6 py-4 font-medium text-gray-800">{evt.name}</td>
+                                            <td className="px-6 py-4 text-right font-semibold text-emerald-600">
+                                                {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(evt.totalRevenue)}
+                                            </td>
+                                        </tr>
+                                    ))
+                                ) : (
+                                    <tr><td colSpan="2" className="px-6 py-8 text-center text-gray-500">Chưa có dữ liệu</td></tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+                    <div className="p-6 border-b border-gray-100 flex justify-between items-center">
+                        <h3 className="text-lg font-bold text-gray-800">Top 5 Ban tổ chức</h3>
+                    </div>
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-sm text-left">
+                            <thead className="text-xs text-gray-400 uppercase font-semibold bg-gray-50">
+                                <tr>
+                                    <th className="px-6 py-3">Ban tổ chức</th>
+                                    <th className="px-6 py-3 text-right">Doanh thu</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100">
+                                {stats.topLists?.organizers?.length > 0 ? (
+                                    stats.topLists.organizers.map((org, i) => (
+                                        <tr key={i} className="hover:bg-gray-50">
+                                            <td className="px-6 py-4 font-medium text-gray-800">{org.name}</td>
+                                            <td className="px-6 py-4 text-right font-semibold text-emerald-600">
+                                                {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(org.totalRevenue)}
+                                            </td>
+                                        </tr>
+                                    ))
+                                ) : (
+                                    <tr><td colSpan="2" className="px-6 py-8 text-center text-gray-500">Chưa có dữ liệu</td></tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            </div>
         </div>
     );
 };

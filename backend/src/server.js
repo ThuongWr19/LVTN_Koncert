@@ -16,7 +16,9 @@ import reportRoutes from "./modules/reports/report.route.js";
 import artistRoutes from "./modules/artists/artist.route.js";
 import orderRoutes from "./modules/orders/order.route.js";
 import paymentRoutes from "./modules/payments/payment.route.js";
-import { getSettings, getCategories, getVenues } from "./modules/admin/admin.controller.js";
+import voucherRoutes from "./modules/vouchers/voucher.route.js";
+import { getSettings } from "./modules/admin/controllers/admin.system.controller.js";
+import { getCategories, getVenues } from "./modules/admin/controllers/admin.venue.controller.js";
 import { checkMaintenanceMode } from "./middleware/middleware.js";
 import morgan from "morgan";
 dotenv.config();
@@ -50,6 +52,7 @@ app.use("/api/public", publicRoutes);
 app.use("/api/reports", reportRoutes);
 app.use("/api/artists", artistRoutes);
 app.use("/api/orders", orderRoutes);
+app.use("/api/vouchers", voucherRoutes);
 
 app.get("/api/settings", getSettings);
 app.get("/api/categories", getCategories);

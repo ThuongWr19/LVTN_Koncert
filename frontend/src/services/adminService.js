@@ -6,7 +6,7 @@ export const adminService = {
         return response.data;
     },
 
-     getUserDetails: async (userId) => {
+    getUserDetails: async (userId) => {
         const response = await axiosInstance.get(`/admin/users/${userId}/details`);
         return response.data;
     },
@@ -212,18 +212,21 @@ export const adminService = {
         return response.data;
     },
 
-    createAdvertisementOrder: async (data) => {
-        const response = await axiosInstance.post("/admin/advertisements/orders", data);
+
+    // ================= VOUCHERS =================
+    getSystemVouchers: async (target = "") => {
+        const url = target ? `/admin/vouchers?target=${target}` : `/admin/vouchers`;
+        const response = await axiosInstance.get(url);
         return response.data;
     },
 
-    getEventAdvertisementOrders: async (eventId) => {
-        const response = await axiosInstance.get(`/admin/advertisements/orders/${eventId}`);
+    createSystemVoucher: async (data) => {
+        const response = await axiosInstance.post("/admin/vouchers", data);
         return response.data;
     },
 
-    cancelAdvertisementOrder: async (orderId) => {
-        const response = await axiosInstance.post(`/admin/advertisements/orders/${orderId}/cancel`);
+    updateSystemVoucher: async (id, data) => {
+        const response = await axiosInstance.put(`/admin/vouchers/${id}`, data);
         return response.data;
     }
 };

@@ -9,17 +9,17 @@ const AdvertisementPackages = () => {
     const [loading, setLoading] = useState(true);
     const [modalOpen, setModalOpen] = useState(false);
     const [editingPkg, setEditingPkg] = useState(null);
-    const [formData, setFormData] = useState({ name: "", durationInDays: 7, price: 0, status: "active" });
+    const [formData, setFormData] = useState({ name: "", durationInDays: 7, price: 0, originalPrice: "", bonusDays: 0, status: "active" });
     const [saving, setSaving] = useState(false);
 
     useEffect(() => {
         fetchPackages();
     }, []);
 
-    const fetchPackages = async () => {
+    async function fetchPackages() {
         try {
             setLoading(true);
-            const res = await adminService.getAdvertisementPackages(true); // all = true
+            const res = await adminService.getAdvertisementPackages(true);
             if (res.success) {
                 setPackages(res.data);
             }
@@ -33,10 +33,10 @@ const AdvertisementPackages = () => {
     const handleOpenModal = (pkg = null) => {
         if (pkg) {
             setEditingPkg(pkg);
-            setFormData({ name: pkg.name, durationInDays: pkg.durationInDays, price: pkg.price, status: pkg.status });
+            setFormData({ name: pkg.name, durationInDays: pkg.durationInDays, price: pkg.price, originalPrice: pkg.originalPrice || "", bonusDays: pkg.bonusDays || 0, status: pkg.status });
         } else {
             setEditingPkg(null);
-            setFormData({ name: "", durationInDays: 7, price: 0, status: "active" });
+            setFormData({ name: "", durationInDays: 7, price: 0, originalPrice: "", bonusDays: 0, status: "active" });
         }
         setModalOpen(true);
     };
@@ -85,6 +85,7 @@ const AdvertisementPackages = () => {
                             <tr className="bg-gray-50/50 border-b border-gray-100">
                                 <th className="py-4 px-6 text-xs font-semibold text-gray-500 uppercase tracking-wider">Tên gói</th>
                                 <th className="py-4 px-6 text-xs font-semibold text-gray-500 uppercase tracking-wider">Thời gian</th>
+                                <th className="py-4 px-6 text-xs font-semibold text-gray-500 uppercase tracking-wider">Tặng thêm</th>
                                 <th className="py-4 px-6 text-xs font-semibold text-gray-500 uppercase tracking-wider">Giá tiền</th>
                                 <th className="py-4 px-6 text-xs font-semibold text-gray-500 uppercase tracking-wider">Trạng thái</th>
                                 <th className="py-4 px-6 text-xs font-semibold text-gray-500 uppercase tracking-wider text-right">Thao tác</th>
@@ -99,7 +100,7 @@ const AdvertisementPackages = () => {
                                 </tr>
                             ) : packages.length === 0 ? (
                                 <tr>
-                                    <td colSpan="5" className="py-12 text-center text-gray-500 font-medium">
+                                    <td colSpan="6" className="py-12 text-center text-gray-500 font-medium">
                                         Chưa có gói quảng cáo nào.
                                     </td>
                                 </tr>
@@ -108,7 +109,13 @@ const AdvertisementPackages = () => {
                                     <tr key={pkg._id} className="hover:bg-gray-50/50 transition-colors">
                                         <td className="py-4 px-6 text-sm font-bold text-gray-900">{pkg.name}</td>
                                         <td className="py-4 px-6 text-sm text-gray-600">{pkg.durationInDays} ngày</td>
-                                        <td className="py-4 px-6 text-sm font-bold text-gray-900">{formatCurrency(pkg.price)}</td>
+                                        <td className="py-4 px-6 text-sm text-orange-600 font-medium">{pkg.bonusDays ? `+${pkg.bonusDays} ngày` : "-"}</td>
+                                        <td className="py-4 px-6 text-sm">
+                                            <div className="font-bold text-gray-900">{formatCurrency(pkg.price)}</div>
+                                            {pkg.originalPrice && (
+                                                <div className="text-xs text-gray-400 line-through">{formatCurrency(pkg.originalPrice)}</div>
+                                            )}
+                                        </td>
                                         <td className="py-4 px-6">
                                             <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                                                 pkg.status === "active" ? "bg-emerald-100 text-emerald-800" : "bg-gray-100 text-gray-800"
@@ -132,7 +139,6 @@ const AdvertisementPackages = () => {
                 </div>
             </div>
 
-            {/* Modal */}
             {modalOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
                     <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl animate-in fade-in zoom-in duration-200">
@@ -168,7 +174,7 @@ const AdvertisementPackages = () => {
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Giá tiền (VNĐ)</label>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Giá tiền bán (VNĐ)</label>
                                 <input
                                     type="number"
                                     required
@@ -177,6 +183,30 @@ const AdvertisementPackages = () => {
                                     onChange={(e) => setFormData({ ...formData, price: Number(e.target.value) })}
                                     className="w-full border border-gray-300 rounded-xl p-2.5 focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-all"
                                 />
+                            </div>
+                            <div className="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">Giá gốc (Tùy chọn hiển thị)</label>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        value={formData.originalPrice}
+                                        onChange={(e) => setFormData({ ...formData, originalPrice: e.target.value ? Number(e.target.value) : "" })}
+                                        className="w-full border border-gray-300 rounded-xl p-2.5 focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-all"
+                                        placeholder="Để trống nếu không có giá gốc"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">Ngày tặng thêm (Tùy chọn)</label>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        value={formData.bonusDays === 0 ? "" : formData.bonusDays}
+                                        onChange={(e) => setFormData({ ...formData, bonusDays: e.target.value ? Number(e.target.value) : 0 })}
+                                        className="w-full border border-gray-300 rounded-xl p-2.5 focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-all"
+                                        placeholder="Để trống nếu không tặng thêm"
+                                    />
+                                </div>
                             </div>
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Trạng thái hiển thị</label>

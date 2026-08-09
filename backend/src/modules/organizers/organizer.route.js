@@ -1,6 +1,7 @@
 import express from "express";
 import { becomOrganizer, getMyOrgInfo, updateMyOrganization, configBankAccount, getOrgMembers, inviteStaff, revokeStaff, changeStaffRole, acceptInvite, rejectInvite, leaveOrganization, getAssignedEvents, assignEventsToStaff, getOrganizerDashboardStats } from "./organizer.controller.js";
 import { getWalletInfo, createWithdrawalRequest, updateBankInfo, getWithdrawalRequests, createTopupRequest, getTopupStatus, getWalletTransactions } from "./wallet.controller.js";
+import { getAvailableAdvertisementPackages, createAdvertisementOrder, getEventAdvertisementOrders, cancelAdvertisementOrder } from "./advertisement.controller.js";
 import { role } from "../../middleware/role.js";
 import { uploadOrg } from "../../middleware/upload.middleware.js";
 import { verifyToken } from "../../middleware/middleware.js";
@@ -33,5 +34,11 @@ router.delete("/my-org/leave", verifyToken, role(["manager", "staff"]), leaveOrg
 
 router.put("/invites/:orgId/accept", verifyToken, acceptInvite);
 router.put("/invites/:orgId/reject", verifyToken, rejectInvite);
+
+// Advertisement Routes
+router.get("/advertisements/packages", verifyToken, getAvailableAdvertisementPackages);
+router.post("/advertisements/orders", verifyToken, createAdvertisementOrder);
+router.get("/advertisements/orders/:eventId", verifyToken, getEventAdvertisementOrders);
+router.post("/advertisements/orders/:orderId/cancel", verifyToken, cancelAdvertisementOrder);
 
 export default router;
