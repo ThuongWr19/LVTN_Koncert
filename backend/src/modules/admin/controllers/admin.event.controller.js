@@ -138,13 +138,20 @@ export const getEventDetails = async (req, res) => {
                         }
                     },
                     totalPlatformFee: { $sum: "$platformFee" },
+                    totalSystemVoucherDiscount: {
+                        $sum: {
+                            $cond: [{ $eq: ["$isSystemVoucher", true] }, "$discountAmount", 0]
+                        }
+                    }
                 },
             },
         ]);
 
         const grossRevenue = orderStats[0]?.totalGross || 0;
         const platformFee = orderStats[0]?.totalPlatformFee || 0;
+        const systemVoucherDiscount = orderStats[0]?.totalSystemVoucherDiscount || 0;
         const netRevenue = grossRevenue - platformFee;
+        const adminNetRevenue = platformFee - systemVoucherDiscount;
 
         const totalTicketsIssued = ticketTypes.reduce((acc, t) => acc + (t.totalQuantity || 0), 0);
 
@@ -218,6 +225,7 @@ export const getEventDetails = async (req, res) => {
             grossRevenue,
             platformFee,
             netRevenue,
+            adminNetRevenue,
             totalTicketsIssued,
             totalTicketsSold,
             checkedInTicketsCount,

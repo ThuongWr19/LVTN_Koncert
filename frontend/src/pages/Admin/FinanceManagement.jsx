@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
+import { useLocation } from "react-router-dom";
 import { formatCurrency, formatDate } from "../../utils/formatters";
 import { adminService } from "../../services/adminService";
 import toast from "react-hot-toast";
@@ -56,6 +57,22 @@ const FinanceManagement = () => {
     const [selectedRequest, setSelectedRequest] = useState(null);
     const [rejectReason, setRejectReason] = useState("");
     const [isProcessing, setIsProcessing] = useState(false);
+    
+    const location = useLocation();
+
+    useEffect(() => {
+        if (location.state?.selectedWithdrawal) {
+            setMainTab("withdrawals");
+            setActiveTab(location.state.selectedWithdrawal.status);
+            
+            if (location.state.openApproveModal) {
+                setSelectedRequest(location.state.selectedWithdrawal);
+                setShowApproveModal(true);
+            }
+            // Clear the state so it doesn't reopen on refresh
+            window.history.replaceState({}, document.title);
+        }
+    }, [location.state]);
 
     const fetchStats = useCallback(async () => {
         try {

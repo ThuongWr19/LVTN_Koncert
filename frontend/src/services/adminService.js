@@ -31,8 +31,8 @@ export const adminService = {
         return response.data;
     },
 
-    getOrganizerRequests: async () => {
-        const response = await axiosInstance.get("/admin/organizer/requests");
+    getOrganizerRequests: async (params = {}) => {
+        const response = await axiosInstance.get("/admin/organizer/requests", { params });
         return response.data;
     },
 
@@ -56,8 +56,8 @@ export const adminService = {
         return response.data;
     },
 
-    getOrganizerDetails: async (orgId) => {
-        const response = await axiosInstance.get(`/admin/organizers/${orgId}/details`);
+    getOrganizerDetails: async (orgId, params = {}) => {
+        const response = await axiosInstance.get(`/admin/organizers/${orgId}/details`, { params });
         return response.data;
     },
 

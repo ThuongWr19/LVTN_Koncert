@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { DollarSign, Percent, Plus, Trash2, Shield, UserCircle, Calendar, Settings, AlertCircle, ShoppingCart, X } from "lucide-react";
 import { adminService } from "../../../services/adminService";
@@ -15,7 +16,6 @@ const PlatformFeesPage = () => {
     const [confirmDelete, setConfirmDelete] = useState({ isOpen: false, id: null });
     const [isModalOpen, setIsModalOpen] = useState(false);
 
-    const [organizations, setOrganizations] = useState([]);
     const [events, setEvents] = useState([]);
 
     const fetchFees = useCallback(async () => {
@@ -39,9 +39,7 @@ const PlatformFeesPage = () => {
                             ? "Hệ thống"
                             : r.targetType === "resale"
                               ? "Sàn giao dịch (Chợ vé)"
-                              : r.targetType === "organization"
-                                ? r.orgId?.name || r.orgId
-                                : r.eventId?.name || r.eventId,
+                              : r.eventId?.name || r.eventId,
                     createdAt: new Date(r.createdAt).toISOString().split("T")[0],
                 }));
                 setRules(mappedRules);
@@ -60,22 +58,15 @@ const PlatformFeesPage = () => {
             if (!isMounted) return;
             await fetchFees();
             try {
-                const [orgRes, eventRes] = await Promise.all([
-                    adminService.getAllOrganizations({ limit: 1000 }).catch(() => null),
-                    adminService.getEvents({ limit: 1000 }).catch(() => null),
-                ]);
+                const eventRes = await adminService.getEvents({ limit: 1000 }).catch(() => null);
 
                 if (isMounted) {
-                    if (orgRes?.success && orgRes.data?.organizers) {
-                        setOrganizations(orgRes.data.organizers);
-                    }
-
                     if (eventRes?.success && eventRes.data?.events) {
                         setEvents(eventRes.data.events);
                     }
                 }
             } catch (error) {
-                console.warn("Failed to load orgs or events", error);
+                console.warn("Failed to load events", error);
             }
         };
         fetchData();
@@ -98,7 +89,6 @@ const PlatformFeesPage = () => {
 
         let applyToObject = "all";
         if (applyTo === "RESALE") applyToObject = "resale";
-        if (applyTo === "ORGANIZER") applyToObject = { orgId: targetId };
         if (applyTo === "EVENT") applyToObject = { eventId: targetId };
 
         const payload = { type: feeType.toLowerCase(), value: Number(feeValue), applyTo: applyToObject };
@@ -132,7 +122,7 @@ const PlatformFeesPage = () => {
 
     const defaultRule = rules.find(r => r.applyTo === "ALL");
     const resaleRule = rules.find(r => r.applyTo === "RESALE");
-    const exceptionCount = rules.filter(r => r.applyTo === "ORGANIZER" || r.applyTo === "EVENT").length;
+    const exceptionCount = rules.filter(r => r.applyTo === "EVENT").length;
 
     return (
         <div className="space-y-6">
@@ -218,8 +208,6 @@ const PlatformFeesPage = () => {
                                                 ? "Toàn hệ thống (Sự kiện)"
                                                 : rule.applyTo === "RESALE"
                                                     ? "Sàn chuyển nhượng vé"
-                                                    : rule.applyTo === "ORGANIZER"
-                                                    ? "Ngoại lệ Tổ chức"
                                                     : "Ngoại lệ Sự kiện"}
                                         </div>
                                     </td>
@@ -319,7 +307,6 @@ const PlatformFeesPage = () => {
                                 >
                                     <option value="ALL">Mặc định (Toàn sàn)</option>
                                     <option value="RESALE">Sàn giao dịch (Chợ vé)</option>
-                                    <option value="ORGANIZER">Áp dụng riêng cho Tổ chức</option>
                                     <option value="EVENT">Áp dụng riêng cho Sự kiện</option>
                                 </select>
                             </div>
@@ -327,36 +314,21 @@ const PlatformFeesPage = () => {
                             {applyTo !== "ALL" && applyTo !== "RESALE" && (
                                 <div className="animate-fade-in-down">
                                     <label className="block text-sm font-medium text-gray-700 mb-1">
-                                        {applyTo === "ORGANIZER" ? "Chọn Tổ chức" : "Chọn Sự kiện"}
+                                        Chọn Sự kiện
                                     </label>
 
-                                    {applyTo === "ORGANIZER" ? (
-                                        <select
-                                            className="w-full border border-gray-300 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-[#1F7A54]"
-                                            value={targetId}
-                                            onChange={(e) => setTargetId(e.target.value)}
-                                        >
-                                            <option value="">-- Vui lòng chọn Tổ chức --</option>
-                                            {organizations.map((org) => (
-                                                <option key={org.id} value={org.id}>
-                                                    {org.name}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    ) : (
-                                        <select
-                                            className="w-full border border-gray-300 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-[#1F7A54]"
-                                            value={targetId}
-                                            onChange={(e) => setTargetId(e.target.value)}
-                                        >
-                                            <option value="">-- Vui lòng chọn Sự kiện --</option>
-                                            {events.map((ev) => (
-                                                <option key={ev._id} value={ev._id}>
-                                                    {ev.name}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    )}
+                                    <select
+                                        className="w-full border border-gray-300 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-[#1F7A54]"
+                                        value={targetId}
+                                        onChange={(e) => setTargetId(e.target.value)}
+                                    >
+                                        <option value="">-- Vui lòng chọn Sự kiện --</option>
+                                        {events.map((ev) => (
+                                            <option key={ev._id} value={ev._id}>
+                                                {ev.name}
+                                            </option>
+                                        ))}
+                                    </select>
 
                                     <p className="text-xs text-gray-500 mt-1">
                                         Hệ thống sẽ ghi đè phí mặc định cho đối tượng này.

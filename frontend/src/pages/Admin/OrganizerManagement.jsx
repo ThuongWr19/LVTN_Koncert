@@ -30,6 +30,9 @@ const OrganizerManagementPage = () => {
     const [activeTab, setActiveTab] = useState('requests'); 
     const [requests, setRequests] = useState([]);
     const [activeOrganizers, setActiveOrganizers] = useState([]);
+    const [orgStats, setOrgStats] = useState({ total: 0, active: 0, suspended: 0, debtCount: 0, debtTotal: 0 });
+    const [isDebtFilter, setIsDebtFilter] = useState(false);
+    const [totalPages, setTotalPages] = useState(1);
     const [searchTerm, setSearchTerm] = useState('');
     const [currentPage, setCurrentPage] = useState(1);
     const ITEMS_PER_PAGE = 10;
@@ -48,7 +51,7 @@ const OrganizerManagementPage = () => {
     useEffect(() => {
         const fetchRequests = async () => {
             try {
-                const response = await adminService.getOrganizerRequests();
+                const response = await adminService.getOrganizerRequests({ status: 'pending' });
                 if (response && response.success && response.data) {
                     const rawRequests = response.data.requests || response.data || [];
                     const formattedRequests = Array.isArray(rawRequests) ? rawRequests.map(r => ({
@@ -69,10 +72,13 @@ const OrganizerManagementPage = () => {
                 setRequests([]);
             }
         };
+        fetchRequests();
+    }, []);
 
+    useEffect(() => {
         const fetchOrganizations = async () => {
             try {
-                const response = await adminService.getAllOrganizations();
+                const response = await adminService.getAllOrganizations({ page: currentPage, limit: ITEMS_PER_PAGE, keyword: searchTerm, debt: isDebtFilter ? 'true' : undefined });
                 if (response && response.success && response.data) {
                     const rawOrgs = response.data.organizers || response.data || [];
                     const formattedOrgs = Array.isArray(rawOrgs) ? rawOrgs.map(o => ({
@@ -85,6 +91,12 @@ const OrganizerManagementPage = () => {
                         raw: o
                     })) : [];
                     setActiveOrganizers(formattedOrgs);
+                    if (response.data.stats) {
+                        setOrgStats(response.data.stats);
+                    }
+                    if (response.data.pagination) {
+                        setTotalPages(response.data.pagination.totalPages);
+                    }
                 } else {
                     setActiveOrganizers([]);
                 }
@@ -94,9 +106,11 @@ const OrganizerManagementPage = () => {
             }
         };
 
-        fetchRequests();
-        fetchOrganizations();
-    }, []);
+        const timeoutId = setTimeout(() => {
+            fetchOrganizations();
+        }, 300);
+        return () => clearTimeout(timeoutId);
+    }, [currentPage, searchTerm, isDebtFilter]);
 
     const handleApprove = async (req) => {
         try {
@@ -160,30 +174,17 @@ const OrganizerManagementPage = () => {
         }
     };
 
-    const handleViewDetails = async (org) => {
-        setDetailsModalOpen(true);
-        setDetailsLoading(true);
-        setSelectedOrgDetails(null);
-        try {
-            const res = await adminService.getOrganizerDetails(org.id || org._id);
-            if (res.success) {
-                setSelectedOrgDetails(res.data);
-            }
-        } catch (error) {
-            toast.error(error.response?.data?.message || "Lỗi tải thông tin chi tiết");
-        } finally {
-            setDetailsLoading(false);
-        }
+    const handleViewDetails = (org) => {
+        navigate(`/admin/organizers/${org.id || org._id}`);
     };
 
     useEffect(() => {
         setCurrentPage(1);
     }, [searchTerm]);
 
-    const filteredOrganizers = activeOrganizers.filter(org => org.name.toLowerCase().includes(searchTerm.toLowerCase()));
-    const totalPages = Math.ceil(filteredOrganizers.length / ITEMS_PER_PAGE);
+    const paginatedOrganizers = activeOrganizers;
     const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
-    const paginatedOrganizers = filteredOrganizers.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+    const endIndex = Math.min(startIndex + ITEMS_PER_PAGE, orgStats.total);
 
     return (
         <div className="space-y-6">
@@ -192,18 +193,18 @@ const OrganizerManagementPage = () => {
                 <p className="text-sm text-gray-500 mt-1">Quản lý hồ sơ và hoạt động của các đối tác tổ chức sự kiện</p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
                 <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
                     <div>
                         <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Tổng tổ chức</p>
-                        <h3 className="text-2xl font-black text-gray-800 mt-1">{activeOrganizers.length}</h3>
+                        <h3 className="text-2xl font-black text-gray-800 mt-1">{orgStats.total}</h3>
                     </div>
 
                 </div>
                 <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
                     <div>
                         <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Đang hoạt động</p>
-                        <h3 className="text-2xl font-black text-gray-800 mt-1">{activeOrganizers.filter(o => o.status === 'Active').length}</h3>
+                        <h3 className="text-2xl font-black text-gray-800 mt-1">{orgStats.active}</h3>
                     </div>
 
                 </div>
@@ -217,9 +218,20 @@ const OrganizerManagementPage = () => {
                 <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
                     <div>
                         <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Bị đình chỉ</p>
-                        <h3 className="text-2xl font-black text-gray-800 mt-1">{activeOrganizers.filter(o => o.status === 'Suspended').length}</h3>
+                        <h3 className="text-2xl font-black text-gray-800 mt-1">{orgStats.suspended}</h3>
                     </div>
-
+                </div>
+                <div 
+                    onClick={() => setIsDebtFilter(!isDebtFilter)}
+                    className={`p-5 rounded-2xl border shadow-sm flex flex-col justify-between hover:shadow-md transition-colors cursor-pointer ${isDebtFilter ? 'bg-red-50 border-red-300' : 'bg-white border-gray-100'}`}
+                >
+                    <div>
+                        <p className="text-xs font-bold text-red-500 uppercase tracking-wider">Đang nợ</p>
+                        <h3 className="text-2xl font-black text-red-600 mt-1">{orgStats.debtCount || 0}</h3>
+                    </div>
+                    <div className="text-xs font-medium text-red-500 mt-2">
+                        Tổng âm: {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(Math.abs(orgStats.debtTotal || 0))}
+                    </div>
                 </div>
             </div>
 
@@ -267,9 +279,13 @@ const OrganizerManagementPage = () => {
                                         <td className="px-6 py-4 text-gray-600">{req.representative}</td>
                                         <td className="px-6 py-4">
                                             {req.docs && req.docs.length > 0 ? (
-                                                <a href={req.docs[0]} target="_blank" rel="noreferrer" className="inline-flex items-center text-[#1F7A54] hover:underline">
-                                                    <FileText className="w-4 h-4 mr-1" /> Xem file
-                                                </a>
+                                                <div className="flex flex-col gap-2">
+                                                    {req.docs.map((doc, idx) => (
+                                                        <a key={idx} href={doc} target="_blank" rel="noreferrer" className="inline-flex items-center text-primary-600 hover:underline">
+                                                            <FileText className="w-4 h-4 mr-1" /> Xem file {idx + 1}
+                                                        </a>
+                                                    ))}
+                                                </div>
                                             ) : (
                                                 <span className="text-gray-400">Không có</span>
                                             )}
@@ -326,7 +342,7 @@ const OrganizerManagementPage = () => {
                         </div>
                         <button 
                             onClick={() => {
-                                const dataToExport = filteredOrganizers.map((o, index) => ({
+                                const dataToExport = paginatedOrganizers.map((o, index) => ({
                                     "STT": index + 1,
                                     "Tên tổ chức": o.name,
                                     "Mã số thuế": o.taxId,
@@ -390,7 +406,7 @@ const OrganizerManagementPage = () => {
                                                 </td>
                                             </tr>
                                         ))}
-                                    {filteredOrganizers.length === 0 && (
+                                    {paginatedOrganizers.length === 0 && (
                                         <tr>
                                             <td colSpan="6" className="px-6 py-16 text-center">
                                                 <div className="flex flex-col items-center justify-center space-y-3">
@@ -407,10 +423,10 @@ const OrganizerManagementPage = () => {
                             </table>
                         </div>
 
-                        {filteredOrganizers.length > 0 && (
+                        {paginatedOrganizers.length > 0 && (
                             <div className="flex items-center justify-between px-6 py-4 border-t border-gray-100 bg-white">
                                 <span className="text-sm text-gray-500">
-                                    Hiển thị <span className="font-bold text-gray-900">{startIndex + 1}</span> - <span className="font-bold text-gray-900">{Math.min(startIndex + ITEMS_PER_PAGE, filteredOrganizers.length)}</span> trong <span className="font-bold text-gray-900">{filteredOrganizers.length}</span> tổ chức
+                                    Hiển thị <span className="font-bold text-gray-900">{startIndex + 1}</span> - <span className="font-bold text-gray-900">{endIndex}</span> trong <span className="font-bold text-gray-900">{orgStats.total}</span> tổ chức
                                 </span>
                                 
                                 <div className="flex items-center gap-2">

@@ -6,7 +6,8 @@ import { User, WalletTransaction } from "../modules/users/user.model.js";
 import { sendRefundNotificationEmail } from "../utils/utils.js";
 import { Notification } from "../modules/notifications/notification.model.js";
 import { Organization, OrgWalletTransaction } from "../modules/organizers/organizer.model.js";
-import { Order, OrderItem } from "../modules/orders/order.model.js";
+import { Order } from "../modules/orders/order.model.js";
+import { OrderItem } from "../modules/orders/orderItem.model.js";
 
 class SimpleQueue {
     constructor() {

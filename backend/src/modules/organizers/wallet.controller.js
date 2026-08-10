@@ -1,5 +1,6 @@
 import { Organization, OrgWalletTransaction } from "./organizer.model.js";
 import { WithdrawalRequest, TopupRequest } from "../payments/payment.model.js";
+import { AuditLog } from "../admin/admin.model.js";
 import { Event } from "../events/event.model.js";
 
 export const getWalletInfo = async (req, res) => {
@@ -174,6 +175,15 @@ export const updateBankInfo = async (req, res) => {
             { $set: { bankAccountInfo: { bankName, accountNumber, accountHolder, encrypted: false } } },
             { new: true },
         ).select("bankAccountInfo");
+
+        await AuditLog.create({
+            actor_id: req.user.userId,
+            action: "update_bank_info",
+            target_type: "Organization",
+            target_id: orgId,
+            reason: "Cập nhật thông tin tài khoản ngân hàng",
+            severity: "info",
+        });
 
         return res
             .status(200)

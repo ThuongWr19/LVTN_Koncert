@@ -1,8 +1,12 @@
 import mongoose from "mongoose";
 import { User } from "../../users/user.model.js";
 import { Event } from "../../events/event.model.js";
-import { AuditLog } from "../admin.model.js";
-import { Organization, OrganizerMember, OrganizerRequest } from "../../organizers/organizer.model.js";
+import { Order } from "../../orders/order.model.js";
+import { OrderItem } from "../../orders/orderItem.model.js";
+import { AuditLog, PlatformFee } from "../admin.model.js";
+import { Organization, OrganizerMember, OrganizerRequest, OrgWalletTransaction } from "../../organizers/organizer.model.js";
+import { WithdrawalRequest } from "../../payments/payment.model.js";
+import { Dispute } from "../../disputes/dispute.model.js";
 import { createNotification } from "../../notifications/notification.controller.js";
 import { sendOrganizerApprovalEmail, sendOrganizerRejectionEmail, sendOrganizerLockStatusEmail } from "../../../utils/utils.js";
 
@@ -23,13 +27,19 @@ export const getOrganizerRequests = async (req, res) => {
             .sort({ createdAt: -1 })
             .skip(skip)
             .limit(parsedLimit);
+            
         const totalRequests = await OrganizerRequest.countDocuments(query);
+        const pendingCount = await OrganizerRequest.countDocuments({ status: "pending" });
+        
         return res
             .status(200)
             .json({
                 success: true,
                 data: {
                     requests,
+                    stats: {
+                        pending: pendingCount
+                    },
                     pagination: {
                         total: totalRequests,
                         page: parsedPage,
@@ -159,7 +169,7 @@ export const rejectOrganizerRequest = async (req, res) => {
 // [GET] /api/admin/organizers
 export const getAllOrganizations = async (req, res) => {
     try {
-        const { status, page = 1, limit = 10 } = req.query;
+        const { status, page = 1, limit = 10, keyword, debt } = req.query;
 
         const parsedPage = Math.max(1, parseInt(page) || 1);
         const parsedLimit = Math.max(1, parseInt(limit) || 10);
@@ -167,10 +177,25 @@ export const getAllOrganizations = async (req, res) => {
 
         const query = {};
         if (status) query.status = status;
+        if (keyword) {
+            query.name = { $regex: keyword, $options: "i" };
+        }
+        if (debt === "true") {
+            query.walletBalance = { $lt: 0 };
+        }
 
         const orgs = await Organization.find(query).sort({ createdAt: -1 }).skip(skip).limit(parsedLimit).lean();
 
         const totalOrgs = await Organization.countDocuments(query);
+        const activeCount = await Organization.countDocuments({ status: "approved" });
+        const suspendedCount = await Organization.countDocuments({ status: "locked" });
+        
+        const debtAgg = await Organization.aggregate([
+            { $match: { walletBalance: { $lt: 0 } } },
+            { $group: { _id: null, count: { $sum: 1 }, totalDebt: { $sum: "$walletBalance" } } }
+        ]);
+        const debtCount = debtAgg[0]?.count || 0;
+        const debtTotal = debtAgg[0]?.totalDebt || 0;
 
         if (orgs.length === 0) {
             return res
@@ -179,7 +204,19 @@ export const getAllOrganizations = async (req, res) => {
                     success: true,
                     data: {
                         organizers: [],
-                        pagination: { total: 0, page: parsedPage, limit: parsedLimit, totalPages: 0 },
+                        stats: {
+                            total: totalOrgs,
+                            active: activeCount,
+                            suspended: suspendedCount,
+                            debtCount,
+                            debtTotal
+                        },
+                        pagination: {
+                            total: totalOrgs,
+                            page: parsedPage,
+                            limit: parsedLimit,
+                            totalPages: 0,
+                        },
                     },
                 });
         }
@@ -223,6 +260,13 @@ export const getAllOrganizations = async (req, res) => {
                 success: true,
                 data: {
                     organizers: formattedOrgs,
+                    stats: {
+                        total: totalOrgs,
+                        active: activeCount,
+                        suspended: suspendedCount,
+                        debtCount,
+                        debtTotal
+                    },
                     pagination: {
                         total: totalOrgs,
                         page: parsedPage,
@@ -288,7 +332,24 @@ export const toggleLockOrganization = async (req, res) => {
                 : { $set: { status: "published" }, $unset: { lockedBy: "", lockedReason: "" } },
             { session },
         );
-        const affectedEventsCount = updateResult.modifiedCount;
+        let affectedEventsCount = updateResult.modifiedCount;
+
+        if (lock) {
+            const pendingUpdateResult = await Event.updateMany(
+                {
+                    orgId: organization._id,
+                    status: "pending",
+                },
+                {
+                    $set: {
+                        status: "cancelled",
+                        cancellationReason: "Ban tổ chức đã bị khóa/vô hiệu hóa bởi hệ thống"
+                    }
+                },
+                { session }
+            );
+            affectedEventsCount += pendingUpdateResult.modifiedCount;
+        }
         await AuditLog.create(
             [
                 {
@@ -340,43 +401,139 @@ export const toggleLockOrganization = async (req, res) => {
 export const getOrganizerDetails = async (req, res) => {
     try {
         const { orgId } = req.params;
+        const { eventPage = 1, withdrawalPage = 1, disputePage = 1, limit = 10 } = req.query;
+        
+        const parsedLimit = Math.max(1, parseInt(limit) || 10);
+        const parsedEventPage = Math.max(1, parseInt(eventPage) || 1);
+        const parsedWithdrawalPage = Math.max(1, parseInt(withdrawalPage) || 1);
+        const parsedDisputePage = Math.max(1, parseInt(disputePage) || 1);
+
         const org = await Organization.findById(orgId).lean();
         
         if (!org) {
             return res.status(404).json({ success: false, message: "Không tìm thấy ban tổ chức." });
         }
 
-        const ownerMember = await OrganizerMember.findOne({ orgId, role: "owner" })
+        const members = await OrganizerMember.find({ orgId })
             .populate("userId", "full_name email phone avatarUrl")
             .lean();
+        
+        const ownerMember = members.find(m => m.role === "owner");
 
         const eventsCount = await Event.countDocuments({ orgId });
         
         const events = await Event.find({ orgId })
             .sort({ createdAt: -1 })
             .select("name status startDate")
+            .skip((parsedEventPage - 1) * parsedLimit)
+            .limit(parsedLimit)
             .lean();
+
+        const withdrawalsCount = await WithdrawalRequest.countDocuments({ orgId });
+        const withdrawals = await WithdrawalRequest.find({ orgId })
+            .sort({ createdAt: -1 })
+            .skip((parsedWithdrawalPage - 1) * parsedLimit)
+            .limit(parsedLimit)
+            .lean();
+
+        const allEventIds = await Event.find({ orgId }).select("_id").lean();
+        const eventIdsArray = allEventIds.map(e => e._id);
+        
+        const disputesCount = await Dispute.countDocuments({ eventId: { $in: eventIdsArray } });
+        const openDisputesCount = await Dispute.countDocuments({ eventId: { $in: eventIdsArray }, status: "open" });
+
+        const disputes = await Dispute.find({ eventId: { $in: eventIdsArray } })
+            .sort({ createdAt: -1 })
+            .skip((parsedDisputePage - 1) * parsedLimit)
+            .limit(parsedLimit)
+            .lean();
+
+        const organizerRequest = await OrganizerRequest.findOne({ orgId: org._id }).lean();
+        const requestTargetId = organizerRequest ? organizerRequest._id : null;
+
+        const allWithdrawalIds = await WithdrawalRequest.find({ orgId: org._id }).select("_id").lean();
+        const withdrawalTargetIds = allWithdrawalIds.map(w => w._id);
+
+        const allPlatformFeeIds = await PlatformFee.find({ orgId: org._id }).select("_id").lean();
+        const platformFeeTargetIds = allPlatformFeeIds.map(p => p._id);
+
+        const customFee = await PlatformFee.findOne({ targetType: 'organization', orgId: org._id }).lean();
 
         const auditLogs = await AuditLog.find({
             $or: [
                 { target_id: org._id },
+                ...(requestTargetId ? [{ target_id: requestTargetId }] : []),
+                ...(withdrawalTargetIds.length > 0 ? [{ target_id: { $in: withdrawalTargetIds } }] : []),
+                ...(platformFeeTargetIds.length > 0 ? [{ target_id: { $in: platformFeeTargetIds } }] : [])
             ]
         })
         .populate("actor_id", "full_name")
-        .sort({ createdAt: -1 })
+        .sort({ created_at: -1, createdAt: -1 })
         .limit(20)
         .lean();
+
+        const completedOrderIds = await Order.find({ eventId: { $in: eventIdsArray }, status: "completed" }).distinct("_id");
+        
+        const revenueStats = await Order.aggregate([
+            { $match: { eventId: { $in: eventIdsArray }, status: "completed" } },
+            { $group: {
+                _id: null,
+                totalGross: { $sum: { $cond: [{ $eq: ["$isSystemVoucher", true] }, "$totalAmount", "$finalAmount"] } },
+                totalPlatformFee: { $sum: "$platformFee" },
+                totalVoucherDiscount: { $sum: { $cond: [{ $eq: ["$isSystemVoucher", true] }, "$discountAmount", 0] } },
+            }},
+        ]);
+
+        const ticketsSoldAgg = await OrderItem.aggregate([
+            { $match: { orderId: { $in: completedOrderIds } } },
+            { $group: { _id: null, total: { $sum: "$quantity" } } },
+        ]);
+
+        const escrowReleasedAgg = await OrgWalletTransaction.aggregate([
+            { $match: { orgId: new mongoose.Types.ObjectId(orgId), type: "escrow_release" } },
+            { $group: { _id: null, total: { $sum: "$amount" } } },
+        ]);
+
+        const withdrawnAgg = await WithdrawalRequest.aggregate([
+            { $match: { orgId: new mongoose.Types.ObjectId(orgId), status: "approved" } },
+            { $group: { _id: null, total: { $sum: "$amount" } } },
+        ]);
+
+        const eventsByStatusAgg = await Event.aggregate([
+            { $match: { orgId: new mongoose.Types.ObjectId(orgId) } },
+            { $group: { _id: "$status", count: { $sum: 1 } } },
+        ]);
+        const eventsByStatus = eventsByStatusAgg.reduce((acc, curr) => {
+            acc[curr._id] = curr.count;
+            return acc;
+        }, {});
 
         return res.status(200).json({
             success: true,
             data: {
                 organization: org,
                 owner: ownerMember?.userId || null,
+                members,
                 stats: {
-                    eventsCount
+                    eventsCount,
+                    eventsByStatus,
+                    totalGmv: revenueStats[0]?.totalGross || 0,
+                    totalPlatformFee: revenueStats[0]?.totalPlatformFee || 0,
+                    totalVoucherDiscount: revenueStats[0]?.totalVoucherDiscount || 0,
+                    adminNetRevenue: (revenueStats[0]?.totalPlatformFee || 0) - (revenueStats[0]?.totalVoucherDiscount || 0),
+                    totalTicketsSold: ticketsSoldAgg[0]?.total || 0,
+                    totalEscrowReleased: escrowReleasedAgg[0]?.total || 0,
+                    totalWithdrawn: withdrawnAgg[0]?.total || 0,
+                    openDisputesCount
                 },
                 events,
-                auditLogs
+                eventsPagination: { total: eventsCount, page: parsedEventPage, limit: parsedLimit },
+                withdrawals,
+                withdrawalsPagination: { total: withdrawalsCount, page: parsedWithdrawalPage, limit: parsedLimit },
+                disputes,
+                disputesPagination: { total: disputesCount, page: parsedDisputePage, limit: parsedLimit },
+                auditLogs,
+                customFee
             }
         });
 

@@ -14,6 +14,7 @@ import BecomeOrganizerPage from "../pages/Organizer/BecomeOrganizerPage";
 import AdminLayout from "../components/layout/AdminLayout";
 import DashboardPage from "../pages/Admin/Dashboard";
 import UserManagementPage from "../pages/Admin/UserManagement";
+import AdminOrganizerDetail from "../pages/Admin/AdminOrganizerDetail";
 import OrganizerManagementPage from "../pages/Admin/OrganizerManagement";
 import EventApprovalPage from "../pages/Admin/EventApproval";
 import AdminEventDetailPage from "../pages/Admin/AdminEventDetail";
@@ -95,6 +96,7 @@ export default function AppRoutes() {
                     <Route path="dashboard" element={<DashboardPage />} />
                     <Route path="users" element={<UserManagementPage />} />
                     <Route path="organizers" element={<OrganizerManagementPage />} />
+                    <Route path="organizers/:id" element={<AdminOrganizerDetail />} />
                     <Route path="events" element={<EventApprovalPage />} />
                     <Route path="events/:id" element={<AdminEventDetailPage />} />
                     <Route path="artists" element={<ArtistManagement />} />

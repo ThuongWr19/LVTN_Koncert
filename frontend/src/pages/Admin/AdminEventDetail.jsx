@@ -394,7 +394,7 @@ export default function AdminEventDetailPage() {
                 </div>
                 <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
                     <p className="text-sm text-gray-500 font-medium">Phí nền tảng thu được</p>
-                    <h3 className="text-2xl font-bold text-primary-600 mt-2">{formatCurrency(metrics.platformFee)}</h3>
+                    <h3 className="text-2xl font-bold text-primary-600 mt-2">{formatCurrency(metrics.adminNetRevenue)}</h3>
                 </div>
                 <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
                     <p className="text-sm text-gray-500 font-medium">Thực nhận BTC</p>
