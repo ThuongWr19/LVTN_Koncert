@@ -2,6 +2,7 @@ import { Organization, OrgWalletTransaction } from "./organizer.model.js";
 import { WithdrawalRequest, TopupRequest } from "../payments/payment.model.js";
 import { AuditLog } from "../admin/admin.model.js";
 import { Event } from "../events/event.model.js";
+import mongoose from "mongoose";
 
 export const getWalletInfo = async (req, res) => {
     try {
@@ -38,17 +39,8 @@ export const getWalletInfo = async (req, res) => {
             }
         });
 
-        const allWithdrawals = await WithdrawalRequest.find({ orgId, status: { $in: ["pending", "approved"] } });
-        const withdrawalMap = {};
-        allWithdrawals.forEach(wr => {
-            if (wr.eventId) {
-                withdrawalMap[wr.eventId] = (withdrawalMap[wr.eventId] || 0) + wr.amount;
-            }
-        });
-
         const eventRevenueList = events.map(event => {
             const released = releaseMap[event._id] || 0;
-            const withdrawn = withdrawalMap[event._id] || 0;
             const escrow = event.escrowBalance || 0;
             const totalRevenue = escrow + released;
             
@@ -61,9 +53,8 @@ export const getWalletInfo = async (req, res) => {
                         imageUrl: event.imageUrl,
                     },
                     totalRevenue: totalRevenue,
-                    releasedAmount: released,
-                    withdrawnAmount: withdrawn,
-                    availableToWithdraw: released - withdrawn
+                    escrowBalance: escrow,
+                    releasedAmount: released
                 };
             }
             return null;
@@ -92,10 +83,10 @@ export const getWalletInfo = async (req, res) => {
 export const createWithdrawalRequest = async (req, res) => {
     try {
         const orgId = req.organizer.orgId;
-        const { eventId } = req.body;
+        const { amount } = req.body;
 
-        if (!eventId) {
-            return res.status(400).json({ success: false, message: "Vui lòng chọn sự kiện để rút tiền" });
+        if (typeof amount !== "number" || !Number.isInteger(amount) || amount < 100000) {
+            return res.status(400).json({ success: false, message: "Số tiền rút không hợp lệ (tối thiểu 100.000đ)" });
         }
 
         const org = await Organization.findById(orgId);
@@ -109,52 +100,61 @@ export const createWithdrawalRequest = async (req, res) => {
                 .json({ success: false, message: "Vui lòng cập nhật thông tin ngân hàng trước khi rút tiền" });
         }
 
-        const event = await Event.findOne({ _id: eventId, orgId });
-        if (!event) {
-            return res.status(404).json({ success: false, message: "Sự kiện không tồn tại hoặc không thuộc tổ chức của bạn" });
-        }
+        const session = await mongoose.startSession();
+        session.startTransaction();
 
-        const releases = await OrgWalletTransaction.find({ orgId, eventId, type: "escrow_release" });
-        const releasedAmount = releases.reduce((sum, tx) => sum + tx.amount, 0);
+        try {
+            const updatedOrg = await Organization.findOneAndUpdate(
+                { _id: orgId, walletBalance: { $gte: amount } },
+                { $inc: { walletBalance: -amount } },
+                { new: true, session }
+            );
 
-        const withdrawals = await WithdrawalRequest.find({ orgId, eventId, status: { $in: ["pending", "approved"] } });
-        const withdrawnAmount = withdrawals.reduce((sum, w) => sum + w.amount, 0);
+            if (!updatedOrg) {
+                await session.abortTransaction();
+                session.endSession();
+                return res.status(400).json({ success: false, message: "Số dư tổng của ví không đủ để rút" });
+            }
 
-        const availableAmount = releasedAmount - withdrawnAmount;
-
-        if (availableAmount <= 0) {
-            return res.status(400).json({ success: false, message: "Sự kiện này không có số dư khả dụng để rút" });
-        }
-
-        if ((org.walletBalance || 0) < availableAmount) {
-            return res.status(400).json({ success: false, message: "Số dư tổng của ví không đủ để rút" });
-        }
-
-        await Organization.findByIdAndUpdate(orgId, { $inc: { walletBalance: -availableAmount } });
-
-        const newRequest = await WithdrawalRequest.create({
-            orgId,
-            eventId,
-            amount: availableAmount,
-            bankAccountInfo: {
+            const newRequestData = {
+                orgId,
+                amount,
                 bankName: org.bankAccountInfo.bankName,
                 accountNumber: org.bankAccountInfo.accountNumber,
-                accountHolder: org.bankAccountInfo.accountHolder,
-            },
-            status: "pending",
-        });
+                accountName: org.bankAccountInfo.accountHolder,
+                status: "pending",
+            };
+            const [newRequest] = await WithdrawalRequest.create([newRequestData], { session });
 
-        await OrgWalletTransaction.create({
-            orgId,
-            eventId,
-            amount: -availableAmount,
-            type: "withdrawal",
-            status: "pending",
-            referenceId: newRequest._id,
-            description: `Yêu cầu rút toàn bộ số dư của sự kiện: ${event.name}`,
-        });
+            await OrgWalletTransaction.create([{
+                orgId,
+                amount: -amount,
+                type: "withdrawal",
+                status: "pending",
+                referenceId: newRequest._id,
+                description: `Yêu cầu rút tiền từ ví khả dụng`,
+            }], { session });
 
-        return res.status(201).json({ success: true, message: "Yêu cầu rút tiền đã được gửi thành công" });
+            await AuditLog.create([{
+                actor_id: orgId,
+                action: "create_withdrawal_request",
+                target_type: "WithdrawalRequest",
+                target_id: newRequest._id,
+                reason: "Ban tổ chức yêu cầu rút tiền",
+                severity: "info",
+                details: { amount, bankName: newRequestData.bankName, accountNumber: newRequestData.accountNumber }
+            }], { session });
+
+            await session.commitTransaction();
+            session.endSession();
+
+            return res.status(201).json({ success: true, message: "Yêu cầu rút tiền đã được gửi thành công" });
+        } catch (error) {
+            await session.abortTransaction();
+            session.endSession();
+            console.error("Error inside createWithdrawalRequest transaction:", error);
+            return res.status(500).json({ success: false, message: "Lỗi máy chủ khi xử lý giao dịch" });
+        }
     } catch (error) {
         console.error("Error in createWithdrawalRequest:", error);
         return res.status(500).json({ success: false, message: "Lỗi máy chủ" });

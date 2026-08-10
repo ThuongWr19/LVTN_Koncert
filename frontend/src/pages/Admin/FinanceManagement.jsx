@@ -37,6 +37,35 @@ const TX_STATUS_MAP = {
     "cancelled": "Đã hủy"
 };
 
+const getVietQRBankId = (bankName) => {
+    if (!bankName) return "";
+    const name = bankName.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (name.includes('vietcom') || name === 'vcb') return 'vcb';
+    if (name.includes('techcom') || name === 'tcb') return 'tcb';
+    if (name.includes('vietin') || name.includes('viettin') || name === 'ctg') return 'ctg';
+    if (name.includes('bidv')) return 'bidv';
+    if (name.includes('agri') || name === 'vba') return 'vba';
+    if (name.includes('mb') && !name.includes('sacom')) return 'mbbank';
+    if (name.includes('tp') || name === 'tpb') return 'tpbank';
+    if (name.includes('vp') || name === 'vpb') return 'vpbank';
+    if (name.includes('sacom') || name === 'stb') return 'stb';
+    if (name.includes('acb')) return 'acb';
+    if (name.includes('vib')) return 'vib';
+    if (name.includes('hdbank') || name === 'hdb') return 'hdbank';
+    if (name.includes('shb')) return 'shb';
+    if (name.includes('dong') || name === 'dab') return 'dab';
+    if (name.includes('exim') || name === 'eib') return 'eib';
+    if (name.includes('mbbank')) return 'mbbank';
+    if (name.includes('ocb')) return 'ocb';
+    if (name.includes('scb')) return 'scb';
+    if (name.includes('seabank') || name === 'seab') return 'seabank';
+    if (name.includes('msb')) return 'msb';
+    if (name.includes('lienvi') || name === 'lpbank' || name === 'lpb') return 'lpb';
+    if (name.includes('nam') || name === 'nab') return 'nab';
+    
+    return bankName.replace(/\s+/g, '');
+};
+
 const FinanceManagement = () => {
     const [stats, setStats] = useState({ pending: { totalAmount: 0, count: 0 }, approved: { totalAmount: 0, count: 0 } });
     const [withdrawals, setWithdrawals] = useState([]);
@@ -665,6 +694,55 @@ const FinanceManagement = () => {
                             <div className="bg-emerald-50 text-emerald-800 p-3 rounded-lg text-sm flex gap-2">
                                 <AlertCircle className="w-5 h-5 shrink-0" />
                                 <p>Vui lòng chuyển khoản số tiền <strong>{formatCurrency(selectedRequest?.amount)}</strong> đến tài khoản của người dùng trước khi duyệt.</p>
+                            </div>
+                            
+                            {/* Thông tin ngân hàng & QR Code */}
+                            <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+                                <h4 className="font-semibold text-gray-800 mb-3 text-sm">Thông tin nhận tiền:</h4>
+                                <div className="flex flex-col md:flex-row gap-6 items-center">
+                                    <div className="flex-1 space-y-2 text-sm w-full">
+                                        <div className="flex justify-between border-b border-gray-200 pb-2">
+                                            <span className="text-gray-500">Ngân hàng:</span>
+                                            <span className="font-medium text-gray-900">{selectedRequest?.bankName}</span>
+                                        </div>
+                                        <div className="flex justify-between border-b border-gray-200 pb-2">
+                                            <span className="text-gray-500">Số tài khoản:</span>
+                                            <span className="font-bold text-[#1F7A54]">{selectedRequest?.accountNumber}</span>
+                                        </div>
+                                        <div className="flex justify-between border-b border-gray-200 pb-2">
+                                            <span className="text-gray-500">Chủ tài khoản:</span>
+                                            <span className="font-medium text-gray-900 uppercase">{selectedRequest?.accountName}</span>
+                                        </div>
+                                        <div className="flex justify-between pb-1">
+                                            <span className="text-gray-500">Số tiền:</span>
+                                            <span className="font-bold text-red-600">{formatCurrency(selectedRequest?.amount)}</span>
+                                        </div>
+                                    </div>
+                                    
+                                    <div className="shrink-0 bg-white p-2 rounded-lg border border-gray-200 shadow-sm flex flex-col items-center">
+                                        {selectedRequest?.bankName && selectedRequest?.accountNumber ? (
+                                            <>
+                                                <img 
+                                                    src={`https://img.vietqr.io/image/${getVietQRBankId(selectedRequest.bankName)}-${encodeURIComponent(selectedRequest.accountNumber.trim())}-compact2.png?amount=${selectedRequest.amount || 0}&addInfo=${encodeURIComponent(`Thanh toan rut tien ${selectedRequest._id || ""}`)}&accountName=${encodeURIComponent((selectedRequest.accountName || "").trim())}`}
+                                                    alt="QR Code thanh toán"
+                                                    className="w-36 h-36 object-contain"
+                                                    onError={(e) => {
+                                                        e.target.onerror = null;
+                                                        e.target.style.display = 'none';
+                                                        if (e.target.nextElementSibling) {
+                                                            e.target.nextElementSibling.innerHTML = '<span class="text-red-500 font-medium">Ngân hàng không hợp lệ</span>';
+                                                        }
+                                                    }}
+                                                />
+                                                <p className="text-[10px] text-center text-gray-500 mt-1">Quét mã VietQR</p>
+                                            </>
+                                        ) : (
+                                            <div className="w-36 h-36 flex items-center justify-center bg-gray-100 text-gray-400 text-xs text-center p-2 rounded">
+                                                Không có thông tin tạo mã QR
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
                             </div>
                             
                             <div>

@@ -57,6 +57,7 @@ const FinancePage = () => {
 
     const [bankForm, setBankForm] = useState({ bankName: "", accountNumber: "", accountHolder: "" });
     const [selectedEventWithdraw, setSelectedEventWithdraw] = useState(null);
+    const [withdrawAmount, setWithdrawAmount] = useState("");
 
     const [isTopupModalOpen, setIsTopupModalOpen] = useState(false);
     const [topupAmount, setTopupAmount] = useState(500000);
@@ -182,14 +183,29 @@ const FinancePage = () => {
 
     const handleWithdraw = async (e) => {
         e.preventDefault();
-        if (!selectedEventWithdraw) return;
+
+        const amount = Number(withdrawAmount);
+        if (isNaN(amount) || amount <= 0 || !Number.isInteger(amount)) {
+            toast.error("Số tiền rút không hợp lệ (phải là số nguyên dương)");
+            return;
+        }
+
+        if (amount < 100000) {
+            toast.error("Số tiền rút tối thiểu là 100,000đ");
+            return;
+        }
+
+        if (amount > (walletData?.walletBalance || 0)) {
+            toast.error("Số tiền rút vượt quá số dư khả dụng");
+            return;
+        }
 
         try {
-            const res = await organizerService.createWithdrawalRequest({ eventId: selectedEventWithdraw.event._id });
+            const res = await organizerService.createWithdrawalRequest({ amount });
             if (res.data.success) {
                 toast.success("Đã gửi yêu cầu rút tiền thành công");
                 setIsWithdrawModalOpen(false);
-                setSelectedEventWithdraw(null);
+                setWithdrawAmount("");
                 fetchFinanceData();
             }
         } catch (error) {
@@ -287,13 +303,24 @@ const FinancePage = () => {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
-                    <div className="flex items-center gap-3 text-gray-500 mb-2">
-                        <span className="font-medium">Số dư khả dụng</span>
+                <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between">
+                    <div>
+                        <div className="flex items-center gap-3 text-gray-500 mb-2">
+                            <span className="font-medium">Số dư khả dụng</span>
+                        </div>
+                        <h3 className="text-3xl font-bold text-gray-900">
+                            {formatCurrency(walletData?.walletBalance || 0)}
+                        </h3>
                     </div>
-                    <h3 className="text-3xl font-bold text-gray-900">
-                        {formatCurrency(walletData?.walletBalance || 0)}
-                    </h3>
+                    <button
+                        onClick={() => {
+                            setWithdrawAmount("");
+                            setIsWithdrawModalOpen(true);
+                        }}
+                        className="mt-4 px-4 py-2 bg-[#1F7A54] text-white rounded-lg text-sm font-medium hover:bg-[#186042] transition-colors w-fit shadow-sm"
+                    >
+                        Rút tiền mặt
+                    </button>
                 </div>
 
                 <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
@@ -369,13 +396,10 @@ const FinancePage = () => {
                                             Tổng doanh thu
                                         </th>
                                         <th className="px-6 py-4 text-sm font-semibold text-gray-600 text-right">
-                                            Đã rút
+                                            Đang tạm giữ
                                         </th>
                                         <th className="px-6 py-4 text-sm font-semibold text-gray-600 text-right">
-                                            Có thể rút
-                                        </th>
-                                        <th className="px-6 py-4 text-sm font-semibold text-gray-600 text-center">
-                                            Thao tác
+                                            Đã giải ngân
                                         </th>
                                     </tr>
                                 </thead>
@@ -407,23 +431,12 @@ const FinancePage = () => {
                                                     {formatCurrency(ev.totalRevenue)}
                                                 </td>
                                                 <td className="px-6 py-4 text-sm text-gray-600 text-right">
-                                                    {formatCurrency(ev.withdrawnAmount)}
+                                                    {formatCurrency(ev.escrowBalance)}
                                                 </td>
                                                 <td className="px-6 py-4 text-sm font-bold text-[#1F7A54] text-right">
-                                                    {formatCurrency(ev.availableToWithdraw)}
+                                                    {formatCurrency(ev.releasedAmount)}
                                                 </td>
-                                                <td className="px-6 py-4 text-center">
-                                                    <button
-                                                        disabled={ev.availableToWithdraw <= 0}
-                                                        onClick={() => {
-                                                            setSelectedEventWithdraw(ev);
-                                                            setIsWithdrawModalOpen(true);
-                                                        }}
-                                                        className="px-3 py-1.5 bg-[#1F7A54] text-white rounded-lg text-sm font-medium hover:bg-[#186042] disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors shadow-sm"
-                                                    >
-                                                        Rút tiền
-                                                    </button>
-                                                </td>
+                                                
                                             </tr>
                                         ))
                                     ) : (
@@ -748,17 +761,35 @@ const FinancePage = () => {
                 ) : (
                     <form onSubmit={handleWithdraw} className="space-y-4">
                         <div className="bg-gray-50 p-4 rounded-lg">
-                            <div className="flex justify-between text-sm mb-2">
-                                <span className="text-gray-500">Sự kiện rút tiền:</span>
-                                <span className="font-bold text-gray-900 text-right">
-                                    {selectedEventWithdraw?.event?.name}
+                            <div className="flex justify-between text-sm mb-4">
+                                <span className="text-gray-500">Số dư khả dụng:</span>
+                                <span className="font-bold text-[#1F7A54] text-xl">
+                                    {formatCurrency(walletData?.walletBalance || 0)}
                                 </span>
                             </div>
-                            <div className="flex justify-between text-sm mb-4">
-                                <span className="text-gray-500">Số tiền sẽ rút:</span>
-                                <span className="font-bold text-[#1F7A54] text-xl">
-                                    {formatCurrency(selectedEventWithdraw?.availableToWithdraw || 0)}
-                                </span>
+                            <div className="mb-4">
+                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                    Số tiền cần rút (VNĐ)
+                                </label>
+                                <div className="flex gap-2">
+                                    <input
+                                        type="number"
+                                        required
+                                        min="100000"
+                                        step="1"
+                                        value={withdrawAmount}
+                                        onChange={(e) => setWithdrawAmount(e.target.value)}
+                                        className="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-[#1F7A54] focus:border-[#1F7A54]"
+                                        placeholder="Tối thiểu 100,000đ"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setWithdrawAmount(walletData?.walletBalance || 0)}
+                                        className="px-3 py-2 bg-blue-50 text-blue-600 text-sm font-medium border border-blue-200 rounded-lg hover:bg-blue-100 whitespace-nowrap"
+                                    >
+                                        Rút tất cả
+                                    </button>
+                                </div>
                             </div>
                             <hr className="mb-4 border-gray-200" />
                             <div className="flex justify-between text-sm">
@@ -773,15 +804,10 @@ const FinancePage = () => {
                             </div>
                         </div>
 
-                        <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 flex items-start gap-2">
-                            <AlertCircle className="w-5 h-5 text-blue-500 shrink-0 mt-0.5" />
-                            <p className="text-sm text-blue-700">
-                                Lưu ý: Bạn chỉ có thể rút một lần toàn bộ số dư khả dụng của sự kiện. Hệ thống sẽ tạo
-                                lệnh rút với số tiền{" "}
-                                <span className="font-bold">
-                                    {formatCurrency(selectedEventWithdraw?.availableToWithdraw || 0)}
-                                </span>
-                                .
+                        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 flex items-start gap-2">
+                            <AlertCircle className="w-5 h-5 text-yellow-600 shrink-0 mt-0.5" />
+                            <p className="text-sm text-yellow-700">
+                                <span className="font-semibold">Khuyến nghị:</span> Nên rút từ 100.000đ trở lên để tối ưu thời gian xử lý giao dịch thủ công từ Ban quản trị. Lệnh rút của bạn sẽ được xử lý trong vòng 24-48h làm việc.
                             </p>
                         </div>
 

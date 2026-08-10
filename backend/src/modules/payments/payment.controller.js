@@ -351,49 +351,8 @@ export const sepayWebhook = async (req, res) => {
             return res.status(200).json({ success: true, message: "Processed but ticket was unavailable" });
         }
 
-        transfer.status = "accepted";
-        transfer.toUserId = order.buyerId;
-        transfer.completedAt = new Date();
-        await transfer.save();
-
-        const ticket = await Ticket.findById(transfer.ticketId);
-        const newTicketCode = `KNC-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`.toUpperCase();
-        const totpSecret = authenticator.generateSecret();
-
-        ticket.userId = order.buyerId;
-        ticket.status = "active";
-        ticket.qrCodeUrl = await QRCode.toDataURL(newTicketCode);
-        ticket.ticketCode = newTicketCode;
-        ticket.totpSecret = totpSecret;
-        ticket.purchasePrice = order.amount;
-        await ticket.save();
-
-        await TicketHistory.create({
-            ticketId: ticket._id,
-            action: "transferred",
-            performedBy: order.buyerId,
-            reason: `Mua lại vé thành công qua sàn giao dịch.`,
-        });
-
-        await User.findByIdAndUpdate(transfer.fromUserId, { $inc: { walletBalance: order.sellerAmount } });
-
-        await WalletTransaction.create({
-            userId: transfer.fromUserId,
-            amount: order.sellerAmount,
-            type: "resale_sale",
-            status: "success",
-            description: `Tiền thu được từ việc bán lại vé ${ticket.ticketCode}`,
-            referenceId: order._id,
-        });
-
-        const notificationMsg = `Vé ${ticket.ticketCode} đã được mua qua sàn giao dịch. Tiền bán vé ${order.sellerAmount.toLocaleString()}đ đã được cộng vào số dư ví của bạn.`;
-
-        await Notification.create({
-            userId: transfer.fromUserId,
-            title: "Vé của bạn đã bán thành công!",
-            content: notificationMsg,
-            type: "ticket",
-        });
+        const { completeResaleTransfer } = await import("../tickets/ticket.controller.js");
+        const { notificationMsg } = await completeResaleTransfer(order, transfer, null);
 
         if (global.io) {
             global.io.to(transfer.fromUserId.toString()).emit("new_notification", {
@@ -401,15 +360,6 @@ export const sepayWebhook = async (req, res) => {
                 message: notificationMsg,
             });
         }
-
-        await AuditLog.create({
-            actor_id: order.buyerId,
-            action: "buy_ticket",
-            target_type: "ResaleOrder",
-            target_id: order._id,
-            severity: "info",
-            reason: `Mua vé sang tay thành công qua hệ thống`
-        });
     } else {
         await generateTicketsForOrder(order);
 

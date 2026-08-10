@@ -563,10 +563,29 @@ export const approveEventCancellation = async (req, res) => {
             
             await Notification.create({
                 userId: event.createdBy._id,
-                title: "Yêu cầu hủy sự kiện được duyệt",
+                title: "Yêu cầu hủy sự kiện đã được duyệt",
                 content: `Yêu cầu hủy sự kiện "${event.name}" của bạn đã được duyệt. Hệ thống đang tiến hành hoàn tiền.`,
                 type: "event",
             });
+
+            const deposit = event.depositAmount || 0;
+            if (deposit > 0) {
+                await Notification.create({
+                    userId: event.createdBy._id,
+                    title: "Tịch thu tiền ký quỹ",
+                    content: `Theo chính sách của nền tảng, số tiền ký quỹ ${new Intl.NumberFormat("vi-VN").format(deposit)} VNĐ của bạn đã bị tịch thu do vi phạm cam kết tổ chức sự kiện "${event.name}".`,
+                    type: "system",
+                });
+
+                await AuditLog.create({
+                    actor_id: req.user.userId,
+                    action: "confiscate_event_deposit",
+                    target_type: "Event",
+                    target_id: event._id,
+                    reason: `Tịch thu ký quỹ ${deposit} VNĐ do BTC yêu cầu hủy sự kiện`,
+                    severity: "warning",
+                });
+            }
             
             await sendEventCancellationStatusEmail(event.createdBy.email, event.createdBy.full_name, event.name, true, "");
         }
@@ -577,7 +596,6 @@ export const approveEventCancellation = async (req, res) => {
     }
 };
 
-// [POST] /api/admin/events/:eventId/cancellation/reject
 // [POST] /api/admin/events/:eventId/cancellation/reject
 export const rejectEventCancellation = async (req, res) => {
     try {

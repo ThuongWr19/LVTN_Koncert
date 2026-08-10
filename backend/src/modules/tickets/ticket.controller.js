@@ -721,6 +721,78 @@ export const getResaleTickets = async (req, res) => {
     }
 };
 
+// Helper function xử lý hoàn tất mua vé sàn chuyển nhượng (dùng chung cho SePay webhook và Ví nội bộ)
+export const completeResaleTransfer = async (order, transfer, session) => {
+    // 1. Cập nhật trạng thái chuyển nhượng
+    transfer.status = "accepted";
+    transfer.toUserId = order.buyerId;
+    transfer.completedAt = new Date();
+    await transfer.save(session ? { session } : undefined);
+
+    // 2. Cấp mã vé mới cho người mua và đổi chủ
+    const { authenticator } = await import("otplib");
+    const QRCode = await import("qrcode");
+    const ticket = await Ticket.findById(transfer.ticketId).session(session ? session : null);
+    
+    const newTicketCode = `KNC-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`.toUpperCase();
+    const totpSecret = authenticator.generateSecret();
+
+    ticket.userId = order.buyerId;
+    ticket.status = "active";
+    ticket.qrCodeUrl = await QRCode.toDataURL(newTicketCode);
+    ticket.ticketCode = newTicketCode;
+    ticket.totpSecret = totpSecret;
+    ticket.purchasePrice = order.amount; // Base for future 110% resale cap
+    await ticket.save(session ? { session } : undefined);
+
+    // 3. Ghi lịch sử vé
+    await TicketHistory.create([{
+        ticketId: ticket._id,
+        action: "transferred",
+        performedBy: order.buyerId,
+        reason: `Mua lại vé thành công qua sàn giao dịch.`,
+    }], { session: session ? session : undefined });
+
+    // 4. Cộng tiền cho người bán
+    await User.findByIdAndUpdate(
+        transfer.fromUserId,
+        { $inc: { walletBalance: order.sellerAmount } },
+        session ? { session } : undefined
+    );
+
+    // 5. Ghi nhận giao dịch ví của người bán
+    const { WalletTransaction } = await import("../users/user.model.js");
+    await WalletTransaction.create([{
+        userId: transfer.fromUserId,
+        amount: order.sellerAmount,
+        type: "resale_sale",
+        status: "success",
+        description: `Tiền thu được từ việc bán lại vé ${ticket.ticketCode}`,
+        referenceId: order._id,
+    }], { session: session ? session : undefined });
+
+    // 6. Tạo thông báo và AuditLog
+    const notificationMsg = `Vé ${ticket.ticketCode} đã được mua qua sàn giao dịch. Tiền bán vé ${order.sellerAmount.toLocaleString()}đ đã được cộng vào số dư ví của bạn.`;
+    
+    await Notification.create([{
+        userId: transfer.fromUserId,
+        title: "Vé của bạn đã bán thành công!",
+        content: notificationMsg,
+        type: "ticket",
+    }], { session: session ? session : undefined });
+
+    await AuditLog.create([{
+        actor_id: order.buyerId,
+        action: "buy_ticket",
+        target_type: "ResaleOrder",
+        target_id: order._id,
+        severity: "info",
+        reason: `Mua vé sang tay thành công qua hệ thống`
+    }], { session: session ? session : undefined });
+
+    return { ticket, notificationMsg };
+};
+
 // [POST] /api/tickets/resale/:transferId/buy
 export const buyResaleTicket = async (req, res) => {
     const session = await mongoose.startSession();
@@ -728,6 +800,7 @@ export const buyResaleTicket = async (req, res) => {
     try {
         const { transferId } = req.params;
         const buyerId = req.userId;
+        const paymentMethod = req.body.paymentMethod || "sepay";
 
         const transfer = await TicketTransfer.findOne({
             _id: transferId,
@@ -794,35 +867,98 @@ export const buyResaleTicket = async (req, res) => {
         platformFeeAmount = Math.min(platformFeeAmount, transfer.salePrice);
         const sellerAmount = transfer.salePrice - platformFeeAmount;
 
-        const resaleOrder = new ResaleOrder({
-            buyerId,
-            ticketTransferId: transfer._id,
-            amount: transfer.salePrice,
-            platformFee: platformFeeAmount,
-            sellerAmount: sellerAmount,
-            status: "pending",
-            paymentMethod: "sepay",
-        });
+        let resaleOrder;
 
-        await resaleOrder.save({ session });
+        if (paymentMethod === "wallet") {
+            const buyerWallet = await User.findOneAndUpdate(
+                { _id: buyerId, walletBalance: { $gte: transfer.salePrice } },
+                { $inc: { walletBalance: -transfer.salePrice } },
+                { session, new: true }
+            );
 
-        transfer.lockedUntil = new Date(Date.now() + holdTime * 60 * 1000);
-        transfer.lockedByOrderId = resaleOrder._id;
-        await transfer.save({ session });
+            if (!buyerWallet) {
+                await session.abortTransaction();
+                session.endSession();
+                return res.status(400).json({ success: false, message: "Số dư ví không đủ để thanh toán. Vui lòng nạp thêm tiền." });
+            }
 
-        await session.commitTransaction();
-        session.endSession();
+            const { WalletTransaction } = await import("../users/user.model.js");
+            await WalletTransaction.create([{
+                userId: buyerId,
+                amount: transfer.salePrice,
+                type: "resale_purchase",
+                status: "success",
+                description: `Thanh toán mua vé sang tay trên sàn`,
+            }], { session });
 
-        return res
-            .status(200)
-            .json({
-                success: true,
-                message: "Tạo đơn hàng chuyển nhượng thành công. Vui lòng thanh toán.",
-                data: { orderId: resaleOrder._id, paymentCode: resaleOrder.paymentCode, amount: resaleOrder.amount },
+            resaleOrder = new ResaleOrder({
+                buyerId,
+                ticketTransferId: transfer._id,
+                amount: transfer.salePrice,
+                platformFee: platformFeeAmount,
+                sellerAmount: sellerAmount,
+                status: "completed",
+                paymentMethod: "wallet",
             });
+            await resaleOrder.save({ session });
+
+            await WalletTransaction.findOneAndUpdate(
+                { userId: buyerId, type: "resale_purchase", description: `Thanh toán mua vé sang tay trên sàn`, referenceId: { $exists: false } },
+                { referenceId: resaleOrder._id },
+                { session, sort: { createdAt: -1 } }
+            );
+
+            const { notificationMsg } = await completeResaleTransfer(resaleOrder, transfer, session);
+
+            // Lưu ý: Nhánh wallet kết thúc transaction ngay tại đây, KHÔNG set lockedUntil / lockedByOrderId
+            await session.commitTransaction();
+            session.endSession();
+
+            if (global.io) {
+                global.io.to(transfer.fromUserId.toString()).emit("new_notification", {
+                    title: "Vé của bạn đã bán thành công!",
+                    message: notificationMsg,
+                });
+            }
+
+            return res.status(201).json({
+                success: true,
+                message: "Thanh toán bằng ví thành công.",
+                data: { orderId: resaleOrder._id, amount: resaleOrder.amount },
+            });
+        } else {
+            resaleOrder = new ResaleOrder({
+                buyerId,
+                ticketTransferId: transfer._id,
+                amount: transfer.salePrice,
+                platformFee: platformFeeAmount,
+                sellerAmount: sellerAmount,
+                status: "pending",
+                paymentMethod: "sepay",
+            });
+            await resaleOrder.save({ session });
+
+            transfer.lockedUntil = new Date(Date.now() + holdTime * 60 * 1000);
+            transfer.lockedByOrderId = resaleOrder._id;
+            await transfer.save({ session });
+
+            await session.commitTransaction();
+            session.endSession();
+
+            return res
+                .status(200)
+                .json({
+                    success: true,
+                    message: "Tạo đơn hàng chuyển nhượng thành công. Vui lòng thanh toán.",
+                    data: { orderId: resaleOrder._id, paymentCode: resaleOrder.paymentCode, amount: resaleOrder.amount },
+                });
+        }
     } catch (error) {
         await session.abortTransaction();
         session.endSession();
+        if (error.code === 112 || error.errorLabels?.includes("TransientTransactionError")) {
+            return res.status(409).json({ success: false, message: "Vé đã được người khác mua hoặc có cập nhật mới, vui lòng thử vé khác." });
+        }
         return res.status(500).json({ success: false, message: "Lỗi hệ thống", error: error.message });
     }
 };

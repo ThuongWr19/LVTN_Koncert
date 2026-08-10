@@ -128,9 +128,9 @@ export const getOrgMembers = async (req, res) => {
 		let query = { orgId };
 		if (role === "manager") query.role = { $ne: "owner" };
 		const members = await OrganizerMember.find(query)
-            .populate("userId", "email full_name phone avatarUrl")
-            .sort({ role: 1, joinedAt: -1 })
-            .lean();
+			.populate("userId", "email full_name phone avatarUrl")
+			.sort({ role: 1, joinedAt: -1 })
+			.lean();
 		return res.status(200).json({
 			success: true,
 			data: {
@@ -595,7 +595,7 @@ export const getOrganizerDashboardStats = async (req, res) => {
 		for (let i = 29; i >= 0; i--) {
 			const d = new Date();
 			d.setDate(d.getDate() - i);
-			const dateStr = d.toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }); 
+			const dateStr = d.toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
 			const stat = revenueByDayRaw.find(r => r._id === dateStr);
 			revenueByDay.push({
 				date: dateStr,

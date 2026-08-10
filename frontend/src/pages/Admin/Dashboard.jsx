@@ -145,7 +145,7 @@ const DashboardPage = () => {
                                 name: `Rút ${new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(w.amount)}`,
                                 requester: w.userId?.fullName || w.userId?.email || "Người dùng",
                                 date: w.createdAt ? new Date(w.createdAt).toISOString().split("T")[0] : "N/A",
-                                link: "/admin/finances"
+                                link: "/admin/finance"
                             })));
                         }
                     } catch (e) { console.warn(e); }

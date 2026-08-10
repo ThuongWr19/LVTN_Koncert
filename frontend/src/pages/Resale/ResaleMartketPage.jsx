@@ -6,6 +6,8 @@ import ticketService from "../../services/ticketService";
 import ResaleTicketCard from "./components/ResaleTicketCard";
 import Input from "../../components/common/Input";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
+import Modal from "../../components/common/Modal";
+import Button from "../../components/common/Button";
 
 const ResaleMartketPage = () => {
     const navigate = useNavigate();
@@ -13,6 +15,10 @@ const ResaleMartketPage = () => {
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState("");
     const [processingId, setProcessingId] = useState(null);
+
+    const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+    const [selectedTransferId, setSelectedTransferId] = useState(null);
+    const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("sepay");
 
     const fetchResaleTickets = async () => {
         try {
@@ -29,18 +35,35 @@ const ResaleMartketPage = () => {
         fetchResaleTickets();
     }, []);
 
-    const handleBuyTicket = async (transferId) => {
-        setProcessingId(transferId);
+    const handleBuyTicket = (transferId) => {
+        setSelectedTransferId(transferId);
+        setIsPaymentModalOpen(true);
+    };
+
+    const handleConfirmPayment = async () => {
+        if (!selectedTransferId) return;
+        setProcessingId(selectedTransferId);
+        setIsPaymentModalOpen(false);
         try {
-            const response = await ticketService.buyResaleTicket(transferId);
+            const response = await ticketService.buyResaleTicket(selectedTransferId, { paymentMethod: selectedPaymentMethod });
             if (response.data?.success && response.data?.data?.orderId) {
-                toast.success("Tạo đơn mua lại thành công!");
-                navigate(`/checkout/payment/${response.data.data.orderId}`);
+                toast.success(response.data.message || "Giao dịch thành công!");
+                if (selectedPaymentMethod === "wallet") {
+                    navigate(`/payment/success?orderId=${response.data.data.orderId}`);
+                } else {
+                    navigate(`/checkout/payment/${response.data.data.orderId}`);
+                }
             }
         } catch (error) {
-            toast.error(error.response?.data?.message || "Có lỗi xảy ra khi tạo đơn mua vé.");
+            if (error.response?.status === 409) {
+                toast.error(error.response?.data?.message || "Vé đã được người khác mua.");
+                fetchResaleTickets();
+            } else {
+                toast.error(error.response?.data?.message || "Có lỗi xảy ra khi tạo đơn mua vé.");
+            }
         } finally {
             setProcessingId(null);
+            setSelectedTransferId(null);
         }
     };
 
@@ -104,6 +127,54 @@ const ResaleMartketPage = () => {
                     </div>
                 )}
             </div>
+
+            <Modal
+                isOpen={isPaymentModalOpen}
+                onClose={() => setIsPaymentModalOpen(false)}
+                title="Chọn phương thức thanh toán"
+                footer={
+                    <>
+                        <Button variant="outline" onClick={() => setIsPaymentModalOpen(false)}>Hủy</Button>
+                        <Button variant="primary" onClick={handleConfirmPayment}>Xác nhận thanh toán</Button>
+                    </>
+                }
+            >
+                <div className="flex flex-col gap-4">
+                    <label className={`border rounded-xl p-4 cursor-pointer transition-all ${selectedPaymentMethod === 'sepay' ? 'border-[#1F7A54] bg-[#1F7A54]/5 ring-1 ring-[#1F7A54]' : 'border-gray-200 hover:border-gray-300'}`}>
+                        <div className="flex items-center gap-3">
+                            <input
+                                type="radio"
+                                name="paymentMethod"
+                                value="sepay"
+                                checked={selectedPaymentMethod === 'sepay'}
+                                onChange={(e) => setSelectedPaymentMethod(e.target.value)}
+                                className="w-5 h-5 text-[#1F7A54] focus:ring-[#1F7A54]"
+                            />
+                            <div>
+                                <h4 className="font-semibold text-gray-900 text-sm">Chuyển khoản mã QR (SePay)</h4>
+                                <p className="text-xs text-gray-500 mt-1">Giữ vé 10 phút, tự động xác nhận khi chuyển khoản.</p>
+                            </div>
+                        </div>
+                    </label>
+
+                    <label className={`border rounded-xl p-4 cursor-pointer transition-all ${selectedPaymentMethod === 'wallet' ? 'border-[#1F7A54] bg-[#1F7A54]/5 ring-1 ring-[#1F7A54]' : 'border-gray-200 hover:border-gray-300'}`}>
+                        <div className="flex items-center gap-3">
+                            <input
+                                type="radio"
+                                name="paymentMethod"
+                                value="wallet"
+                                checked={selectedPaymentMethod === 'wallet'}
+                                onChange={(e) => setSelectedPaymentMethod(e.target.value)}
+                                className="w-5 h-5 text-[#1F7A54] focus:ring-[#1F7A54]"
+                            />
+                            <div>
+                                <h4 className="font-semibold text-gray-900 text-sm">Ví nội bộ LVTN Koncert</h4>
+                                <p className="text-xs text-gray-500 mt-1">Thanh toán tức thì, không cần chờ đợi xác nhận.</p>
+                            </div>
+                        </div>
+                    </label>
+                </div>
+            </Modal>
         </div>
     );
 };

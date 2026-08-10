@@ -13,7 +13,7 @@ const ticketService = {
     estimateResaleFee: (salePrice) => axiosInstance.post("/tickets/resale/estimate-fee", { salePrice }),
     getResaleTicketDetail: (transferId) => axiosInstance.get(`/tickets/resale/martket/${transferId}`),
     getResaleTickets: (params) => axiosInstance.get("/tickets/resale/market", { params }),
-    buyResaleTicket: (transferId) => axiosInstance.post(`/tickets/resale/${transferId}/buy`),
+    buyResaleTicket: (transferId, data) => axiosInstance.post(`/tickets/resale/${transferId}/buy`, data),
     checkinTicket: (data) => axiosInstance.post("/tickets/check-in", data),
 };
 
