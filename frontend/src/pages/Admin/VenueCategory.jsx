@@ -680,6 +680,17 @@ const VenueCategoryPage = () => {
                 </div>
                 );
             })()}
+
+            <ConfirmModal
+                isOpen={confirmDeleteVenue.isOpen}
+                title="Xóa địa điểm"
+                message="Bạn có chắc chắn muốn xóa địa điểm này không? Hành động này không thể hoàn tác."
+                confirmText="Xóa"
+                cancelText="Hủy"
+                onConfirm={handleDeleteVenue}
+                onCancel={() => setConfirmDeleteVenue({ isOpen: false, venueId: null })}
+                variant="danger"
+            />
         </div>
     );
 };

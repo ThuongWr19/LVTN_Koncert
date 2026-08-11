@@ -18,7 +18,7 @@ import LoadingSpinner from "../../components/common/LoadingSpinner";
 import { DEFAULT_AVATAR } from "../../utils/constants";
 
 const OrganizerProfilePage = () => {
-    const [activeTab, setActiveTab] = useState("basic"); // basic | bank
+    const [activeTab, setActiveTab] = useState("basic"); 
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
 

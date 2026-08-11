@@ -1,8 +1,8 @@
 import axiosInstance from "./axiosInstance";
 
 const artistService = {
-    getArtists: async (params) => {
-        const response = await axiosInstance.get("/artists", { params });
+    getArtists: async (params = {}) => {
+        const response = await axiosInstance.get("/artists", { params: { limit: 1000, ...params } });
         return response.data;
     },
     createArtist: async (data) => {

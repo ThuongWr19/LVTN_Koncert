@@ -43,18 +43,15 @@ class SimpleQueue {
             }
 
             const request = await EventCancellationRequest.findById(requestId);
-
-            // Kiểm tra xem sự kiện đã giải ngân chưa
             const escrowTx = await OrgWalletTransaction.findOne({ eventId, type: "escrow_release", status: "success" });
             const isEscrowReleased = !!escrowTx;
             console.log(`[REFUND JOB] Trạng thái giải ngân Escrow: ${isEscrowReleased}`);
 
             let hasMore = true;
-            const batchSize = 20; // Xử lý theo lô đơn hàng
+            const batchSize = 20;
             let processedCount = 0;
 
             while (hasMore) {
-                // Lấy danh sách đơn hàng đã hoàn tất
                 const orders = await Order.find({ eventId, status: "completed" }).limit(batchSize);
 
                 if (orders.length === 0) {
@@ -69,8 +66,6 @@ class SimpleQueue {
                     for (const order of orders) {
                         const refundAmount = order.finalAmount || 0;
                         const incrementAmount = order.isSystemVoucher ? (order.totalAmount || 0) : refundAmount;
-
-                        // 1. Thu hồi từ Escrow hoặc Wallet của BTC
                         if (isEscrowReleased) {
                             const netOrganizerAmount = incrementAmount - (order.platformFee || 0);
                             await Organization.findByIdAndUpdate(
@@ -92,10 +87,8 @@ class SimpleQueue {
                             await Event.findByIdAndUpdate(eventId, { $inc: { escrowBalance: -incrementAmount } }, { session });
                         }
 
-                        // 2. Hoàn tiền cho User
                         const user = await User.findByIdAndUpdate(order.userId, { $inc: { walletBalance: refundAmount } }, { new: true, session });
 
-                        // 3. Thông báo và ghi nhận giao dịch User
                         await Notification.insertMany([{
                             userId: order.userId,
                             title: "Hoàn tiền sự kiện bị hủy",
@@ -116,7 +109,6 @@ class SimpleQueue {
                             description: `Hoàn tiền đơn hàng ${order._id.toString().substring(0, 8).toUpperCase()} do sự kiện bị hủy`
                         }], { session });
 
-                        // 4. Hủy vé và TicketTransfer
                         const orderItems = await OrderItem.find({ orderId: order._id }).session(session);
                         const orderItemIds = orderItems.map(item => item._id);
                         const tickets = await Ticket.find({ orderItemId: { $in: orderItemIds }, status: { $in: ["active", "checked_in"] } }).session(session);
@@ -128,7 +120,6 @@ class SimpleQueue {
                             await TicketTransfer.updateMany({ ticketId: ticket._id, status: "pending" }, { status: "cancelled" }, { session });
                         }
 
-                        // 5. Cập nhật trạng thái Order
                         order.status = "cancelled";
                         await order.save({ session });
                     }

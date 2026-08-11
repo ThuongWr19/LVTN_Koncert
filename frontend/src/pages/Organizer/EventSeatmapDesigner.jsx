@@ -56,7 +56,7 @@ const EventSeatmapDesigner = () => {
     const [zones, setZones] = useState([]);
 
     const [selectedSeats, setSelectedSeats] = useState(new Set()); 
-    const [selectedObjectId, setSelectedObjectId] = useState(null); // block, stage, or text ID
+    const [selectedObjectId, setSelectedObjectId] = useState(null); 
     const [activeZoneId, setActiveZoneId] = useState(null);
 
     const stageRef = useRef(null);
@@ -64,7 +64,7 @@ const EventSeatmapDesigner = () => {
     const [scale, setScale] = useState(1);
     const [position, setPosition] = useState({ x: 0, y: 0 });
 
-    const [selectionBox, setSelectionBox] = useState(null); // { relX1, relY1, relX2, relY2 }
+    const [selectionBox, setSelectionBox] = useState(null); 
     const isSelecting = useRef(false);
 
     const [showZoneModal, setShowZoneModal] = useState(false);
@@ -407,7 +407,7 @@ const EventSeatmapDesigner = () => {
                 const rowLabel = String.fromCharCode(65 + r);
                 let hasActiveSeat = false;
                 for (let c = 0; c < block.cols; c++) {
-                    const seatData = block.seats[`${r}_${c}`] || { status: "active" };
+                    const seatData = (block.seats && block.seats[`${r}_${c}`]) || { status: "active" };
                     if (seatData.status !== "disabled") {
                         hasActiveSeat = true;
                         break;
@@ -434,7 +434,7 @@ const EventSeatmapDesigner = () => {
 
                 for (let c = 0; c < block.cols; c++) {
                     const seatId = `${block.id}_${r}_${c}`;
-                    const seatData = block.seats[`${r}_${c}`] || { status: "active" };
+                    const seatData = (block.seats && block.seats[`${r}_${c}`]) || { status: "active" };
                     if (seatData.status === "disabled") {
                         elements.push(
                             <Circle

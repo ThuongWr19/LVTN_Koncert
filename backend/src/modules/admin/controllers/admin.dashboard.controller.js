@@ -6,7 +6,7 @@ import { Venue } from "../admin.model.js";
 import { AdvertisementOrder } from "../../organizers/advertisement.model.js";
 import { WithdrawalRequest } from "../../payments/payment.model.js";
 
-// [GET] /api/admin/dashboard/stats - Lấy số liệu thống kê tổng quan
+// [GET] /api/admin/dashboard/stats
 export const getDashboardStats = async (req, res) => {
     try {
         const totalUsers = await User.countDocuments();

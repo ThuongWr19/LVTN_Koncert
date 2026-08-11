@@ -53,8 +53,7 @@ export const scheduleEscrowRelease = () => {
                         const totalGross = orderAgg[0]?.totalGross || 0;
                         const platformFee = orderAgg[0]?.totalFee || 0;
                         const netRevenue = totalGross - platformFee;
-                        const totalEscrow = event.escrowBalance; // Keep for logging purposes
-
+                        const totalEscrow = event.escrowBalance; 
                         event.escrowBalance = 0;
                         event.status = "completed";
                         await event.save({ session });
@@ -124,5 +123,5 @@ export const scheduleEscrowRelease = () => {
             }
         },
         12 * 60 * 60 * 1000,
-    ); // 12 tiếng chạy 1 lần
+    ); 
 };

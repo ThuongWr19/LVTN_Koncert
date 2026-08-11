@@ -2,13 +2,11 @@ import pdfMake from "pdfmake/build/pdfmake";
 import pdfFonts from "pdfmake/build/vfs_fonts";
 import { formatCurrency, formatDate } from "./formatters";
 
-// Initialize fonts
 if (pdfFonts && pdfFonts.pdfMake) {
     pdfMake.vfs = pdfFonts.pdfMake.vfs;
 }
 
 export const generateAdminDashboardPDF = (stats) => {
-    // Construct the document definition
     const docDefinition = {
         content: [
             { text: 'BÁO CÁO THỐNG KÊ TỔNG QUAN - ADMIN', style: 'header', alignment: 'center' },
