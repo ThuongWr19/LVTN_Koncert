@@ -8,7 +8,6 @@ const eventSchema = new mongoose.Schema({
     categoryId: { type: mongoose.Schema.Types.ObjectId, ref: "Category" },
     venueId: { type: mongoose.Schema.Types.ObjectId, ref: "Venue" },
     eventType: { type: String, enum: ["single", "recurring"], default: "single" },
-    // isHybrid: { type: Boolean, default: false },
     startDate: { type: Date, required: true },
     endDate: { type: Date, required: true },
     imageUrl: String,

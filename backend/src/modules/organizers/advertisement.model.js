@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 
 const advertisementPackageSchema = new mongoose.Schema({
-    name: { type: String, required: true }, // e.g., "Ghim Top Trang Chủ 7 Ngày"
+    name: { type: String, required: true },
     durationInDays: { type: Number, required: true },
     price: { type: Number, required: true },
     originalPrice: { type: Number },
@@ -14,7 +14,7 @@ const advertisementOrderSchema = new mongoose.Schema({
     eventId: { type: mongoose.Schema.Types.ObjectId, ref: 'Event', required: true },
     packageId: { type: mongoose.Schema.Types.ObjectId, ref: 'AdvertisementPackage', required: true },
     amount: { type: Number, required: true },
-    paymentCode: { type: String, required: true, unique: true }, // PRMKNC...
+    paymentCode: { type: String, required: true, unique: true },
     status: { type: String, enum: ["pending", "paid", "cancelled"], default: "pending" },
     voucherCode: { type: String, default: null },
     discountAmount: { type: Number, default: 0 },

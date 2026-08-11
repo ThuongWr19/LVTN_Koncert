@@ -654,7 +654,6 @@ export const rejectEventCancellation = async (req, res) => {
 };
 
 // [GET] /api/admin/events/cancellations
-// [GET] /api/admin/events/cancellations
 export const getEventCancellationRequests = async (req, res) => {
     try {
         const { status, page = 1, limit = 10 } = req.query;
@@ -789,7 +788,6 @@ export const cancelAndRefundOrder = async (req, res) => {
 
         const refundAmount = order.finalAmount || 0;
 
-        // 1. Trừ tiền sự kiện hoặc ví BTC
         const isEscrowReleased = event.status === "completed";
         const incrementAmount = order.isSystemVoucher ? (order.totalAmount || 0) : refundAmount;
 
@@ -816,10 +814,8 @@ export const cancelAndRefundOrder = async (req, res) => {
             await Event.findByIdAndUpdate(eventId, { $inc: { escrowBalance: -incrementAmount } }, { session });
         }
 
-        // 2. Cộng tiền người dùng
         await User.findByIdAndUpdate(order.userId, { $inc: { walletBalance: refundAmount } }, { session });
 
-        // 3. Ghi nhận giao dịch ví
         await WalletTransaction.insertMany([{
             userId: order.userId,
             eventId: eventId,
@@ -829,7 +825,6 @@ export const cancelAndRefundOrder = async (req, res) => {
             description: `Hoàn tiền đơn hàng ${order._id.toString().substring(0, 8).toUpperCase()} do Admin hủy. Lý do: ${reason}`
         }], { session });
 
-        // 4. Đổi trạng thái vé
         const orderItems = await OrderItem.find({ orderId: order._id }).session(session);
         const orderItemIds = orderItems.map(item => item._id);
         const tickets = await Ticket.find({ orderItemId: { $in: orderItemIds }, status: { $in: ["active", "checked_in"] } }).session(session);
@@ -838,15 +833,12 @@ export const cancelAndRefundOrder = async (req, res) => {
             ticket.cancellationReason = `Admin hủy đơn: ${reason}`;
             await ticket.save({ session });
             
-            // Xóa các TicketTransfer đang pending
             await TicketTransfer.updateMany({ ticketId: ticket._id, status: "pending" }, { status: "cancelled" }, { session });
         }
 
-        // 5. Đổi trạng thái đơn hàng
         order.status = "cancelled";
         await order.save({ session });
 
-        // 6. Thông báo
         const notifications = [
             {
                 userId: order.userId,
@@ -876,7 +868,6 @@ export const cancelAndRefundOrder = async (req, res) => {
             sendOrganizerOrderCancelledEmail(organizer.email, organizer.name, event.name, order._id.toString(), refundAmount, reason).catch(e => console.error("Lỗi gửi email cho BTC:", e));
         }
 
-        // 7. Audit Log
         await AuditLog.insertMany([{
             actor_id: req.user.userId,
             action: "force_cancel_order",

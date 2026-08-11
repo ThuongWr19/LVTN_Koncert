@@ -1,19 +1,16 @@
 import Report from "./report.model.js";
 import { Event } from "../events/event.model.js";
 
-// Submit a new report (Customer)
 export const submitReport = async (req, res) => {
     try {
         const { eventId, reason, details } = req.body;
         const reporterId = req.user.id;
 
-        // Verify event exists
         const event = await Event.findById(eventId);
         if (!event) {
             return res.status(404).json({ success: false, message: "Sự kiện không tồn tại." });
         }
 
-        // Create report
         const report = new Report({
             eventId,
             reporterId,
@@ -34,10 +31,9 @@ export const submitReport = async (req, res) => {
     }
 };
 
-// Get all reports (Admin)
 export const getAdminReports = async (req, res) => {
     try {
-        const { status } = req.query; // optional filter by status
+        const { status } = req.query;
         const query = status ? { status } : {};
 
         const reports = await Report.find(query)
@@ -56,7 +52,6 @@ export const getAdminReports = async (req, res) => {
     }
 };
 
-// Update report status (Admin)
 export const updateReportStatus = async (req, res) => {
     try {
         const { id } = req.params;

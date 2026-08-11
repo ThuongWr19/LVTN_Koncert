@@ -15,7 +15,6 @@ import { authenticator } from "otplib";
 import slugify from "slugify";
 import crypto from "crypto";
 
-//[GET] /organizer/events/
 export const getOrgEvents = async (req, res) => {
     try {
         const { orgId, role } = req.organizer;
@@ -65,7 +64,6 @@ export const getOrgEvents = async (req, res) => {
     }
 };
 
-//[GET] /organizer/events/:eventId
 export const getEventDetail = async (req, res) => {
     try {
         const { eventId } = req.params;
@@ -100,7 +98,6 @@ export const getEventDetail = async (req, res) => {
     }
 };
 
-//[POST] /organizer/events/
 export const createEvent = async (req, res) => {
     const session = await mongoose.startSession();
     session.startTransaction();
@@ -202,7 +199,6 @@ export const createEvent = async (req, res) => {
     }
 };
 
-//[PUT] /organizer/events/:eventId
 export const updateEvent = async (req, res) => {
     const session = await mongoose.startSession();
     session.startTransaction();
@@ -336,7 +332,6 @@ export const updateEvent = async (req, res) => {
     }
 };
 
-//[POST] /organizer/events/:eventId/ticket-types
 export const createTicketType = async (req, res) => {
     try {
         const { eventId } = req.params;
@@ -392,7 +387,6 @@ export const createTicketType = async (req, res) => {
     }
 };
 
-//[PUT] /organizer/events/:eventId/ticket-types/:ticketId
 export const updateTicketType = async (req, res) => {
     try {
         const { eventId, ticketTypeId } = req.params;
@@ -442,7 +436,6 @@ export const updateTicketType = async (req, res) => {
     }
 };
 
-//[DELETE] /organizer/events/:eventId/ticket-types/:ticketId
 export const deleteTicketType = async (req, res) => {
     try {
         const { ticketTypeId } = req.params;
@@ -458,7 +451,6 @@ export const deleteTicketType = async (req, res) => {
     }
 };
 
-//[PUT] /organizer/events/:eventId/ticket-types/:ticketId/unlock
 export const unlockTicketType = async (req, res) => {
     try {
         const { ticketTypeId } = req.params;
@@ -491,7 +483,6 @@ export const getTicketTypes = async (req, res) => {
     }
 };
 
-//[POST] /organizer/events/:eventId/seating
 export const configureSeating = async (req, res) => {
     try {
         const { eventId } = req.params;
@@ -509,7 +500,6 @@ export const configureSeating = async (req, res) => {
     }
 };
 
-//[GET] /organizer/events/:eventId/promo-codes
 export const getPromoCodes = async (req, res) => {
     try {
         const promos = await PromoCode.find({ eventId: req.params.eventId }).sort({ createdAt: -1 });
@@ -555,7 +545,6 @@ export const getPublicPromoCodes = async (req, res) => {
     }
 };
 
-//[POST] /organizer/events/:eventId/promo-codes
 export const createPromoCodes = async (req, res) => {
     try {
         const { eventId } = req.params;
@@ -715,7 +704,6 @@ export const collectPromoCode = async (req, res) => {
     }
 };
 
-//[PUT] /organizer/events/:eventId/promo-codes/:promoId
 export const updatePromoCode = async (req, res) => {
     try {
         const { promoId } = req.params;
@@ -754,7 +742,6 @@ export const updatePromoCode = async (req, res) => {
     }
 };
 
-//[DELETE] /organizer/events/:eventId/promo-codes/:promoId
 export const deletePromoCode = async (req, res) => {
     try {
         const { promoId } = req.params;
@@ -786,7 +773,6 @@ export const deletePromoCode = async (req, res) => {
     }
 };
 
-//[POST] /organizer/events/:eventId/guest-list
 export const addGuestVIP = async (req, res) => {
     try {
         const { eventId } = req.params;
@@ -806,7 +792,6 @@ export const addGuestVIP = async (req, res) => {
     }
 };
 
-//[POST] /organizer/events/:eventId/guest-list/import
 export const importGuestList = async (req, res) => {
     try {
         const { eventId } = req.params;
@@ -833,7 +818,6 @@ export const importGuestList = async (req, res) => {
     }
 };
 
-//[GET] /organizer/events/:eventId/dashboard
 export const getEventDashboard = async (req, res) => {
     try {
         const { eventId } = req.params;
@@ -966,7 +950,6 @@ export const getEventDashboard = async (req, res) => {
     }
 };
 
-//[GET] /organizer/events/:eventId/dashboard
 export const getEventAttendees = async (req, res) => {
     try {
         const { eventId } = req.params;
@@ -1018,7 +1001,6 @@ export const uploadDescriptionImage = async (req, res) => {
     }
 };
 
-//[GET] /organizer/events/:eventId/tickets/:ticketId/lock
 export const lockTicket = async (req, res) => {
     try {
         const { ticketId } = req.params;
@@ -1055,7 +1037,6 @@ export const lockTicket = async (req, res) => {
     }
 };
 
-//[PUT] /organizer/events/:eventId/tickets/:ticketId/unlock
 export const unlockTicket = async (req, res) => {
     try {
         const { ticketId } = req.params;
@@ -1092,18 +1073,7 @@ export const unlockTicket = async (req, res) => {
     }
 };
 
-// //[GET] /organizer/events/:eventId/reviews/:reviewId/hide
-// export const hideEventReview = async (req, res) => {
-// 	try {
-// 		const { reviewId } = req.params;
-// 		await Review.findByIdAndUpdate(reviewId, { status: "hidden" });
-// 		return res.status(200).json({ success: true, message: "Đã ẩn đánh giá vi phạm thành công." });
-// 	} catch (error) {
-// 		return res.status(500).json({ success: false, message: "Lỗi ẩn đánh giá", error: error.message });
-// 	}
-// };
 
-//[POST] /organizer/events/:eventId/publish
 export const publishEvent = async (req, res) => {
     try {
         const eventId = req.params.eventId;
@@ -1195,7 +1165,6 @@ export const publishEvent = async (req, res) => {
     }
 };
 
-//[POST] /organizer/events/:eventId/cancel
 export const cancelEventByBTC = async (req, res) => {
     try {
         const { reason } = req.body;
@@ -1254,7 +1223,6 @@ export const cancelEventByBTC = async (req, res) => {
     }
 };
 
-//[POST] /events/:eventId/dispute
 export const createDispute = async (req, res) => {
     try {
         const { eventId } = req.params;
@@ -1287,7 +1255,6 @@ export const createDispute = async (req, res) => {
     }
 };
 
-//[POST] /organizer/events/:eventId/seating/mapping
 export const mapTicketsToSections = async (req, res) => {
     try {
         const { eventId } = req.params;
@@ -1354,7 +1321,6 @@ export const mapTicketsToSections = async (req, res) => {
         const layout = event.useCustomSeating ? event.seatingLayout : event.venueId?.seatingLayout;
         const blocks = layout?.blocks || [];
 
-        // 1. Xử lý các Section cũ
         for (const oldSec of oldSections) {
             const newMapping = newMappings.find(m => m.zoneId === oldSec.zoneId);
             
@@ -1379,7 +1345,6 @@ export const mapTicketsToSections = async (req, res) => {
                 oldSec.color = newMapping.color || "#cccccc";
                 await oldSec.save();
                 
-                // Đồng bộ Seat records nếu seatingType là reserved
                 if (oldSec.seatingType === "reserved") {
                     const layoutSeats = [];
                     for (const block of blocks) {
@@ -1422,7 +1387,6 @@ export const mapTicketsToSections = async (req, res) => {
                     }
                 }
             } else {
-                // Section bị bỏ gán
                 const soldSeats = await Seat.countDocuments({ rowId: { $in: oldRowIds }, status: { $in: ["reserved", "sold", "held", "locked"] } });
                 if (soldSeats > 0) {
                     return res.status(400).json({ success: false, message: `Khu vực ${oldSec.name || oldSec.zoneId} đã có ghế được mua, không thể bỏ gán hạng vé.` });
@@ -1433,7 +1397,6 @@ export const mapTicketsToSections = async (req, res) => {
             }
         }
 
-        // 2. Tạo mới các Section chưa có
         for (const m of newMappings) {
             const oldSec = oldSections.find(s => s.zoneId === m.zoneId);
             if (!oldSec) {
@@ -1483,7 +1446,6 @@ export const mapTicketsToSections = async (req, res) => {
     }
 };
 
-//[POST] /organizer/events/:eventId/assign
 export const assignEvent = async (req, res) => {
     try {
         const { eventId } = req.params;
@@ -1516,7 +1478,6 @@ export const assignEvent = async (req, res) => {
     }
 };
 
-//[DELETE] /organizer/events/:eventId/assign/:userId
 export const removeAssignEvent = async (req, res) => {
     try {
         const { eventId, userId } = req.params;
@@ -1538,7 +1499,6 @@ export const removeAssignEvent = async (req, res) => {
     }
 };
 
-//[GET] /organizer/events/:eventId/assignees
 export const getAssignees = async (req, res) => {
     try {
         const { eventId } = req.params;
@@ -1569,7 +1529,6 @@ export const getAssignees = async (req, res) => {
     }
 };
 
-//[DELETE] /organizer/events/:eventId/draft
 export const deleteDraftEvent = async (req, res) => {
     try {
         const { eventId } = req.params;
@@ -1598,7 +1557,6 @@ export const deleteDraftEvent = async (req, res) => {
     }
 };
 
-//[GET] /organizer/events/:eventId/guest-list
 export const getGuestList = async (req, res) => {
     try {
         const { eventId } = req.params;
@@ -1609,7 +1567,6 @@ export const getGuestList = async (req, res) => {
     }
 };
 
-//[POST] /organizer/events/:eventId/guest-list/:guestId/issue
 export const issueGuestTicket = async (req, res) => {
     try {
         const { eventId, guestId } = req.params;
@@ -1663,7 +1620,6 @@ export const issueGuestTicket = async (req, res) => {
     }
 };
 
-//[POST] /organizer/events/:eventId/guest-list/:guestId/revoke
 export const revokeGuestTicket = async (req, res) => {
     try {
         const { eventId, guestId } = req.params;
@@ -1696,7 +1652,6 @@ export const revokeGuestTicket = async (req, res) => {
     }
 };
 
-//[POST] /organizer/events/:eventId/guest-list/:guestId/resend
 export const resendGuestTicket = async (req, res) => {
     try {
         const { eventId, guestId } = req.params;
@@ -1724,7 +1679,6 @@ export const resendGuestTicket = async (req, res) => {
     }
 };
 
-//[DELETE] /organizer/events/:eventId/guest-list/:guestId
 export const deleteGuest = async (req, res) => {
     try {
         const { eventId, guestId } = req.params;
@@ -1742,7 +1696,6 @@ export const deleteGuest = async (req, res) => {
     }
 };
 
-//[POST] /organizer/events/:eventId/revoke-publish
 export const revokePublishRequest = async (req, res) => {
     try {
         const { eventId } = req.params;

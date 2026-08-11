@@ -167,7 +167,7 @@ export const signin = async (req, res) => {
             httpOnly: true,
             secure: true,
             sameSite: "strict",
-            maxAge: 7 * 24 * 60 * 60 * 1000, //7 Ngày
+            maxAge: 7 * 24 * 60 * 60 * 1000,
         });
 
         return res.json({

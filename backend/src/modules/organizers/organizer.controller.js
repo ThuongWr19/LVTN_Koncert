@@ -6,7 +6,6 @@ import { sendInviteEmail, sendRemovalEmail } from "../../utils/utils.js";
 import { Notification } from "../notifications/notification.model.js";
 import { EventAssignment, Event } from "../events/event.model.js";
 
-//[POST] /organizer/become
 export const becomOrganizer = async (req, res) => {
 	try {
 		const { orgName, taxCode, email, phone, address, description } = req.body;
@@ -46,7 +45,6 @@ export const becomOrganizer = async (req, res) => {
 	}
 };
 
-//[GET] /organizer/my-org
 export const getMyOrgInfo = async (req, res) => {
 	try {
 		const { orgId } = req.organizer;
@@ -75,7 +73,6 @@ export const getMyOrgInfo = async (req, res) => {
 	}
 };
 
-//[PUT] /organizer/my-org
 export const updateMyOrganization = async (req, res) => {
 	try {
 		const { orgId } = req.organizer;
@@ -102,7 +99,6 @@ export const updateMyOrganization = async (req, res) => {
 	}
 };
 
-//[PUT] /organizer/my-org/bank-account
 export const configBankAccount = async (req, res) => {
 	try {
 		const { orgId } = req.organizer;
@@ -120,7 +116,6 @@ export const configBankAccount = async (req, res) => {
 	}
 };
 
-//[GET] /organizer/my-org/members
 export const getOrgMembers = async (req, res) => {
 	try {
 		const { orgId, role } = req.organizer;
@@ -151,7 +146,6 @@ export const getOrgMembers = async (req, res) => {
 	}
 };
 
-//[POST] /organizer/my-org/members/invite
 export const inviteStaff = async (req, res) => {
 	try {
 		const { orgId, role: currentRole } = req.organizer;
@@ -177,7 +171,7 @@ export const inviteStaff = async (req, res) => {
 				email: email.trim().toLowerCase(),
 				role,
 				invitedBy: req.userId,
-				expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) // 7 days
+				expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
 			});
 			await sendInviteEmail(email.trim().toLowerCase(), org.name, role);
 			return res.status(200).json({ success: true, message: "Đã gửi lời mời qua email cho người dùng mới." });
@@ -218,7 +212,6 @@ export const inviteStaff = async (req, res) => {
 	}
 };
 
-//[DELETE] /organizer/my-org/members/:userId/revoke
 export const revokeStaff = async (req, res) => {
 	try {
 		const { orgId } = req.organizer;
@@ -270,7 +263,6 @@ export const revokeStaff = async (req, res) => {
 	}
 };
 
-//[PUT] /organizer/my-org/members/:userId/role
 export const changeStaffRole = async (req, res) => {
 	try {
 		const { orgId } = req.organizer;
@@ -305,7 +297,6 @@ export const changeStaffRole = async (req, res) => {
 	}
 };
 
-//[GET] /organizer/my-org/members/:userId/events
 export const getAssignedEvents = async (req, res) => {
 	try {
 		const { orgId } = req.organizer;
@@ -326,7 +317,6 @@ export const getAssignedEvents = async (req, res) => {
 	}
 };
 
-//[PUT] /organizer/my-org/members/:userId/events
 export const assignEventsToStaff = async (req, res) => {
 	try {
 		const { orgId } = req.organizer;
@@ -361,7 +351,6 @@ export const assignEventsToStaff = async (req, res) => {
 	}
 };
 
-//[DELETE] /organizer/my-org/leave
 export const leaveOrganization = async (req, res) => {
 	try {
 		const { orgId } = req.organizer;
@@ -400,7 +389,6 @@ export const leaveOrganization = async (req, res) => {
 	}
 };
 
-//[PUT] /organizer/invites/:orgId/accept
 export const acceptInvite = async (req, res) => {
 	try {
 		const { orgId } = req.params;
@@ -432,7 +420,6 @@ export const acceptInvite = async (req, res) => {
 	}
 };
 
-//[PUT] /organizer/invites/:orgId/reject
 export const rejectInvite = async (req, res) => {
 	try {
 		const { orgId } = req.params;
@@ -473,7 +460,6 @@ export const rejectInvite = async (req, res) => {
 	}
 };
 
-//[GET] /organizer/dashboard/stats
 export const getOrganizerDashboardStats = async (req, res) => {
 	try {
 		const { orgId } = req.organizer;

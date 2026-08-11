@@ -35,7 +35,6 @@ router.delete("/my-org/leave", verifyToken, role(["manager", "staff"]), leaveOrg
 router.put("/invites/:orgId/accept", verifyToken, acceptInvite);
 router.put("/invites/:orgId/reject", verifyToken, rejectInvite);
 
-// Advertisement Routes
 router.get("/advertisements/packages", verifyToken, getAvailableAdvertisementPackages);
 router.post("/advertisements/orders", verifyToken, createAdvertisementOrder);
 router.get("/advertisements/orders/:eventId", verifyToken, getEventAdvertisementOrders);

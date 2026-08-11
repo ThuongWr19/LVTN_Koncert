@@ -8,7 +8,6 @@ import { Order, ResaleOrder } from "../orders/order.model.js";
 import mongoose from "mongoose";
 import { authenticator } from "otplib";
 
-// Configure otplib to allow a slightly larger window if needed
 authenticator.options = { window: 1 };
 // [GET] /api/tickets/my-tickets
 export const getMyTickets = async (req, res) => {
@@ -427,7 +426,6 @@ export const checkinTicket = async (req, res) => {
             return res.status(404).json({ success: false, message: "Vé không tồn tại hoặc sai mã." });
         }
 
-        // Validate TOTP if it's provided and the ticket has a secret
         if (ticket.totpSecret) {
             if (!totpCode) {
                 return res.status(400).json({ success: false, message: "Mã vé không đúng định dạng bảo mật (Thiếu mã TOTP)." });
@@ -721,15 +719,12 @@ export const getResaleTickets = async (req, res) => {
     }
 };
 
-// Helper function xử lý hoàn tất mua vé sàn chuyển nhượng (dùng chung cho SePay webhook và Ví nội bộ)
 export const completeResaleTransfer = async (order, transfer, session) => {
-    // 1. Cập nhật trạng thái chuyển nhượng
     transfer.status = "accepted";
     transfer.toUserId = order.buyerId;
     transfer.completedAt = new Date();
     await transfer.save(session ? { session } : undefined);
 
-    // 2. Cấp mã vé mới cho người mua và đổi chủ
     const { authenticator } = await import("otplib");
     const QRCode = await import("qrcode");
     const ticket = await Ticket.findById(transfer.ticketId).session(session ? session : null);
@@ -742,10 +737,9 @@ export const completeResaleTransfer = async (order, transfer, session) => {
     ticket.qrCodeUrl = await QRCode.toDataURL(newTicketCode);
     ticket.ticketCode = newTicketCode;
     ticket.totpSecret = totpSecret;
-    ticket.purchasePrice = order.amount; // Base for future 110% resale cap
+    ticket.purchasePrice = order.amount;
     await ticket.save(session ? { session } : undefined);
 
-    // 3. Ghi lịch sử vé
     await TicketHistory.create([{
         ticketId: ticket._id,
         action: "transferred",
@@ -753,14 +747,12 @@ export const completeResaleTransfer = async (order, transfer, session) => {
         reason: `Mua lại vé thành công qua sàn giao dịch.`,
     }], { session: session ? session : undefined });
 
-    // 4. Cộng tiền cho người bán
     await User.findByIdAndUpdate(
         transfer.fromUserId,
         { $inc: { walletBalance: order.sellerAmount } },
         session ? { session } : undefined
     );
 
-    // 5. Ghi nhận giao dịch ví của người bán
     const { WalletTransaction } = await import("../users/user.model.js");
     await WalletTransaction.create([{
         userId: transfer.fromUserId,
@@ -771,7 +763,6 @@ export const completeResaleTransfer = async (order, transfer, session) => {
         referenceId: order._id,
     }], { session: session ? session : undefined });
 
-    // 6. Tạo thông báo và AuditLog
     const notificationMsg = `Vé ${ticket.ticketCode} đã được mua qua sàn giao dịch. Tiền bán vé ${order.sellerAmount.toLocaleString()}đ đã được cộng vào số dư ví của bạn.`;
     
     await Notification.create([{
@@ -910,7 +901,6 @@ export const buyResaleTicket = async (req, res) => {
 
             const { notificationMsg } = await completeResaleTransfer(resaleOrder, transfer, session);
 
-            // Lưu ý: Nhánh wallet kết thúc transaction ngay tại đây, KHÔNG set lockedUntil / lockedByOrderId
             await session.commitTransaction();
             session.endSession();
 

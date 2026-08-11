@@ -150,7 +150,6 @@ export const sepayWebhook = async (req, res) => {
         const duration = (order.packageId?.durationInDays || 7) + (order.packageId?.bonusDays || 0);
         
         let startFrom = now;
-        // Nếu sự kiện đang được quảng cáo và hạn cũ vẫn còn trong tương lai -> cộng dồn
         if (event.isFeatured && event.featuredUntil && event.featuredUntil > now) {
             startFrom = event.featuredUntil;
         }
@@ -230,7 +229,6 @@ export const sepayWebhook = async (req, res) => {
             await session.commitTransaction();
             session.endSession();
 
-            // Gửi Notifications ngoài Transaction để không bị block
             if (topupReq.orgId) {
                 for (const member of notifiableMembers) {
                     await Notification.create({

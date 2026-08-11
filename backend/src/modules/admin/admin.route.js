@@ -73,7 +73,6 @@ import { uploadCloud } from "../../middleware/upload.middleware.js";
 const router = express.Router();
 
 
-// --- Admin Only Routes Below ---
 router.use(verifyToken, isAdmin);
 
 router.get("/advertisements/packages", getAdvertisementPackages);
@@ -91,7 +90,6 @@ router.get("/users/:userId/transactions", getUserWalletTransactions);
 router.put("/users/:userId/lock", toggleLockUser);
 router.post("/users/:userId/topup", adminTopupUser);
 
-// Organizers
 router.get("/organizer/requests", getOrganizerRequests);
 router.post("/organizer/requests/:requestId/approve", approveOrganizerRequest);
 router.post("/organizer/requests/:requestId/reject", rejectOrganizerRequest);
@@ -131,7 +129,6 @@ router.get("/platform/fees", getPlatformFees);
 router.put("/platform/fees", updatePlatformFee);
 router.delete("/platform/fees/:id", deletePlatformFee);
 
-// Finance Routes
 router.get("/finances/stats", getFinanceStats);
 router.get("/finances/withdrawals", getWithdrawals);
 router.put("/finances/withdrawals/:id/approve", uploadCloud.single("proofImage"), approveWithdrawal);

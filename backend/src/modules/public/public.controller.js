@@ -145,7 +145,6 @@ export const getPublicEvents = async (req, res) => {
     }
 };
 
-//[GET] /public/events/:eventId
 export const getEventDetail = async (req, res) => {
     try {
         const { eventId } = req.params;
