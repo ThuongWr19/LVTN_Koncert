@@ -1,0 +1,1 @@
+[{"_id":{"$oid":"6a7a9b69068ef480e87ca771"},"orgId":{"$oid":"6a7a7820ced713085e4592f2"},"amount":{"$numberInt":"10000000"},"paymentCode":"KNCTUP178642007344384N7","status":"success","createdAt":{"$date":{"$numberLong":"1786420073449"}},"updatedAt":{"$date":{"$numberLong":"1786420083735"}},"__v":{"$numberInt":"0"}}]

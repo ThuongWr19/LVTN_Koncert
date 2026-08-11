@@ -1,0 +1,1 @@
+{"indexes":[{"v":{"$numberInt":"2"},"key":{"_id":{"$numberInt":"1"}},"name":"_id_"}],"uuid":"0880966860a0422f9429e4fe7f40c8d5","collectionName":"tickettransfers","type":"collection"}

@@ -1,0 +1,1 @@
+{"indexes":[{"v":{"$numberInt":"2"},"key":{"_id":{"$numberInt":"1"}},"name":"_id_"}],"uuid":"e6b522f701d04ff994c096ff389099fa","collectionName":"eventassignments","type":"collection"}
