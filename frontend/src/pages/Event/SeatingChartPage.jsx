@@ -445,8 +445,8 @@ const SeatingChartPage = () => {
         );
     }
 
-    const { blocks = [], stages = [], texts = [], zones = [], config = {} } = seatingLayout || {};
-    const seatSize = config.seatSize || 24;
+    const { blocks = [], stages = [], texts = [], zones = [], config = {} } = event.seatingLayout || {};
+    const seatSize = config.seatSize || 18;
     const seatSpacing = config.seatSpacing || 8;
     const totalCellSize = seatSize + seatSpacing;
 

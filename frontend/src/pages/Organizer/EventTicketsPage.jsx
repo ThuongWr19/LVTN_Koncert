@@ -32,7 +32,7 @@ const SeatmapPreview = ({ layout, zoneMappings, ticketTypes }) => {
         );
 
     const { blocks = [], stages = [], texts = [], zones = [], config = {} } = layout;
-    const seatSize = config.seatSize || 24;
+    const seatSize = config.seatSize || 18;
     const seatSpacing = config.seatSpacing || 8;
     const totalCellSize = seatSize + seatSpacing;
 
