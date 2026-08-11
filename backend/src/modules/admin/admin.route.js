@@ -108,7 +108,7 @@ router.post("/events/:eventId/force-cancel", forceCancelEvent);
 router.post("/events/:eventId/cancellation/approve", approveEventCancellation);
 router.post("/events/:eventId/cancellation/reject", rejectEventCancellation);
 router.put("/events/:eventId/lock", toggleLockEvent);
-router.get("/events/:eventId/orders", getEventOrders);
+
 router.post("/events/:eventId/orders/:orderId/cancel", cancelAndRefundOrder);
 
 router.get("/venues", getVenues);
