@@ -3,6 +3,7 @@ import { Order, ResaleOrder } from "./order.model.js";
 import { OrderItem } from "./orderItem.model.js";
 import { TicketType, Event, PromoCode } from "../events/event.model.js";
 import { User } from "../users/user.model.js";
+import { OrganizerMember } from "../organizers/organizer.model.js";
 import { PlatformFee } from "../admin/admin.model.js";
 import { SystemVoucher } from "../vouchers/voucher.model.js";
 import { generateInvoicePdf } from "../../services/pdfService.js";
@@ -19,6 +20,26 @@ export const createOrder = async (req, res) => {
             await session.abortTransaction();
             session.endSession();
             return res.status(400).json({ success: false, message: "Thiếu thông tin đơn hàng" });
+        }
+
+        if (req.user?.role === "admin") {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(403).json({ success: false, message: "Tài khoản quản trị (Admin) không được phép mua vé." });
+        }
+
+        const event = await Event.findById(eventId).session(session);
+        if (!event) {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(404).json({ success: false, message: "Không tìm thấy sự kiện." });
+        }
+
+        const isOrgMember = await OrganizerMember.findOne({ userId: req.userId, orgId: event.orgId, status: "active" }).session(session);
+        if (isOrgMember) {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(403).json({ success: false, message: "Ban tổ chức không được phép mua vé của chính sự kiện mình quản lý." });
         }
 
         const now = new Date();
@@ -117,8 +138,6 @@ export const createOrder = async (req, res) => {
 
             item.unitPrice = itemPrice;
         }
-
-        const event = await Event.findById(eventId).session(session);
         let platformFeeValue = 0;
 
         let feeConfig = await PlatformFee.findOne({ targetType: "event", eventId: eventId }).session(session);
@@ -674,7 +693,6 @@ export const exportInvoicePdf = async (req, res) => {
             return res.status(404).json({ message: "Không tìm thấy đơn hàng" });
         }
 
-        // Check permissions: either the customer who placed it, or the organizer of the event
         const customerId = isResale ? order.buyerId._id.toString() : order.userId._id.toString();
         const isCustomer = customerId === userId;
         const isOrganizer = order.eventId && order.eventId.organizerId && order.eventId.organizerId.toString() === userId;
@@ -687,7 +705,6 @@ export const exportInvoicePdf = async (req, res) => {
         if (!isResale) {
             items = await OrderItem.find({ orderId: order._id }).populate("ticketTypeId", "name price");
         } else {
-            // Đối với ResaleOrder, ta tạo mảng items giả lập dựa trên giá mua
             items = [{
                 ticketTypeId: { name: "Vé bán lại", price: order.amount },
                 quantity: 1,

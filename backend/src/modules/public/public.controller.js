@@ -64,6 +64,7 @@ export const getPublicEvents = async (req, res) => {
             query.endDate = { $lt: now };
         } else {
             sortObj = { createdAt: -1 };
+            query.endDate = { $gte: now }; 
         }
 
         if (keyword) {

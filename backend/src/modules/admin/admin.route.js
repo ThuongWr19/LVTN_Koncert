@@ -75,6 +75,7 @@ import {
     getUserTransactions,
     getOrgTransactions
 } from "./controllers/admin.finance.controller.js";
+import { getAllOrders, cancelOrderGlobal, getOrderById } from "./controllers/admin.order.controller.js";
 import { verifyToken, isAdmin } from "../../middleware/middleware.js";
 import { uploadCloud } from "../../middleware/upload.middleware.js";
 
@@ -150,5 +151,9 @@ router.put("/finances/withdrawals/:id/approve", uploadCloud.single("proofImage")
 router.put("/finances/withdrawals/:id/reject", rejectWithdrawal);
 router.get("/finances/user-transactions", getUserTransactions);
 router.get("/finances/org-transactions", getOrgTransactions);
+
+router.get("/orders", getAllOrders);
+router.get("/orders/:id", getOrderById);
+router.post("/orders/:id/cancel", cancelOrderGlobal);
 
 export default router;

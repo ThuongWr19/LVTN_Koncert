@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import { AdvertisementPackage, AdvertisementOrder } from "./advertisement.model.js";
-import { OrganizerMember } from "./organizer.model.js";
+import { OrganizerMember, Organization, OrgWalletTransaction } from "./organizer.model.js";
 import { SystemSetting } from "../admin/admin.model.js";
 import { SystemVoucher } from "../vouchers/voucher.model.js";
 
@@ -17,13 +17,30 @@ export const getAvailableAdvertisementPackages = async (req, res) => {
 // [POST] /api/organizers/advertisements/orders
 export const createAdvertisementOrder = async (req, res) => {
     try {
-        const { eventId, packageId, voucherCode } = req.body;
+        const { eventId, packageId, voucherCode, paymentMethod = "sepay" } = req.body;
 
-        const member = await OrganizerMember.findOne({ userId: req.user.userId });
-        if (!member) return res.status(403).json({ success: false, message: "Bạn không thuộc Ban tổ chức nào" });
+        const session = await mongoose.startSession();
+        session.startTransaction();
+        try {
 
-        const promoPackage = await AdvertisementPackage.findById(packageId);
+        const member = await OrganizerMember.findOne({ userId: req.user.userId }).session(session);
+        if (!member) {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(403).json({ success: false, message: "Bạn không thuộc Ban tổ chức nào" });
+        }
+
+        const org = await Organization.findById(member.orgId).session(session);
+        if (!org) {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(404).json({ success: false, message: "Không tìm thấy Ban tổ chức" });
+        }
+
+        const promoPackage = await AdvertisementPackage.findById(packageId).session(session);
         if (!promoPackage || promoPackage.status !== "active") {
+            await session.abortTransaction();
+            session.endSession();
             return res.status(404).json({ success: false, message: "Gói quảng cáo không tồn tại hoặc đã ngừng cung cấp" });
         }
 
@@ -36,20 +53,28 @@ export const createAdvertisementOrder = async (req, res) => {
                 code: voucherCode.toUpperCase(),
                 target: "organizer",
                 status: "active"
-            });
+            }).session(session);
 
             if (!appliedVoucher) {
+                await session.abortTransaction();
+                session.endSession();
                 return res.status(400).json({ success: false, message: "Mã giảm giá không hợp lệ" });
             }
 
             const now = new Date();
             if (now < appliedVoucher.validFrom || now > appliedVoucher.validUntil) {
+                await session.abortTransaction();
+                session.endSession();
                 return res.status(400).json({ success: false, message: "Mã giảm giá chưa có hiệu lực hoặc đã hết hạn" });
             }
             if (appliedVoucher.usageLimit > 0 && appliedVoucher.usedCount >= appliedVoucher.usageLimit) {
+                await session.abortTransaction();
+                session.endSession();
                 return res.status(400).json({ success: false, message: "Mã giảm giá đã hết lượt sử dụng" });
             }
             if (appliedVoucher.minOrderValue > 0 && amountToPay < appliedVoucher.minOrderValue) {
+                await session.abortTransaction();
+                session.endSession();
                 return res.status(400).json({ success: false, message: `Đơn hàng chưa đạt giá trị tối thiểu ${appliedVoucher.minOrderValue.toLocaleString()} VND` });
             }
 
@@ -66,23 +91,60 @@ export const createAdvertisementOrder = async (req, res) => {
             amountToPay -= discountAmount;
         }
 
-        const paymentCode = `KNCPRM${Date.now().toString().slice(-6)}${Math.floor(Math.random() * 1000)}`;
+        if (paymentMethod === "wallet") {
+            if (org.walletBalance < amountToPay) {
+                await session.abortTransaction();
+                session.endSession();
+                return res.status(400).json({ success: false, message: "Số dư khả dụng trong ví không đủ để thanh toán" });
+            }
+            org.walletBalance -= amountToPay;
+            await org.save({ session });
+        }
 
-        const newOrder = await AdvertisementOrder.create({
+        const paymentCode = `KNCPRM${Date.now().toString().slice(-6)}${Math.floor(Math.random() * 1000)}`;
+        
+        let orderStatus = paymentMethod === "wallet" ? "paid" : "pending";
+        let validFrom = null;
+        let validUntil = null;
+
+        if (orderStatus === "paid") {
+            validFrom = new Date();
+            validUntil = new Date();
+            validUntil.setDate(validUntil.getDate() + promoPackage.durationInDays + promoPackage.bonusDays);
+        }
+
+        const newOrder = await AdvertisementOrder.create([{
             orgId: member.orgId,
             eventId,
             packageId,
             amount: amountToPay,
             paymentCode,
-            status: "pending",
+            paymentMethod,
+            status: orderStatus,
             voucherCode: voucherCode ? voucherCode.toUpperCase() : null,
-            discountAmount
-        });
+            discountAmount,
+            validFrom,
+            validUntil
+        }], { session });
+
+        if (paymentMethod === "wallet") {
+            await OrgWalletTransaction.create([{
+                orgId: member.orgId,
+                amount: amountToPay,
+                type: "ads_payment",
+                status: "success",
+                description: `Thanh toán gói quảng cáo ${promoPackage.name}`,
+                referenceId: newOrder[0]._id
+            }], { session });
+        }
 
         if (appliedVoucher) {
             appliedVoucher.usedCount += 1;
-            await appliedVoucher.save();
+            await appliedVoucher.save({ session });
         }
+
+        await session.commitTransaction();
+        session.endSession();
 
         const systemSetting = await SystemSetting.findOne();
         const paymentTime = systemSetting?.paymentTime || 15;
@@ -90,12 +152,17 @@ export const createAdvertisementOrder = async (req, res) => {
         return res.status(201).json({
             success: true,
             message: "Tạo đơn hàng quảng cáo thành công",
-            data: newOrder,
+            data: newOrder[0],
             sepayAccount: process.env.SEPAY_BANK_ACCOUNT,
             sepayBank: process.env.SEPAY_BANK_NAME,
             paymentTime
         });
 
+        } catch (error) {
+            await session.abortTransaction();
+            session.endSession();
+            throw error;
+        }
     } catch (error) {
         return res.status(500).json({ success: false, message: "Lỗi hệ thống", error: error.message });
     }

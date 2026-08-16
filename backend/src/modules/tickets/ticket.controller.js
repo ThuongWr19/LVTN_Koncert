@@ -5,6 +5,7 @@ import { Notification } from "../notifications/notification.model.js";
 import { sendTicketGiftInvitation, sendTicketGiftConfirmation, sendTicketGiftResultEmail } from "../../utils/utils.js";
 import { PlatformFee, SystemSetting, AuditLog } from "../admin/admin.model.js";
 import { Order, ResaleOrder } from "../orders/order.model.js";
+import { OrganizerMember } from "../organizers/organizer.model.js";
 import mongoose from "mongoose";
 import { authenticator } from "otplib";
 import { generateTicketPdf } from "../../services/pdfService.js";
@@ -836,13 +837,26 @@ export const buyResaleTicket = async (req, res) => {
             return res.status(400).json({ success: false, message: "Bạn không thể tự mua lại vé của chính mình." });
         }
 
-        const ticket = await Ticket.findOne({ _id: transfer.ticketId, status: "listed" }).session(session);
+        if (req.user?.role === "admin") {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(403).json({ success: false, message: "Tài khoản quản trị (Admin) không được phép mua vé." });
+        }
+
+        const ticket = await Ticket.findOne({ _id: transfer.ticketId, status: "listed" }).populate("eventId").session(session);
         if (!ticket) {
             await session.abortTransaction();
             session.endSession();
             return res
                 .status(404)
                 .json({ success: false, message: "Vé này không khả dụng hoặc trạng thái không đúng." });
+        }
+
+        const isOrgMember = await OrganizerMember.findOne({ userId: req.userId, orgId: ticket.eventId.orgId, status: "active" }).session(session);
+        if (isOrgMember) {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(403).json({ success: false, message: "Ban tổ chức không được phép mua vé của chính sự kiện mình quản lý." });
         }
 
         let platformFeeConfig = await PlatformFee.findOne({ targetType: "resale" }).session(session);

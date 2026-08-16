@@ -24,12 +24,26 @@ const EventAdvertisementPage = () => {
     const [appliedVoucherData, setAppliedVoucherData] = useState(null);
     const [validatingVoucher, setValidatingVoucher] = useState(false);
     const [availableVouchers, setAvailableVouchers] = useState([]);
+    const [paymentMethod, setPaymentMethod] = useState("sepay");
+    const [walletBalance, setWalletBalance] = useState(0);
 
     useEffect(() => {
         fetchPackages();
         fetchOrdersHistory();
         fetchVouchers();
+        fetchWalletInfo();
     }, []);
+
+    async function fetchWalletInfo() {
+        try {
+            const res = await organizerService.getWalletInfo();
+            if (res.data.success) {
+                setWalletBalance(res.data.data.walletBalance || 0);
+            }
+        } catch (error) {
+            console.error("Lỗi lấy thông tin ví", error);
+        }
+    }
 
     async function fetchVouchers() {
         try {
@@ -182,7 +196,8 @@ const EventAdvertisementPage = () => {
             const res = await organizerService.createAdvertisementOrder({
                 eventId: id,
                 packageId: selectedPackage._id,
-                voucherCode: appliedVoucherData?.voucher?.code
+                voucherCode: appliedVoucherData?.voucher?.code,
+                paymentMethod
             });
             if (res.data.success) {
                 setCheckoutModalOpen(false);
@@ -192,9 +207,10 @@ const EventAdvertisementPage = () => {
                     sepayBank: res.data.sepayBank || sepayConfig.bank,
                     paymentTime: res.data.paymentTime || sepayConfig.paymentTime || 15
                 });
-                if (res.data.data.amount === 0) {
-                    toast.success("Thanh toán thành công! Sự kiện của bạn đã được đẩy lên trang nổi bật.");
+                if (res.data.data.amount === 0 || paymentMethod === "wallet") {
+                    toast.success("🎉 Thanh toán thành công! Sự kiện của bạn đã được đẩy lên trang nổi bật.", { duration: 5000 });
                     fetchOrdersHistory();
+                    fetchWalletInfo();
                 } else {
                     setQrModalOpen(true);
                     fetchOrdersHistory();
@@ -551,6 +567,31 @@ const EventAdvertisementPage = () => {
                                         </div>
                                     </div>
                                 )}
+                            </div>
+
+                            <div className="mb-6">
+                                <label className="block text-sm font-medium text-gray-700 mb-3">Phương thức thanh toán</label>
+                                <div className="space-y-3">
+                                    <label onClick={() => setPaymentMethod('sepay')} className={`flex items-center p-4 border rounded-xl cursor-pointer transition-all ${paymentMethod === 'sepay' ? 'border-primary-500 bg-primary-50/50' : 'border-gray-200 hover:border-primary-200'}`}>
+                                        <div className="flex items-center gap-3">
+                                            <div className={`w-5 h-5 rounded-full border flex items-center justify-center ${paymentMethod === 'sepay' ? 'border-primary-500' : 'border-gray-300'}`}>
+                                                {paymentMethod === 'sepay' && <div className="w-3 h-3 rounded-full bg-primary-500" />}
+                                            </div>
+                                            <span className="font-medium text-gray-900">Chuyển khoản ngân hàng</span>
+                                        </div>
+                                    </label>
+                                    <label onClick={() => setPaymentMethod('wallet')} className={`flex items-center p-4 border rounded-xl cursor-pointer transition-all ${paymentMethod === 'wallet' ? 'border-primary-500 bg-primary-50/50' : 'border-gray-200 hover:border-primary-200'}`}>
+                                        <div className="flex items-center gap-3">
+                                            <div className={`w-5 h-5 rounded-full border flex items-center justify-center ${paymentMethod === 'wallet' ? 'border-primary-500' : 'border-gray-300'}`}>
+                                                {paymentMethod === 'wallet' && <div className="w-3 h-3 rounded-full bg-primary-500" />}
+                                            </div>
+                                            <div>
+                                                <div className="font-medium text-gray-900">Ví nội bộ Ban tổ chức</div>
+                                                <div className="text-sm text-gray-500">Khả dụng: {walletBalance.toLocaleString("vi-VN")}đ</div>
+                                            </div>
+                                        </div>
+                                    </label>
+                                </div>
                             </div>
 
                             <div className="border-t border-gray-200 pt-4 mb-8">

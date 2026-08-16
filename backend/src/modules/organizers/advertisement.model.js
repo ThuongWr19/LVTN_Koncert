@@ -15,6 +15,7 @@ const advertisementOrderSchema = new mongoose.Schema({
     packageId: { type: mongoose.Schema.Types.ObjectId, ref: 'AdvertisementPackage', required: true },
     amount: { type: Number, required: true },
     paymentCode: { type: String, required: true, unique: true },
+    paymentMethod: { type: String, enum: ["sepay", "wallet"], default: "sepay" },
     status: { type: String, enum: ["pending", "paid", "cancelled"], default: "pending" },
     voucherCode: { type: String, default: null },
     discountAmount: { type: Number, default: 0 },

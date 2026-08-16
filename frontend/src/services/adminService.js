@@ -272,5 +272,22 @@ export const adminService = {
     updateSystemVoucher: async (id, data) => {
         const response = await axiosInstance.put(`/admin/vouchers/${id}`, data);
         return response.data;
+    },
+
+    getAllOrders: async (params = {}) => {
+        const response = await axiosInstance.get("/admin/orders", { params });
+        return response.data;
+    },
+
+    getOrderDetails: async (orderId, type = "ticket") => {
+        const response = await axiosInstance.get(`/admin/orders/${orderId}?type=${type}`);
+        return response.data;
+    },
+
+    cancelGlobalOrder: async (orderId, data) => {
+        const response = await axiosInstance.post(`/admin/orders/${orderId}/cancel`, data);
+        return response.data;
     }
 };
+
+export default adminService;

@@ -789,30 +789,15 @@ export const cancelAndRefundOrder = async (req, res) => {
         const refundAmount = order.finalAmount || 0;
 
         const isEscrowReleased = event.status === "completed";
+        if (isEscrowReleased) {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(400).json({ success: false, message: "Không thể hủy đơn hàng vì sự kiện đã kết thúc và tiền đã được giải ngân cho Ban tổ chức." });
+        }
+
         const incrementAmount = order.isSystemVoucher ? (order.totalAmount || 0) : refundAmount;
 
-        if (isEscrowReleased) {
-            const netOrganizerAmount = incrementAmount - (order.platformFee || 0);
-            const { Organization, OrgWalletTransaction } = await import("../../organizers/organizer.model.js");
-            
-            await Organization.findByIdAndUpdate(
-                event.orgId,
-                { $inc: { walletBalance: -netOrganizerAmount } },
-                { session }
-            );
-
-            await OrgWalletTransaction.insertMany([{
-                orgId: event.orgId,
-                eventId: event._id,
-                amount: -netOrganizerAmount,
-                type: "refund_event_cancelled",
-                status: "success",
-                referenceId: order._id,
-                description: `Hoàn tiền đơn hàng ${order._id.toString().substring(0, 8).toUpperCase()} do Admin hủy`
-            }], { session });
-        } else {
-            await Event.findByIdAndUpdate(eventId, { $inc: { escrowBalance: -incrementAmount } }, { session });
-        }
+        await Event.findByIdAndUpdate(eventId, { $inc: { escrowBalance: -incrementAmount } }, { session });
 
         await User.findByIdAndUpdate(order.userId, { $inc: { walletBalance: refundAmount } }, { session });
 

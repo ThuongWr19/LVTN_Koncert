@@ -34,7 +34,7 @@ orderSchema.index({ status: 1, createdAt: 1 });
 orderSchema.index({ eventId: 1, status: 1 });
 
 orderSchema.pre("save", async function () {
-    if (this.paymentMethod === "sepay" && !this.paymentCode) {
+    if (!this.paymentCode) {
         const timestamp = Date.now();
         const random = Math.random().toString(36).substring(2, 6).toUpperCase();
         this.paymentCode = `KNC${this._id.toString().slice(-6).toUpperCase()}${timestamp}${random}`;
@@ -68,7 +68,7 @@ const resaleOrderSchema = new mongoose.Schema(
 );
 
 resaleOrderSchema.pre("save", async function () {
-    if (this.paymentMethod === "sepay" && !this.paymentCode) {
+    if (!this.paymentCode) {
         const timestamp = Date.now();
         const random = Math.random().toString(36).substring(2, 6).toUpperCase();
         this.paymentCode = `REKNC${this._id.toString().slice(-6).toUpperCase()}${timestamp}${random}`;
