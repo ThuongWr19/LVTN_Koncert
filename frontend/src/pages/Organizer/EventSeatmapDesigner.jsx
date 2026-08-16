@@ -279,7 +279,7 @@ const EventSeatmapDesigner = () => {
                         
                         if (seatX >= rect.x && seatX <= rect.x + rect.width && seatY >= rect.y && seatY <= rect.y + rect.height) {
                             const seatId = `${block.id}_${r}_${c}`;
-                            const seatData = block.seats[`${r}_${c}`] || { status: "active" };
+                            const seatData = (block.seats && block.seats[`${r}_${c}`]) || { status: "active" };
                             if (seatData.status !== "disabled") {
                                 if (activeTool === "lasso") {
                                     newlySelected.add(seatId);
@@ -499,8 +499,8 @@ const EventSeatmapDesigner = () => {
                     key={block.id}
                     id={block.id}
                     name="block"
-                    x={block.x}
-                    y={block.y}
+                    x={Number(block.x) || 0}
+                    y={Number(block.y) || 0}
                     draggable={activeTool === "pointer"}
                     onClick={(e) => {
                         if (activeTool === "pointer") setSelectedObjectId(block.id);
@@ -563,22 +563,22 @@ const EventSeatmapDesigner = () => {
                                 key={s.id}
                                 id={s.id}
                                 name="stage"
-                                x={s.x}
-                                y={s.y}
+                                x={Number(s.x) || 0}
+                                y={Number(s.y) || 0}
                                 draggable={activeTool === "pointer"}
                                 onClick={() => activeTool === "pointer" && setSelectedObjectId(s.id)}
                                 onDragEnd={(e) => setStages(stages.map(st => st.id === s.id ? { ...st, x: e.target.x(), y: e.target.y() } : st))}
                             >
                                 <Rect
-                                    width={s.width}
-                                    height={s.height}
+                                    width={Number(s.width) || 100}
+                                    height={Number(s.height) || 50}
                                     fill="#475569"
                                     cornerRadius={8}
                                 />
                                 <Text
                                     text={s.text}
-                                    width={s.width}
-                                    height={s.height}
+                                    width={Number(s.width) || 100}
+                                    height={Number(s.height) || 50}
                                     align="center"
                                     verticalAlign="middle"
                                     fill="#94A3B8"
@@ -595,10 +595,10 @@ const EventSeatmapDesigner = () => {
                                 key={t.id}
                                 id={t.id}
                                 name="custom-text"
-                                x={t.x}
-                                y={t.y}
+                                x={Number(t.x) || 0}
+                                y={Number(t.y) || 0}
                                 text={t.text}
-                                fontSize={t.fontSize}
+                                fontSize={Number(t.fontSize) || 16}
                                 fill={t.color}
                                 fontStyle="bold"
                                 draggable={activeTool === "pointer"}

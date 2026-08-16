@@ -234,7 +234,7 @@ export const updateEvent = async (req, res) => {
         const oldVenueId = event.venueId ? event.venueId.toString() : null;
         const newVenueId = req.body.venueId ? req.body.venueId.toString() : null;
 
-        const protectedFields = ["_id", "orgId", "createdBy", "createdAt", "seatingLayout"];
+        const protectedFields = ["_id", "orgId", "createdBy", "createdAt"];
         Object.keys(updateData).forEach((key) => {
             if (!protectedFields.includes(key)) event[key] = updateData[key];
         });

@@ -24,6 +24,36 @@ import ConfirmModal from "../../components/common/ConfirmModal";
 import { Stage, Layer, Rect, Circle, Text as KonvaText, Group } from "react-konva";
 
 const SeatmapPreview = ({ layout, zoneMappings, ticketTypes }) => {
+    const [scale, setScale] = useState(0.6);
+    const [position, setPosition] = useState({ x: 0, y: 0 });
+
+    const handleWheel = useCallback((e) => {
+        e.evt.preventDefault();
+        const stage = e.target.getStage();
+        const scaleBy = 1.1;
+        const oldScale = stage.scaleX();
+
+        const pointer = stage.getPointerPosition();
+        if (!pointer) return;
+
+        const mousePointTo = { x: (pointer.x - stage.x()) / oldScale, y: (pointer.y - stage.y()) / oldScale };
+
+        const newScale = e.evt.deltaY < 0 ? oldScale * scaleBy : oldScale / scaleBy;
+        const clampedScale = Math.max(0.1, Math.min(newScale, 5));
+
+        const newPos = {
+            x: pointer.x - mousePointTo.x * clampedScale,
+            y: pointer.y - mousePointTo.y * clampedScale,
+        };
+
+        stage.scale({ x: clampedScale, y: clampedScale });
+        stage.position(newPos);
+        stage.batchDraw();
+
+        setScale(clampedScale);
+        setPosition(newPos);
+    }, []);
+
     if (!layout || !layout.blocks)
         return (
             <div className="w-full h-75 flex items-center justify-center bg-gray-100 rounded-xl border border-gray-200">
@@ -38,17 +68,27 @@ const SeatmapPreview = ({ layout, zoneMappings, ticketTypes }) => {
 
     return (
         <div className="w-full h-100 bg-[#0F172A] rounded-xl border border-gray-700 overflow-hidden shadow-inner cursor-grab active:cursor-grabbing">
-            <Stage width={2000} height={2000} scaleX={0.6} scaleY={0.6} draggable>
+            <Stage
+                width={window.innerWidth > 0 ? window.innerWidth : 2000}
+                height={window.innerHeight > 0 ? window.innerHeight : 2000}
+                scaleX={scale}
+                scaleY={scale}
+                x={position.x}
+                y={position.y}
+                onWheel={handleWheel}
+                onDragEnd={(e) => setPosition({ x: e.target.x(), y: e.target.y() })}
+                draggable
+            >
                 <Layer>
                     {stages.map((s) => (
-                        <Group key={s.id} x={s.x} y={s.y}>
-                            <Rect width={s.width} height={s.height} fill="#475569" cornerRadius={8} />
+                        <Group key={s.id} x={Number(s.x) || 0} y={Number(s.y) || 0}>
+                            <Rect width={Number(s.width) || 100} height={Number(s.height) || 50} fill="#1E293B" cornerRadius={8} />
                             <KonvaText
                                 x={0}
                                 y={0}
-                                width={s.width}
-                                height={s.height}
-                                text={s.name}
+                                width={Number(s.width) || 100}
+                                height={Number(s.height) || 50}
+                                text={s.name || (s.text === "STAGE" ? "SÂN KHẤU" : s.text)}
                                 fill="#94A3B8"
                                 fontSize={24}
                                 fontStyle="bold"
@@ -60,21 +100,30 @@ const SeatmapPreview = ({ layout, zoneMappings, ticketTypes }) => {
                     {texts.map((t) => (
                         <KonvaText
                             key={t.id}
-                            x={t.x}
-                            y={t.y}
+                            x={Number(t.x) || 0}
+                            y={Number(t.y) || 0}
                             text={t.text}
-                            fontSize={t.fontSize}
+                            fontSize={Number(t.fontSize) || 16}
                             fill={t.color}
                             fontStyle="bold"
                         />
                     ))}
                     {blocks.map((block) => {
                         const elements = [];
+                        let hasAnySeat = false;
+
                         for (let r = 0; r < block.rows; r++) {
+                            const rowLabel = String.fromCharCode(65 + r);
+                            let hasActiveSeatInRow = false;
+                            
                             for (let c = 0; c < block.cols; c++) {
                                 const seatId = `${block.id}_${r}_${c}`;
-                                const seatData = block.seats[`${r}_${c}`] || { status: "active" };
+                                const seatData = (block.seats && block.seats[`${r}_${c}`]) || { status: "active" };
                                 if (seatData.status !== "active") continue;
+                                
+                                hasActiveSeatInRow = true;
+                                hasAnySeat = true;
+
                                 const zone = zones.find((z) => z.id === seatData.zoneId);
                                 const strokeColor = zone ? zone.color : "#cbd5e1";
                                 const fill = "#1E293B";
@@ -103,6 +152,21 @@ const SeatmapPreview = ({ layout, zoneMappings, ticketTypes }) => {
                                     </Group>,
                                 );
                             }
+
+                            if (hasActiveSeatInRow) {
+                                elements.push(
+                                    <KonvaText
+                                        key={`row-label-${block.id}-${r}`}
+                                        x={-30}
+                                        y={r * totalCellSize + seatSize / 2}
+                                        text={rowLabel}
+                                        fill="#9CA3AF"
+                                        fontSize={Math.max(10, seatSize / 2.5)}
+                                        fontStyle="bold"
+                                        verticalAlign="middle"
+                                    />
+                                );
+                            }
                         }
 
                         let labelNode = null;
@@ -110,7 +174,7 @@ const SeatmapPreview = ({ layout, zoneMappings, ticketTypes }) => {
                             const zoneCounts = {};
                             for (let r = 0; r < block.rows; r++) {
                                 for (let c = 0; c < block.cols; c++) {
-                                    const seatData = block.seats[`${r}_${c}`];
+                                    const seatData = block.seats && block.seats[`${r}_${c}`];
                                     if (seatData && seatData.status === "active" && seatData.zoneId) {
                                         zoneCounts[seatData.zoneId] = (zoneCounts[seatData.zoneId] || 0) + 1;
                                     }
@@ -158,7 +222,18 @@ const SeatmapPreview = ({ layout, zoneMappings, ticketTypes }) => {
                         }
 
                         return (
-                            <Group key={block.id} x={block.x} y={block.y}>
+                            <Group key={block.id} x={Number(block.x) || 0} y={Number(block.y) || 0} rotation={Number(block.rotation || 0)}>
+                                {hasAnySeat && (
+                                    <Rect
+                                        key="block_bg"
+                                        x={-12}
+                                        y={-12}
+                                        width={block.cols * totalCellSize + 24}
+                                        height={block.rows * totalCellSize + 24}
+                                        fill="rgba(255, 255, 255, 0.03)"
+                                        cornerRadius={12}
+                                    />
+                                )}
                                 {elements}
                                 {labelNode}
                             </Group>
