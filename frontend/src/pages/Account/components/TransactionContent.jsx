@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Receipt, Calendar, CreditCard, Loader2Icon, CheckCircle2, Clock, XCircle, Info } from "lucide-react";
+import { Receipt, Calendar, CreditCard, Loader2Icon, CheckCircle2, Clock, XCircle, Info, Download } from "lucide-react";
 import orderService from "../../../services/orderService";
 import { formatCurrency, formatDateTime } from "../../../utils/formatters";
 import toast from "react-hot-toast";
@@ -11,7 +11,29 @@ const TransactionContent = () => {
     const [loading, setLoading] = useState(true);
     const [cancelModal, setCancelModal] = useState({ isOpen: false, orderId: null });
     const [detailsModal, setDetailsModal] = useState({ isOpen: false, data: null, loading: false });
+    const [isDownloading, setIsDownloading] = useState(false);
     const navigate = useNavigate();
+
+    const handleDownloadInvoice = async (order) => {
+        setIsDownloading(true);
+        try {
+            const res = await orderService.exportInvoicePdf(order._id);
+            const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', `Invoice_${order.paymentCode || order._id}.pdf`);
+            document.body.appendChild(link);
+            link.click();
+            link.parentNode.removeChild(link);
+            window.URL.revokeObjectURL(url);
+            toast.success("Tải hóa đơn PDF thành công!");
+        } catch (error) {
+            console.error(error);
+            toast.error("Không thể tải PDF. Vui lòng thử lại sau.");
+        } finally {
+            setIsDownloading(false);
+        }
+    };
 
     const handleViewDetails = async (orderId) => {
         setDetailsModal({ isOpen: true, data: null, loading: true });
@@ -188,12 +210,21 @@ const TransactionContent = () => {
                                                     </button>
                                                 </div>
                                             ) : order.status === "completed" ? (
-                                                <button 
-                                                    onClick={() => navigate(`/account?tab=tickets`)}
-                                                    className="px-4 py-2 bg-[#1F7A54] hover:bg-[#165a3d] text-white text-xs font-bold rounded-xl transition-colors shadow-sm shadow-[#1F7A54]/20"
-                                                >
-                                                    Xem vé của bạn
-                                                </button>
+                                                <div className="flex items-center gap-2">
+                                                    <button 
+                                                        onClick={() => handleDownloadInvoice(order)}
+                                                        disabled={isDownloading}
+                                                        className="px-4 py-2 bg-emerald-50 hover:bg-emerald-100 text-[#1F7A54] border border-emerald-200 text-xs font-bold rounded-xl transition-colors shadow-sm flex items-center gap-1 disabled:opacity-70"
+                                                    >
+                                                        <Download className="w-3.5 h-3.5" /> PDF
+                                                    </button>
+                                                    <button 
+                                                        onClick={() => navigate(`/account?tab=tickets`)}
+                                                        className="px-4 py-2 bg-[#1F7A54] hover:bg-[#165a3d] text-white text-xs font-bold rounded-xl transition-colors shadow-sm shadow-[#1F7A54]/20"
+                                                    >
+                                                        Xem vé của bạn
+                                                    </button>
+                                                </div>
                                             ) : null}
                                         </div>
                                     </div>
@@ -239,12 +270,24 @@ const TransactionContent = () => {
                 icon={Info}
                 iconColor="text-blue-500"
                 footer={
-                    <button
-                        onClick={() => setDetailsModal({ isOpen: false, data: null, loading: false })}
-                        className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-bold transition-colors w-full"
-                    >
-                        Đóng
-                    </button>
+                    <div className="flex gap-2 w-full">
+                        {detailsModal.data?.order?.status === "completed" && (
+                            <button
+                                onClick={() => handleDownloadInvoice(detailsModal.data.order)}
+                                disabled={isDownloading}
+                                className="px-4 py-2 bg-[#1F7A54] hover:bg-[#165a3d] text-white rounded-xl font-bold transition-colors w-full disabled:opacity-70 flex justify-center items-center gap-2"
+                            >
+                                <Download className="w-4 h-4" />
+                                {isDownloading ? "Đang tải..." : "Tải Hóa Đơn PDF"}
+                            </button>
+                        )}
+                        <button
+                            onClick={() => setDetailsModal({ isOpen: false, data: null, loading: false })}
+                            className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-bold transition-colors w-full"
+                        >
+                            Đóng
+                        </button>
+                    </div>
                 }
             >
                 {detailsModal.loading ? (

@@ -14,6 +14,7 @@ import {
     revokeTransfer,
     estimateResaleFee,
     getResaleTicketDetail,
+    exportTicketPdf
 } from "./ticket.controller.js";
 import { verifyToken } from "../../middleware/middleware.js";
 
@@ -22,6 +23,7 @@ const router = express.Router();
 router.get("/my-tickets", verifyToken, getMyTickets);
 router.post("/mock-buy", verifyToken, mockBuyTicket);
 router.get("/:ticketId", verifyToken, getTicketDetail);
+router.get("/:ticketId/export", verifyToken, exportTicketPdf);
 router.post("/:ticketId/cancel-request", verifyToken, requestCancelTicket);
 router.post("/:ticketId/transfer/gift", verifyToken, giftTicket);
 router.post("/transfers/:transferId/accept", verifyToken, acceptTransfer);

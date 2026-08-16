@@ -47,6 +47,10 @@ import {
     getDashboardStats,
 } from "./controllers/admin.dashboard.controller.js";
 import {
+    getBiDashboard,
+    exportBiData
+} from "./controllers/admin.bi.controller.js";
+import {
     getSettings,
     updateSettings,
     getAuditLogs,
@@ -124,6 +128,10 @@ router.get("/audit-logs", getAuditLogs);
 router.get("/settings", getSettings);
 router.put("/settings", updateSettings);
 router.get("/dashboard/stats", getDashboardStats);
+
+// BI Analytics
+router.get("/bi/dashboard", getBiDashboard);
+router.get("/bi/export", exportBiData);
 
 router.get("/platform/fees", getPlatformFees);
 router.put("/platform/fees", updatePlatformFee);

@@ -22,6 +22,7 @@ import {
     Flag,
     Megaphone,
     Gift,
+    BarChart,
 } from "lucide-react";
 import { useDispatch } from "react-redux";
 import { logout } from "../../store/slices/authSlice";
@@ -125,6 +126,7 @@ const AdminLayout = () => {
                                 </>
                             )}
                         </NavLink>
+
                         <div className="pt-4 pb-1">
                             <p className="px-4 text-[11px] font-bold text-gray-400 uppercase tracking-wider">Quản trị cốt lõi</p>
                         </div>

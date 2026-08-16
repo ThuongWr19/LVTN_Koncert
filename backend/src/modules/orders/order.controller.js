@@ -5,6 +5,7 @@ import { TicketType, Event, PromoCode } from "../events/event.model.js";
 import { User } from "../users/user.model.js";
 import { PlatformFee } from "../admin/admin.model.js";
 import { SystemVoucher } from "../vouchers/voucher.model.js";
+import { generateInvoicePdf } from "../../services/pdfService.js";
 
 // [POST] /api/orders/create
 export const createOrder = async (req, res) => {
@@ -635,5 +636,78 @@ export const cancelOrder = async (req, res) => {
     } catch (error) {
         console.error("Lỗi trong cancelOrder:", error);
         return res.status(500).json({ success: false, message: "Lỗi khi huỷ đơn hàng" });
+    }
+};
+
+// [GET] /api/orders/:orderId/invoice
+export const exportInvoicePdf = async (req, res) => {
+    try {
+        const { orderId } = req.params;
+        const userId = req.userId;
+
+        let order = await Order.findById(orderId)
+            .populate("eventId", "name organizerId")
+            .populate("userId", "full_name email phone");
+            
+        let isResale = false;
+
+        if (!order) {
+            order = await ResaleOrder.findById(orderId)
+                .populate("buyerId", "full_name email phone");
+                
+            if (order) {
+                isResale = true;
+                const { TicketTransfer, Ticket } = await import("../tickets/ticket.model.js");
+                const { Event } = await import("../events/event.model.js");
+                
+                const transfer = await TicketTransfer.findById(order.ticketTransferId);
+                const ticket = await Ticket.findById(transfer.ticketId);
+                const event = await Event.findById(ticket.eventId).select("name organizerId");
+                
+                order = order.toObject();
+                order.eventId = event;
+                order.userId = order.buyerId;
+            }
+        }
+
+        if (!order) {
+            return res.status(404).json({ message: "Không tìm thấy đơn hàng" });
+        }
+
+        // Check permissions: either the customer who placed it, or the organizer of the event
+        const customerId = isResale ? order.buyerId._id.toString() : order.userId._id.toString();
+        const isCustomer = customerId === userId;
+        const isOrganizer = order.eventId && order.eventId.organizerId && order.eventId.organizerId.toString() === userId;
+
+        if (!isCustomer && !isOrganizer) {
+            return res.status(403).json({ message: "Không có quyền truy cập" });
+        }
+
+        let items = [];
+        if (!isResale) {
+            items = await OrderItem.find({ orderId: order._id }).populate("ticketTypeId", "name price");
+        } else {
+            // Đối với ResaleOrder, ta tạo mảng items giả lập dựa trên giá mua
+            items = [{
+                ticketTypeId: { name: "Vé bán lại", price: order.amount },
+                quantity: 1,
+                price: order.amount,
+                subTotal: order.amount
+            }];
+        }
+        
+        const orderWithItems = isResale ? order : order.toObject();
+        orderWithItems.orderItems = items;
+
+        const pdfDoc = await generateInvoicePdf(orderWithItems);
+
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `attachment; filename="Invoice_${order.orderId || order._id}.pdf"`);
+
+        pdfDoc.pipe(res);
+        pdfDoc.end();
+    } catch (error) {
+        console.error("Lỗi xuất hóa đơn PDF:", error);
+        res.status(500).json({ message: "Lỗi server khi xuất hóa đơn PDF", error: error.message });
     }
 };

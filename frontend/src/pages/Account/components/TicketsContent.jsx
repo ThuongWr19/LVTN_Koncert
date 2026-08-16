@@ -14,9 +14,10 @@ import {
     Search,
     Loader2Icon,
     ChevronLeft,
-    ChevronRight,
     Store,
     RotateCcw,
+    Download,
+    ChevronRight,
 } from "lucide-react";
 import ticketService from "../../../services/ticketService";
 import toast from "react-hot-toast";
@@ -348,6 +349,27 @@ const TicketsContent = () => {
         }
     };
 
+    const handleDownloadPdf = async (ticket) => {
+        setIsProcessing(true);
+        try {
+            const res = await ticketService.exportTicketPdf(ticket._id);
+            const url = window.URL.createObjectURL(new Blob([res.data], { type: "application/pdf" }));
+            const link = document.createElement("a");
+            link.href = url;
+            link.setAttribute("download", `Ticket_${ticket.ticketCode || ticket._id}.pdf`);
+            document.body.appendChild(link);
+            link.click();
+            link.parentNode.removeChild(link);
+            window.URL.revokeObjectURL(url);
+            toast.success("Tải vé PDF thành công!");
+        } catch (error) {
+            console.error(error);
+            toast.error("Không thể tải PDF. Vui lòng thử lại sau.");
+        } finally {
+            setIsProcessing(false);
+        }
+    };
+
     // const renderBarcode = () => (
     //     <div className="flex h-12 w-full justify-center items-center gap-0.5 opacity-80 overflow-hidden">
     //         {Array.from({ length: 45 }).map((_, i) => (
@@ -561,7 +583,14 @@ const TicketsContent = () => {
                                                                     onClick={() => showQR(ticket._id)}
                                                                     className="flex-1 bg-gray-900 hover:bg-black text-white font-bold py-1.5 rounded-lg text-[11px] transition-colors flex items-center justify-center gap-1 shadow-sm"
                                                                 >
-                                                                    <QrCode className="w-3.5 h-3.5" /> Chi tiết vé
+                                                                    <QrCode className="w-3.5 h-3.5" /> QR
+                                                                </button>
+                                                                <button
+                                                                    onClick={() => handleDownloadPdf(ticket)}
+                                                                    disabled={isProcessing}
+                                                                    className="flex-1 bg-[#1F7A54] hover:bg-[#165a3d] text-white font-bold py-1.5 rounded-lg text-[11px] transition-colors flex items-center justify-center gap-1 shadow-sm disabled:opacity-70"
+                                                                >
+                                                                    <Download className="w-3.5 h-3.5" /> PDF
                                                                 </button>
                                                                 <button
                                                                     onClick={() => openGiftModal(ticket._id)}
@@ -647,6 +676,14 @@ const TicketsContent = () => {
                                                                             title="Xem chi tiết vé"
                                                                         >
                                                                             <QrCode className="w-4 h-4" />
+                                                                        </button>
+                                                                        <button
+                                                                            onClick={() => handleDownloadPdf(ticket)}
+                                                                            disabled={isProcessing}
+                                                                            className="p-1.5 text-[#1F7A54] hover:text-[#165a3d] bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors disabled:opacity-70"
+                                                                            title="Tải vé PDF"
+                                                                        >
+                                                                            <Download className="w-4 h-4" />
                                                                         </button>
                                                                         <button
                                                                             onClick={() => openGiftModal(ticket._id)}

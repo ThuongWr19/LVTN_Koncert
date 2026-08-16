@@ -7,6 +7,7 @@ import { PlatformFee, SystemSetting, AuditLog } from "../admin/admin.model.js";
 import { Order, ResaleOrder } from "../orders/order.model.js";
 import mongoose from "mongoose";
 import { authenticator } from "otplib";
+import { generateTicketPdf } from "../../services/pdfService.js";
 
 authenticator.options = { window: 1 };
 // [GET] /api/tickets/my-tickets
@@ -1038,5 +1039,33 @@ export const getResaleTicketDetail = async (req, res) => {
         return res.status(200).json({ success: true, data: transfer });
     } catch (error) {
         return res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+// [GET] /api/tickets/:ticketId/export
+export const exportTicketPdf = async (req, res) => {
+    try {
+        const { ticketId } = req.params;
+        const userId = req.userId;
+
+        const ticket = await Ticket.findOne({ _id: ticketId, userId: userId })
+            .populate('eventId', 'name')
+            .populate('ticketTypeId', 'name')
+            .populate('userId', 'full_name email');
+
+        if (!ticket) {
+            return res.status(404).json({ message: "Không tìm thấy vé hoặc bạn không có quyền truy cập" });
+        }
+
+        const pdfDoc = await generateTicketPdf(ticket);
+
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `attachment; filename="Ticket_${ticket.ticketCode || ticket._id}.pdf"`);
+
+        pdfDoc.pipe(res);
+        pdfDoc.end();
+    } catch (error) {
+        console.error("Lỗi xuất vé PDF:", error);
+        res.status(500).json({ message: "Lỗi server khi xuất vé PDF", error: error.message });
     }
 };

@@ -80,6 +80,7 @@ import { startTransferCronJob } from "./cron/transferCron.js";
 import { scheduleEscrowRelease } from "./cron/escrowReleaseCron.js";
 import { scheduleCancellationTimeout } from "./cron/cancellationTimeoutCron.js";
 import { initCronJobs } from "./jobs/cronjob.js";
+import biService from "./services/biService.js";
 import http from "http";
 import { Server } from "socket.io";
 import { setupSocketHandlers } from "./socket.js";
@@ -104,5 +105,6 @@ connectDB().then(() => {
         scheduleEscrowRelease();
         scheduleCancellationTimeout();
         initCronJobs();
+        biService.runCronJobs();
     });
 });

@@ -6,6 +6,16 @@ export const adminService = {
         return response.data;
     },
 
+    getBiDashboard: async () => {
+        const response = await axiosInstance.get("/admin/bi/dashboard");
+        return response.data;
+    },
+
+    exportBiData: async () => {
+        const response = await axiosInstance.get("/admin/bi/export");
+        return response.data;
+    },
+
     getUserDetails: async (userId) => {
         const response = await axiosInstance.get(`/admin/users/${userId}/details`);
         return response.data;
@@ -118,12 +128,6 @@ export const adminService = {
         const response = await axiosInstance.put(`/admin/events/${eventId}/lock`, { lock, reason });
         return response.data;
     },
-
-    getEventOrders: async (eventId, params = {}) => {
-        const response = await axiosInstance.get(`/admin/events/${eventId}/orders`, { params });
-        return response.data;
-    },
-
     cancelOrder: async (eventId, orderId, reason) => {
         const response = await axiosInstance.post(`/admin/events/${eventId}/orders/${orderId}/cancel`, { reason });
         return response.data;

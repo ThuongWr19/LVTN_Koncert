@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import { Users, CheckSquare, Clock, FileText, Calendar, ArrowUpRight, ArrowDownRight, Activity, DollarSign, Download, FileSpreadsheet, FileIcon } from "lucide-react";
-import { PieChart, Pie, Cell, Tooltip as RechartsTooltip, ResponsiveContainer, Line, XAxis, YAxis, CartesianGrid, Area, ComposedChart } from "recharts";
+import { Users, CheckSquare, Clock, FileText, Calendar, ArrowUpRight, ArrowDownRight, Activity, DollarSign, Download, FileSpreadsheet, FileIcon, Ticket } from "lucide-react";
+import { PieChart, Pie, Cell, Tooltip as RechartsTooltip, ResponsiveContainer, Line, XAxis, YAxis, CartesianGrid, Area, ComposedChart, BarChart, Bar, Legend } from "recharts";
 import { useNavigate } from "react-router-dom";
 
 import { adminService } from "../../services/adminService";
@@ -10,6 +10,28 @@ import { DEFAULT_AVATAR } from "../../utils/constants";
 import { exportMultipleSheetsToExcel } from "../../utils/excelUtils";
 import { generateAdminDashboardPDF } from "../../utils/pdfUtils";
 import toast from "react-hot-toast";
+
+const COLORS = ["#10B981", "#3B82F6", "#F59E0B", "#EF4444", "#8B5CF6", "#EC4899", "#14B8A6", "#F97316"];
+
+const CustomLegend = (props) => {
+    const { payload } = props;
+    return (
+        <ul className="max-h-32 overflow-y-auto px-2 text-sm flex flex-col gap-1.5 mt-4 custom-scrollbar">
+            {payload.map((entry, index) => (
+                <li key={`item-${index}`} className="flex items-center gap-2">
+                    <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: entry.color }} />
+                    <span className="truncate text-gray-600" title={entry.value}>
+                        {entry.value}
+                    </span>
+                </li>
+            ))}
+        </ul>
+    );
+};
+
+const formatCurrency = (value) => {
+    return new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(value);
+};
 
 const StatCard = ({ title, value, icon: Icon, trend, trendUp, onClick, colorClass, bgClass, isLoading, children }) => (
     <div 
@@ -75,6 +97,7 @@ const DashboardPage = () => {
 
     const [isLoading, setIsLoading] = useState(true);
     const [taskFilter, setTaskFilter] = useState("all");
+    const [biStats, setBiStats] = useState(null);
     const [stats, setStats] = useState({
         users: { total: 0, clients: 0, organizers: 0 },
         events: { pending: 0, active: 0, suspended: 0 },
@@ -89,9 +112,17 @@ const DashboardPage = () => {
         const fetchStats = async () => {
             setIsLoading(true);
             try {
-                const response = await adminService.getDashboardStats();
-                if (response?.success && response.data) {
-                    const data = response.data;
+                const [dashboardRes, biRes] = await Promise.all([
+                    adminService.getDashboardStats(),
+                    adminService.getBiDashboard()
+                ]);
+
+                if (biRes?.success) {
+                    setBiStats(biRes.data);
+                }
+
+                if (dashboardRes?.success && dashboardRes.data) {
+                    const data = dashboardRes.data;
                     
                     let pendingTasks = [];
                     try {
@@ -231,7 +262,28 @@ const DashboardPage = () => {
                 }))
             }
         ];
-        exportMultipleSheetsToExcel(sheetsData, "BaoCao_Admin_Dashboard");
+
+        // Thêm dữ liệu BI
+        if (biStats) {
+            if (biStats.revenueByEvent && biStats.revenueByEvent.length > 0) {
+                sheetsData.push({
+                    sheetName: "Top Sự Kiện BI",
+                    data: biStats.revenueByEvent.map((e) => ({ "Tên Sự Kiện": e.eventName, "Doanh Thu": e.revenue }))
+                });
+            }
+            if (biStats.ticketSalesByType && biStats.ticketSalesByType.length > 0) {
+                sheetsData.push({
+                    sheetName: "Phân Bổ Vé BI",
+                    data: biStats.ticketSalesByType.map((t) => ({
+                        "Hạng Vé": t.ticketTypeName || "Khác",
+                        "Số Lượng": t.quantity,
+                        "Doanh Thu": t.revenue,
+                    }))
+                });
+            }
+        }
+
+        exportMultipleSheetsToExcel(sheetsData, "BaoCao_Admin_Dashboard_Complete");
         toast.success("Xuất file Excel thành công", { id: "export" });
         setIsExportMenuOpen(false);
     };
@@ -247,6 +299,9 @@ const DashboardPage = () => {
         }
         setIsExportMenuOpen(false);
     };
+
+    // Dữ liệu cho PieChart vé
+    const pieData = biStats?.ticketSalesByType?.map((item) => ({ name: item.ticketTypeName || "Unknown", value: item.quantity })) || [];
 
     return (
         <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 relative">
@@ -597,6 +652,93 @@ const DashboardPage = () => {
                 </div>
             </div>
 
+            {/* Phân Tích Chuyên Sâu BI */}
+            {biStats && (
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-4 border-t border-gray-100 mt-6">
+                    <div className="lg:col-span-2 bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                        <h3 className="text-lg font-bold text-gray-900 mb-6">Top Doanh Thu Theo Sự Kiện</h3>
+                        <div className="h-87.5" style={{ height: 350 }}>
+                            <ResponsiveContainer width="100%" height="100%">
+                                <BarChart
+                                    data={biStats.revenueByEvent || []}
+                                    margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
+                                >
+                                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
+                                    <XAxis
+                                        dataKey="eventName"
+                                        axisLine={false}
+                                        tickLine={false}
+                                        tick={{ fill: "#6B7280", fontSize: 12 }}
+                                    />
+                                    <YAxis
+                                        axisLine={false}
+                                        tickLine={false}
+                                        tick={{ fill: "#6B7280", fontSize: 12 }}
+                                        tickFormatter={(value) => `${(value / 1000000).toFixed(0)}M`}
+                                    />
+                                    <RechartsTooltip
+                                        cursor={{ fill: "#F3F4F6" }}
+                                        formatter={(value) => formatCurrency(value)}
+                                        contentStyle={{
+                                            borderRadius: "12px",
+                                            border: "none",
+                                            boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)",
+                                        }}
+                                    />
+                                    <Bar
+                                        dataKey="revenue"
+                                        name="Doanh thu"
+                                        fill="#10B981"
+                                        radius={[6, 6, 0, 0]}
+                                        maxBarSize={60}
+                                        cursor="pointer"
+                                        onClick={(data) => {
+                                            if (data && data.eventId) navigate(`/admin/events/${data.eventId}`);
+                                        }}
+                                    />
+                                </BarChart>
+                            </ResponsiveContainer>
+                        </div>
+                    </div>
+                    
+                    <div className="lg:col-span-1 bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                        <h3 className="text-lg font-bold text-gray-900 mb-6">Phân Bổ Hạng Vé Bán Ra</h3>
+                        <div className="h-87.5 flex items-center justify-center" style={{ height: 350 }}>
+                            {pieData.length > 0 ? (
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <PieChart>
+                                        <Pie
+                                            data={pieData}
+                                            cx="50%"
+                                            cy="50%"
+                                            innerRadius={60}
+                                            outerRadius={100}
+                                            fill="#8884d8"
+                                            paddingAngle={5}
+                                            dataKey="value"
+                                        >
+                                            {pieData.map((entry, index) => (
+                                                <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                            ))}
+                                        </Pie>
+                                        <RechartsTooltip
+                                            contentStyle={{
+                                                borderRadius: "12px",
+                                                border: "none",
+                                                boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)",
+                                            }}
+                                        />
+                                        <Legend content={<CustomLegend />} />
+                                    </PieChart>
+                                </ResponsiveContainer>
+                            ) : (
+                                <div className="text-gray-400">Chưa có dữ liệu vé</div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
+
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
                 <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
                     <div className="p-6 border-b border-gray-100 flex justify-between items-center">
@@ -606,22 +748,34 @@ const DashboardPage = () => {
                         <table className="w-full text-sm text-left">
                             <thead className="text-xs text-gray-400 uppercase font-semibold bg-gray-50">
                                 <tr>
+                                    <th className="px-6 py-3">Xếp hạng</th>
                                     <th className="px-6 py-3">Sự kiện</th>
                                     <th className="px-6 py-3 text-right">Doanh thu</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-100">
-                                {stats.topLists?.events?.length > 0 ? (
-                                    stats.topLists.events.map((evt, i) => (
-                                        <tr key={i} className="hover:bg-gray-50">
-                                            <td className="px-6 py-4 font-medium text-gray-800">{evt.name}</td>
+                                {biStats?.revenueByEvent?.length > 0 ? (
+                                    biStats.revenueByEvent.slice(0, 5).map((evt, i) => (
+                                        <tr 
+                                            key={i} 
+                                            className="hover:bg-gray-50/80 transition-colors cursor-pointer group"
+                                            onClick={() => evt.eventId && navigate(`/admin/events/${evt.eventId}`)}
+                                        >
+                                            <td className="py-4 px-6">
+                                                <span
+                                                    className={`inline-flex items-center justify-center w-8 h-8 rounded-full font-bold text-sm ${i < 3 ? "bg-amber-100 text-amber-600" : "bg-gray-100 text-gray-500"}`}
+                                                >
+                                                    #{i + 1}
+                                                </span>
+                                            </td>
+                                            <td className="px-6 py-4 font-medium text-gray-800 group-hover:text-emerald-600 transition-colors">{evt.eventName}</td>
                                             <td className="px-6 py-4 text-right font-semibold text-emerald-600">
-                                                {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(evt.totalRevenue)}
+                                                {formatCurrency(evt.revenue)}
                                             </td>
                                         </tr>
                                     ))
                                 ) : (
-                                    <tr><td colSpan="2" className="px-6 py-8 text-center text-gray-500">Chưa có dữ liệu</td></tr>
+                                    <tr><td colSpan="3" className="px-6 py-8 text-center text-gray-500">Chưa có dữ liệu</td></tr>
                                 )}
                             </tbody>
                         </table>
