@@ -24,8 +24,7 @@ import toast from "react-hot-toast";
 import { useSelector } from "react-redux";
 import Modal from "../../../components/common/Modal";
 import { QRCodeSVG } from "qrcode.react";
-import * as otplib from "otplib";
-const authenticator = otplib.authenticator || otplib.default?.authenticator || otplib;
+import { authenticator } from "@otplib/preset-browser";
 import { formatCurrency, formatDateTime } from "../../../utils/formatters";
 
 const TicketsContent = () => {

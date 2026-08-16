@@ -407,6 +407,35 @@ export const sendPasswordChangeEmail = async (to, full_name) => {
 	}
 };
 
+export const sendDisputeResolutionEmail = async (to, full_name, eventName, resolution, isRefund, refundAmount) => {
+	try {
+		let refundText = isRefund && refundAmount > 0 
+			? `<p style="color: #059669; font-weight: bold;">Hệ thống đã hoàn lại ${refundAmount} VNĐ vào ví của bạn.</p>` 
+			: "";
+		await transporter.sendMail({
+			from: `"Koncert" <${process.env.EMAIL_USER}>`,
+			to,
+			subject: "Kết quả giải quyết khiếu nại - Koncert",
+			html: `
+				<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px;">
+					<h2 style="color: #1F7A54; text-align: center;">KONCERT</h2>
+					<h3>Xin chào ${full_name},</h3>
+					<p>Khiếu nại của bạn về sự kiện <strong>${eventName}</strong> đã được bộ phận Quản trị viên xử lý.</p>
+					<div style="background-color: #f3f4f6; padding: 15px; border-radius: 6px; margin: 15px 0;">
+						<p style="margin: 0;"><strong>Nội dung xử lý:</strong><br/>${resolution}</p>
+					</div>
+					${refundText}
+					<p>Nếu bạn có thêm bất kỳ thắc mắc nào, vui lòng liên hệ bộ phận hỗ trợ của Koncert.</p>
+					<hr style="margin-top: 30px; border: 0; border-top: 1px solid #eee;" />
+					<p style="color: #666; font-size: 12px; text-align: center;">Koncert - Nền tảng kiến tạo sự kiện trực tuyến</p>
+				</div>
+			`,
+		});
+	} catch (error) {
+		console.error("Lỗi khi gửi email kết quả khiếu nại:", error);
+	}
+};
+
 export const sendOrganizerApprovalEmail = async (to, full_name, orgName) => {
 	try {
 		await transporter.sendMail({

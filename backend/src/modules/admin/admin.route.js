@@ -56,6 +56,10 @@ import {
     getAuditLogs,
 } from "./controllers/admin.system.controller.js";
 import {
+    getAllDisputes,
+    resolveDispute
+} from "./controllers/admin.dispute.controller.js";
+import {
     getAdvertisementPackages,
     createAdvertisementPackage,
     updateAdvertisementPackage,
@@ -128,6 +132,9 @@ router.get("/audit-logs", getAuditLogs);
 router.get("/settings", getSettings);
 router.put("/settings", updateSettings);
 router.get("/dashboard/stats", getDashboardStats);
+
+router.get("/disputes", getAllDisputes);
+router.put("/disputes/:id/resolve", resolveDispute);
 
 // BI Analytics
 router.get("/bi/dashboard", getBiDashboard);

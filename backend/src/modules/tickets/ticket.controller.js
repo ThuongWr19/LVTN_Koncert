@@ -65,8 +65,9 @@ export const getMyTickets = async (req, res) => {
             ticketType: t.ticketTypeId,
             purchasePrice: t.purchasePrice,
             event: {
+                _id: t.eventId?._id,
                 name: t.eventId?.name,
-                startDate: t.eventId.startDate,
+                startDate: t.eventId?.startDate,
                 venue: t.eventId?.venueId?.name || "Chưa cập nhật địa điểm",
                 orgName: t.eventId?.orgId?.name || "Koncert Event",
                 orgLogo: t.eventId?.orgId?.logoUrl || "https://ui-avatars.com/api/?name=K&background=1F7A54&color=fff",

@@ -74,6 +74,7 @@ const CreateEventPage = () => {
             container: [
                 [{ header: [1, 2, 3, false] }],
                 ["bold", "italic", "underline", "strike", "blockquote"],
+                [{ color: [] }, { background: [] }],
                 [{ list: "ordered" }, { list: "bullet" }],
                 ["link", "image", "video"],
                 ["clean"],
@@ -172,6 +173,57 @@ const CreateEventPage = () => {
 
         fetchData();
     }, [id, isEditMode]);
+
+    useEffect(() => {
+        if (currentStep === 3 && quillRef.current) {
+            const quill = quillRef.current.getEditor();
+            
+            const handlePaste = async (e) => {
+                const clipboardData = e.clipboardData || window.clipboardData;
+                if (!clipboardData) return;
+
+                let hasImage = false;
+                let imageFile = null;
+
+                for (let i = 0; i < clipboardData.items.length; i++) {
+                    if (clipboardData.items[i].type.indexOf("image") !== -1) {
+                        hasImage = true;
+                        imageFile = clipboardData.items[i].getAsFile();
+                        break;
+                    }
+                }
+
+                if (hasImage && imageFile) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    try {
+                        const uploadData = new FormData();
+                        uploadData.append("image", imageFile);
+                        toast.loading("Đang tải ảnh dán lên...", { id: "uploadPasteImage" });
+                        
+                        const res = await eventService.uploadDescriptionImage(uploadData);
+                        
+                        if (res.data?.success) {
+                            toast.success("Tải ảnh dán thành công", { id: "uploadPasteImage" });
+                            const url = res.data.data.url;
+                            const range = quill.getSelection(true) || { index: quill.getLength() };
+                            quill.insertEmbed(range.index, "image", url);
+                            quill.setSelection(range.index + 1);
+                        } else {
+                            toast.error("Lỗi tải ảnh dán", { id: "uploadPasteImage" });
+                        }
+                    } catch (error) {
+                        toast.error(error.response?.data?.message || "Không thể tải ảnh dán lên", { id: "uploadPasteImage" });
+                    }
+                }
+            };
+
+            quill.root.addEventListener("paste", handlePaste);
+            return () => {
+                quill.root.removeEventListener("paste", handlePaste);
+            };
+        }
+    }, [currentStep]);
 
     const handleChange = (e) => {
         const { name, value, type, checked } = e.target;
@@ -434,6 +486,16 @@ const CreateEventPage = () => {
                         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                             <div className="lg:col-span-2 space-y-2 flex flex-col h-full">
                                 <label className="block text-xs font-bold text-gray-700">Mô tả sự kiện (Rich Text)</label>
+                                <style>{`
+                                    .ql-toolbar.ql-snow {
+                                        position: sticky;
+                                        top: 0;
+                                        z-index: 10;
+                                        background: white;
+                                        border-top-left-radius: 0.75rem;
+                                        border-top-right-radius: 0.75rem;
+                                    }
+                                `}</style>
                                 <ReactQuill 
                                     ref={quillRef}
                                     theme="snow" 

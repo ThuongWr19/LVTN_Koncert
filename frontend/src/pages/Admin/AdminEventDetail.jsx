@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, Link } from "react-router-dom";
 import { 
     ArrowLeft, 
     DollarSign, 
@@ -371,18 +371,24 @@ export default function AdminEventDetailPage() {
 
             {/* Disputes Warning */}
             {data.openDisputes?.length > 0 && (
-                <div className="bg-red-50 border border-red-200 rounded-2xl p-4 flex items-start gap-4 shadow-sm">
-                    <AlertTriangle className="w-6 h-6 text-red-600 flex-shrink-0 mt-0.5" />
-                    <div>
+                <div className="bg-red-50 border border-red-200 rounded-2xl p-4 flex flex-col md:flex-row items-start md:items-center gap-4 shadow-sm">
+                    <AlertTriangle className="w-6 h-6 text-red-600 flex-shrink-0" />
+                    <div className="flex-1">
                         <h3 className="text-red-800 font-bold text-sm">Cảnh báo: Có khiếu nại đang mở</h3>
                         <p className="text-red-700 text-sm mt-1">Sự kiện này đang có {data.openDisputes.length} khiếu nại chưa được giải quyết. Không thể giải ngân nếu còn khiếu nại đang mở.</p>
-                        <div className="mt-2 text-xs text-red-600 font-medium">
+                        <div className="mt-2 text-xs text-red-600 font-medium space-y-1">
                             {data.openDisputes.slice(0, 3).map(d => (
                                 <div key={d._id}>• {d.reason} (Người dùng: {d.userId?.email})</div>
                             ))}
                             {data.openDisputes.length > 3 && <div>• Và {data.openDisputes.length - 3} khiếu nại khác...</div>}
                         </div>
                     </div>
+                    <Link
+                        to="/admin/disputes"
+                        className="whitespace-nowrap px-4 py-2 bg-white border border-red-200 text-red-700 rounded-lg text-sm font-bold hover:bg-red-100 transition-colors shadow-sm"
+                    >
+                        Xử lý khiếu nại
+                    </Link>
                 </div>
             )}
 

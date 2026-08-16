@@ -1230,7 +1230,7 @@ export const createDispute = async (req, res) => {
 
         if (!reason) return res.status(400).json({ success: false, message: "Vui lòng nhập lý do khiếu nại." });
 
-        const ticket = await Ticket.findOne({ eventId, userId: req.userId, status: "active" });
+        const ticket = await Ticket.findOne({ eventId, userId: req.userId, status: { $in: ["active", "checked_in"] } });
         if (!ticket) {
             return res.status(403).json({ success: false, message: "Bạn phải sở hữu vé hợp lệ của sự kiện này mới được khiếu nại." });
         }

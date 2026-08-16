@@ -25,6 +25,7 @@ import AuditLogsPage from "../pages/Admin/AuditLogs";
 import ArtistManagement from "../pages/Admin/ArtistManagement";
 import FinanceManagement from "../pages/Admin/FinanceManagement";
 import ReportManagement from "../pages/Admin/ReportManagement";
+import DisputeManagement from "../pages/Admin/DisputeManagement";
 import AdvertisementPackages from "../pages/Admin/AdvertisementPackages";
 import AdminVouchers from "../pages/Admin/AdminVouchers";
 import OrganizerLayout from "../components/layout/OrganizerLayout";
@@ -109,6 +110,7 @@ export default function AppRoutes() {
                     <Route path="vouchers" element={<AdminVouchers />} />
                     <Route path="finance" element={<FinanceManagement />} />
                     <Route path="reports" element={<ReportManagement />} />
+                    <Route path="disputes" element={<DisputeManagement />} />
                     <Route path="venues/:venueId/seatmap" element={<SeatmapDesigner />} />
                 </Route>
             </Route>

@@ -1,4 +1,4 @@
-const Button = ({ children, onClick, type = "button", disabled = false, className = "", variant = "primary", ...props }) => {
+const Button = ({ children, onClick, type = "button", disabled = false, isLoading = false, className = "", variant = "primary", ...props }) => {
 	const baseStyle = "w-full font-bold py-3 rounded-xl transition-colors mt-6 text-sm shadow-md flex items-center justify-center";
 	const variants = {
 		primary: "text-white bg-[#1F7A54] hover:bg-emerald-800 disabled:bg-gray-400",
@@ -10,10 +10,14 @@ const Button = ({ children, onClick, type = "button", disabled = false, classNam
 		<button
 			type={type}
 			onClick={onClick}
-			disabled={disabled}
+			disabled={disabled || isLoading}
 			className={`${baseStyle} ${variants[variant]} ${className}`}
 			{...props}>
-			{children}
+			{isLoading ? (
+				<div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+			) : (
+				children
+			)}
 		</button>
 	);
 };

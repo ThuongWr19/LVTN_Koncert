@@ -16,6 +16,7 @@ const ticketService = {
     getResaleTickets: (params) => axiosInstance.get("/tickets/resale/market", { params }),
     buyResaleTicket: (transferId, data) => axiosInstance.post(`/tickets/resale/${transferId}/buy`, data),
     checkinTicket: (data) => axiosInstance.post("/tickets/check-in", data),
+    createDispute: (eventId, reason) => axiosInstance.post(`/events/${eventId}/dispute`, { reason }),
 };
 
 export default ticketService;
