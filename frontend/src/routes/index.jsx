@@ -45,6 +45,7 @@ import EventGuestListPage from "../pages/Organizer/EventGuestListPage.jsx";
 import EventAttendeesPage from "../pages/Organizer/EventAttendeesPage.jsx";
 import EventDashboardPage from "../pages/Organizer/EventDashboardPage.jsx";
 import EventScannerPage from "../pages/Organizer/EventScannerPage.jsx";
+import EventScannerSettingsPage from "../pages/Organizer/EventScannerSettingsPage.jsx";
 import EventManagementLayout from "../pages/Organizer/EventManagementLayout.jsx";
 import EventAdvertisementPage from "../pages/Organizer/EventAdvertisementPage.jsx";
 import SearchPage from "../pages/Search/SearchPage.jsx";
@@ -128,6 +129,7 @@ export default function AppRoutes() {
                         <Route path="guest-list" element={<EventGuestListPage />} />
                         <Route path="attendees" element={<EventAttendeesPage />} />
                         <Route path="advertisement" element={<EventAdvertisementPage />} />
+                        <Route path="scanner-settings" element={<EventScannerSettingsPage />} />
                         <Route path="edit" element={<EventFormPage />} />
                     </Route>
                     <Route path="staff" element={<StaffPage />} />

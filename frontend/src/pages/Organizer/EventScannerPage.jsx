@@ -1,20 +1,24 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { useSelector } from "react-redux";
 import { Html5QrcodeScanner, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import ticketService from "../../services/ticketService";
 import eventService from "../../services/eventService";
+import organizerService from "../../services/organizerService";
 import { toast } from "react-hot-toast";
-import { ArrowLeft, CheckCircle2, XCircle, Users, LayoutDashboard, QrCode, Settings } from "lucide-react";
-import EventScannerSettings from "./EventScannerSettings";
+import { ArrowLeft, CheckCircle2, XCircle, Users, LayoutDashboard, QrCode } from "lucide-react";
 
 export default function EventScannerPage() {
     const { id: eventId } = useParams();
     const navigate = useNavigate();
+    const { user } = useSelector((state) => state.auth);
+    const userId = user?._id || user?.userId;
+
     const [event, setEvent] = useState(null);
     const [gates, setGates] = useState([]);
     const [selectedGate, setSelectedGate] = useState("");
     const [isScanning, setIsScanning] = useState(false);
-    const [showSettings, setShowSettings] = useState(false);
+    const [userRole, setUserRole] = useState(null);
 
     const [manualCode, setManualCode] = useState("");
 
@@ -56,17 +60,44 @@ export default function EventScannerPage() {
 
     const fetchEventData = useCallback(async () => {
         try {
-            const res = await eventService.getEventById(eventId);
+            const [res, membersRes] = await Promise.all([
+                eventService.getEventById(eventId),
+                organizerService.getOrgMembers().catch(() => ({ data: { success: false } }))
+            ]);
+
             if (res.data.success) {
-                const eventData = res.data.data.event;
+                const eventData = res.data.data.event || res.data.data;
                 setEvent(eventData);
-                setGates(eventData.gates && eventData.gates.length > 0 ? eventData.gates : ["Cổng Chính"]);
+
+                let role = "staff";
+                if (membersRes.data && membersRes.data.success) {
+                    const members = membersRes.data.data.members || [];
+                    const currentMember = members.find(m => m.userId === userId || m._id === userId);
+                    if (currentMember) {
+                        role = currentMember.role;
+                    }
+                }
+                setUserRole(role);
+
+                let availableGates = eventData.gates && eventData.gates.length > 0 ? eventData.gates : ["Cổng Chính"];
+
+                if (role === "staff") {
+                    const userAssignments = eventData.assignedStaff?.filter(a => a.staffId === userId) || [];
+                    if (eventData.assignedStaff && eventData.assignedStaff.length > 0) {
+                        availableGates = userAssignments.map(a => a.gate);
+                    }
+                }
+
+                setGates(availableGates);
+                if (availableGates.length === 1) {
+                    setSelectedGate(availableGates[0]);
+                }
             }
         } catch (error) {
             console.log(error);
             toast.error("Không thể tải thông tin sự kiện");
         }
-    }, [eventId]);
+    }, [eventId, userId]);
 
     useEffect(() => {
         fetchEventData();
@@ -197,11 +228,6 @@ export default function EventScannerPage() {
         setManualCode("");
     };
 
-    const handleSettingsSaved = (newSettings) => {
-        setGates(newSettings.gates);
-        setShowSettings(false);
-    };
-
     if (!event) {
         return <div className="flex h-screen items-center justify-center">Đang tải...</div>;
     }
@@ -209,20 +235,6 @@ export default function EventScannerPage() {
     if (!isScanning) {
         return (
             <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-4 relative">
-                {showSettings && (
-                    <EventScannerSettings 
-                        event={event} 
-                        onClose={() => setShowSettings(false)} 
-                        onSaved={handleSettingsSaved} 
-                    />
-                )}
-                
-                <button 
-                    onClick={() => setShowSettings(true)}
-                    className="absolute top-4 right-4 flex items-center gap-2 bg-white px-4 py-2 rounded-full shadow-sm text-gray-600 hover:text-gray-900 border border-gray-200 transition-colors"
-                >
-                    <Settings className="w-5 h-5" /> Cài đặt Soát vé
-                </button>
 
                 <div className="bg-white p-6 md:p-8 rounded-2xl shadow-xl w-full max-w-md text-center">
                     <div className="mb-6 flex justify-center">
@@ -235,21 +247,29 @@ export default function EventScannerPage() {
 
                     <div className="text-left mb-6">
                         <label className="block text-sm font-medium text-gray-700 mb-2">Chọn cổng soát vé của bạn</label>
-                        <select
-                            value={selectedGate}
-                            onChange={(e) => setSelectedGate(e.target.value)}
-                            className="w-full border-gray-300 rounded-lg shadow-sm focus:border-[#2EB87E] focus:ring-[#2EB87E] text-gray-900 p-3"
-                        >
-                            <option value="">-- Chọn Cổng --</option>
-                            {gates.map((g, idx) => (
-                                <option key={idx} value={g}>{g}</option>
-                            ))}
-                        </select>
+                        {gates.length === 0 ? (
+                            <div className="p-4 bg-red-50 text-red-600 rounded-lg text-sm border border-red-100 text-center">
+                                Bạn chưa được phân công soát vé tại sự kiện này.
+                            </div>
+                        ) : (
+                            <select
+                                value={selectedGate}
+                                onChange={(e) => setSelectedGate(e.target.value)}
+                                disabled={gates.length === 1}
+                                className="w-full border-gray-300 rounded-lg shadow-sm focus:border-[#2EB87E] focus:ring-[#2EB87E] text-gray-900 p-3 disabled:bg-gray-100 disabled:text-gray-500"
+                            >
+                                <option value="" disabled>-- Chọn Cổng --</option>
+                                {gates.map((g, idx) => (
+                                    <option key={idx} value={g}>{g}</option>
+                                ))}
+                            </select>
+                        )}
                     </div>
 
                     <button
                         onClick={handleStartScan}
-                        className="w-full bg-[#2EB87E] hover:bg-[#259767] text-white font-bold py-3 px-4 rounded-xl transition-colors mb-4 shadow-lg shadow-[#2EB87E]/20"
+                        disabled={gates.length === 0}
+                        className="w-full bg-[#2EB87E] hover:bg-[#259767] text-white font-bold py-3 px-4 rounded-xl transition-colors mb-4 shadow-lg shadow-[#2EB87E]/20 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                         Bắt đầu Soát vé
                     </button>
