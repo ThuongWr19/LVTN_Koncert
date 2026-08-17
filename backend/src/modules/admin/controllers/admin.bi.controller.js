@@ -5,18 +5,14 @@ import { ReportSnapshot } from "../reportSnapshot.model.js";
 // [GET] /api/admin/bi/dashboard
 export const getBiDashboard = async (req, res) => {
     try {
-        // 1. Kiểm tra cache
         let stats = cacheService.get("bi_dashboard_stats");
         
         if (!stats) {
-            // 2. Nếu không có trong cache, lấy snapshot mới nhất từ DB
             stats = await ReportSnapshot.findOne({ type: "all_time" }).sort({ generatedAt: -1 }).lean();
             
-            // 3. Nếu DB cũng chưa có (vd: lần đầu chạy), tự động sinh mới
             if (!stats) {
                 stats = await biService.generateDashboardStats();
             } else {
-                // Đưa snapshot vào cache
                 cacheService.set("bi_dashboard_stats", stats, 900); // 15 mins
             }
         }
@@ -37,8 +33,6 @@ export const exportBiData = async (req, res) => {
             return res.status(404).json({ success: false, message: "Chưa có dữ liệu thống kê" });
         }
 
-        // Hiện tại xuất dưới dạng JSON, Frontend có thể dùng thư viện xlsx để tải về trực tiếp
-        // Nếu cần xuất Excel trực tiếp từ Backend, ta có thể cài 'exceljs'
         return res.status(200).json({ success: true, data: stats });
     } catch (error) {
         console.error("Lỗi export dữ liệu BI:", error);

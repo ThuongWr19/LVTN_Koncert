@@ -209,7 +209,7 @@ const HomePage = () => {
                     </div>
                 </section>
 
-                <section className="py-16 bg-[#F8FAFC]">
+                <section className="py-16">
                     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                         <SectionHeader
                             title="Sự kiện mới nhất"
@@ -228,7 +228,7 @@ const HomePage = () => {
                     </div>
                 </section>
 
-                <section className="py-16 bg-white">
+                <section className="py-16">
                     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                         <SectionHeader
                             title="Sắp diễn ra"
@@ -258,7 +258,7 @@ const HomePage = () => {
                     </div>
                 </section>
 
-                <section className="py-16 bg-linear-to-br from-emerald-50 to-teal-50">
+                <section className="py-16">
                     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                         <SectionHeader title="Cuối tuần này" subtitle="Lên kế hoạch xả stress cuối tuần hoàn hảo" />
                         {weekendEvents.length === 0 ? (
@@ -275,7 +275,7 @@ const HomePage = () => {
                     </div>
                 </section>
 
-                <section className="py-16 bg-white">
+                <section className="py-16 ">
                     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                         <SectionHeader
                             title="Trong tháng này"
@@ -296,14 +296,12 @@ const HomePage = () => {
                 </section>
 
                 {categories.length > 0 && (
-                    <section className="py-16 bg-gray-900 text-white">
+                    <section className="py-16">
                         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                             <div className="flex justify-between items-end mb-10">
                                 <div>
-                                    <h2 className="text-2xl font-black tracking-tight text-white">
-                                        Khám phá theo thể loại
-                                    </h2>
-                                    <p className="text-gray-400 mt-1.5 text-sm">
+                                    <h2 className="text-2xl font-black tracking-tight">Khám phá theo thể loại</h2>
+                                    <p className="text-gray-900 mt-1.5 text-sm">
                                         Tìm kiếm sự kiện phù hợp với sở thích của bạn
                                     </p>
                                 </div>
@@ -353,10 +351,10 @@ const HomePage = () => {
                                                         Từ {e.minPrice.toLocaleString()}đ
                                                     </span>
                                                 )}
- <img
+                                                <img
                                                     src={e.imageUrl || PLACEHOLDER}
                                                     alt={e.name}
- className="w-full h-full object-cover transition-transform duration-700 opacity-90 group-hover:opacity-100"
+                                                    className="w-full h-full object-cover transition-transform duration-700 opacity-90 group-hover:opacity-100"
                                                     onError={(e) => {
                                                         e.target.src = PLACEHOLDER;
                                                     }}
@@ -399,7 +397,7 @@ const HomePage = () => {
                                                 search: createSearchParams({ categoryId: selectedCatTab }).toString(),
                                             })
                                         }
-                                        className="inline-flex items-center gap-2 text-white font-bold hover:text-gray-300 transition-colors text-sm bg-white/10 px-6 py-3 rounded-full hover:bg-white/20"
+                                        className="inline-flex items-center gap-2 text-black font-bold hover:text-gray-900 transition-colors text-sm bg-white/10 px-6 py-3 rounded-full hover:bg-black/20"
                                     >
                                         Xem tất cả thể loại này <FiArrowRight className="w-4 h-4" />
                                     </button>
@@ -410,7 +408,7 @@ const HomePage = () => {
                 )}
 
                 {(artists.length > 0 || organizers.length > 0) && (
-                    <section className="py-16 bg-white">
+                    <section className="py-16 ">
                         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                             <SectionHeader
                                 title="Nghệ sĩ & Ban tổ chức nổi bật"
@@ -418,7 +416,6 @@ const HomePage = () => {
                                 onViewAll={() => navigate("/artists-organizers")}
                             />
                             <div className="relative group">
-                                {/* Navigation Arrows */}
                                 <button
                                     onClick={() => scrollSlider("left")}
                                     className="absolute left-0 top-[40%] -translate-y-1/2 -ml-4 z-10 w-10 h-10 bg-white rounded-full shadow-lg border border-gray-100 flex items-center justify-center text-gray-600 hover:text-[#1F7A54] opacity-0 group-hover:opacity-100 transition-all duration-300 disabled:opacity-0"
@@ -438,7 +435,6 @@ const HomePage = () => {
                                     className="flex overflow-x-auto gap-6 pb-6 pt-2 snap-x scroll-smooth scrollbar-hide px-4 -mx-4"
                                     style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
                                 >
-                                    {/* Artists */}
                                     {artists.slice(0, 10).map((artist) => (
                                         <Link
                                             key={`artist-${artist._id}`}
@@ -446,13 +442,13 @@ const HomePage = () => {
                                             className="flex flex-col items-center text-center group cursor-pointer shrink-0 snap-start w-32 sm:w-40"
                                         >
                                             <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden mb-4 border border-gray-100 shadow-sm group-hover:shadow-xl transition-all duration-300 group-hover:-translate-y-1 relative">
- <img
+                                                <img
                                                     src={
                                                         artist.imageUrl ||
                                                         `https://placehold.co/128x128/f3f4f6/111827?text=${encodeURIComponent(artist.name[0])}`
                                                     }
                                                     alt={artist.name}
- className="w-full h-full object-cover transition-transform duration-500"
+                                                    className="w-full h-full object-cover transition-transform duration-500"
                                                     onError={(e) => {
                                                         e.target.src = `https://placehold.co/128x128/f3f4f6/111827?text=${encodeURIComponent(artist.name[0])}`;
                                                     }}
@@ -467,7 +463,6 @@ const HomePage = () => {
                                         </Link>
                                     ))}
 
-                                    {/* Organizers */}
                                     {organizers.slice(0, 10).map((org) => (
                                         <Link
                                             key={`org-${org._id}`}
@@ -477,10 +472,10 @@ const HomePage = () => {
                                             <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden mb-4 border-2 border-white shadow-md group-hover:shadow-xl transition-all duration-300 group-hover:-translate-y-1 relative bg-gray-50 p-1">
                                                 <div className="w-full h-full rounded-full overflow-hidden flex items-center justify-center">
                                                     {org.logoUrl ? (
- <img
+                                                        <img
                                                             src={org.logoUrl}
                                                             alt={org.name}
- className="w-full h-full object-cover transition-transform duration-500"
+                                                            className="w-full h-full object-cover transition-transform duration-500"
                                                         />
                                                     ) : (
                                                         <Building2 className="w-10 h-10 text-gray-300" />
@@ -515,7 +510,7 @@ const HomePage = () => {
                 )}
 
                 {venues.length > 0 && (
-                    <section className="py-16 bg-[#F8FAFC]">
+                    <section className="py-16 ">
                         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                             <SectionHeader
                                 title="Địa điểm tổ chức"
@@ -536,10 +531,10 @@ const HomePage = () => {
                                         <div className="rounded-3xl overflow-hidden border border-gray-100 shadow-sm group-hover:shadow-xl transition-all duration-300 bg-white group-hover:-translate-y-1">
                                             <div className="h-44 overflow-hidden bg-gray-100 relative">
                                                 <div className="absolute inset-0 bg-black/10 group-hover:bg-transparent transition-colors z-10" />
- <img
+                                                <img
                                                     src={venue.imageUrl || VENUE_PLACEHOLDER}
                                                     alt={venue.name}
- className="w-full h-full object-cover transition-transform duration-700"
+                                                    className="w-full h-full object-cover transition-transform duration-700"
                                                     onError={(e) => {
                                                         e.target.src = VENUE_PLACEHOLDER;
                                                     }}
@@ -567,8 +562,6 @@ const HomePage = () => {
                         </div>
                     </section>
                 )}
-
-                <Newsletter />
             </main>
             <Footer />
         </div>

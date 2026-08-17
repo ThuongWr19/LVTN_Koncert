@@ -4,7 +4,7 @@ import { Event } from "../events/event.model.js";
 export const submitReport = async (req, res) => {
     try {
         const { eventId, reason, details } = req.body;
-        const reporterId = req.userId; // Fixed here
+        const reporterId = req.userId; 
 
         const event = await Event.findById(eventId);
         if (!event) {

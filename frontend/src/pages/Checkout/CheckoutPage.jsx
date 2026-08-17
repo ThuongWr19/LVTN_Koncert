@@ -95,7 +95,6 @@ const CheckoutPage = () => {
                     }
                 }
 
-                // Fetch wallet balance if not an existing order
                 if (!orderId) {
                     try {
                         const walletRes = await userServices.getWallet();

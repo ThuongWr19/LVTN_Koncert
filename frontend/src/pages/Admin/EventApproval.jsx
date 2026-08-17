@@ -56,7 +56,6 @@ const EventApprovalPage = () => {
 	} = useEventApproval(defaultTab);
 
 
-    // Bỏ tự filter và paginate ở client vì backend đã xử lý
     const startIndex = (page - 1) * 10;
     const paginatedEvents = filteredEvents;
 

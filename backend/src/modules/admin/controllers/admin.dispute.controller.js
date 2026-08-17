@@ -72,7 +72,6 @@ export const resolveDispute = async (req, res) => {
         let refundAmount = 0;
 
         if (isRefund) {
-            // Find completed orders for this user and event
             const orders = await Order.find({ userId: dispute.userId, eventId: dispute.eventId, status: "completed" }).session(session);
             
             for (const order of orders) {
@@ -122,7 +121,6 @@ export const resolveDispute = async (req, res) => {
                 }], { session });
             }
 
-            // Cancel tickets
             const tickets = await Ticket.find({ userId: dispute.userId, eventId: dispute.eventId, status: { $in: ["active", "checked_in"] } }).session(session);
             for (const ticket of tickets) {
                 ticket.status = "cancelled";
@@ -144,7 +142,6 @@ export const resolveDispute = async (req, res) => {
             reason: `Admin giải quyết khiếu nại. Có hoàn tiền: ${isRefund ? 'Có' : 'Không'}`,
         });
 
-        // Notifications
         let notifContent = `Khiếu nại của bạn về sự kiện "${event?.name}" đã được Admin giải quyết. Nội dung: ${resolution}.`;
         if (isRefund && refundAmount > 0) {
             notifContent += ` Hệ thống đã hoàn lại ${new Intl.NumberFormat("vi-VN").format(refundAmount)} VNĐ vào ví của bạn.`;
@@ -157,7 +154,6 @@ export const resolveDispute = async (req, res) => {
             type: "system"
         });
 
-        // Try to send email
         try {
             if (sendDisputeResolutionEmail) {
                 await sendDisputeResolutionEmail(user.email, user.full_name, event?.name, resolution, isRefund, refundAmount);

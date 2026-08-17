@@ -11,7 +11,6 @@ const DisputeManagement = () => {
     const [loading, setLoading] = useState(true);
     const [statusFilter, setStatusFilter] = useState("open");
 
-    // Modal state
     const [isResolveModalOpen, setIsResolveModalOpen] = useState(false);
     const [selectedDisputeId, setSelectedDisputeId] = useState(null);
     const [resolutionText, setResolutionText] = useState("");
@@ -71,7 +70,6 @@ const DisputeManagement = () => {
                 </div>
             </div>
 
-            {/* Filters */}
             <div className="flex gap-2 border-b border-gray-200">
                 {[
                     { id: "open", label: "Chờ xử lý" },

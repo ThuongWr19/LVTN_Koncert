@@ -8,7 +8,6 @@ import moment from 'moment';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Cấu hình font Roboto mặc định của pdfmake (hỗ trợ Tiếng Việt cơ bản)
 const fonts = {
     Roboto: {
         normal: path.join(__dirname, '../../node_modules/pdfmake/fonts/Roboto/Roboto-Regular.ttf'),
@@ -18,12 +17,8 @@ const fonts = {
     }
 };
 
-// Không dùng new PdfPrinter nữa, cấu hình font qua instance mặc định
 pdfMake.setFonts(fonts);
 
-/**
- * Khởi tạo Barcode định dạng Base64 PNG
- */
 const generateBarcodeBase64 = (text) => {
     try {
         const canvas = createCanvas(300, 100);
@@ -42,22 +37,15 @@ const generateBarcodeBase64 = (text) => {
     }
 };
 
-/**
- * Format tiền tệ VNĐ
- */
 const formatCurrency = (value) => {
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
 };
 
-/**
- * Service: Xuất file PDF Vé điện tử
- */
 export const generateTicketPdf = (ticket) => {
     return new Promise((resolve, reject) => {
         try {
             const barcodeImage = generateBarcodeBase64(ticket.ticketCode || "UNKNOWN");
             
-            // Xây dựng template PDF cho Vé
             const docDefinition = {
                 pageSize: 'A5',
                 pageOrientation: 'portrait',
@@ -129,8 +117,6 @@ export const generateTicketPdf = (ticket) => {
 
             const pdfDoc = printer.createPdfKitDocument(docDefinition);
             
-            // Collect chunks into a buffer to return, or we can just return the stream
-            // Trả về stream để controller tự pipe vào response
             resolve(pdfDoc);
         } catch (error) {
             reject(error);
@@ -138,20 +124,15 @@ export const generateTicketPdf = (ticket) => {
     });
 };
 
-/**
- * Service: Xuất file PDF Hóa đơn (Invoice)
- */
 export const generateInvoicePdf = (order) => {
     return new Promise((resolve, reject) => {
         try {
             const barcodeImage = generateBarcodeBase64(order.orderId || order._id.toString());
             
-            // Tính toán chi tiết
             const subTotal = order.totalAmount || 0;
             const discount = order.discountAmount || 0;
             const finalTotal = subTotal - discount;
 
-            // Xây dựng template PDF cho Hóa đơn
             const docDefinition = {
                 pageSize: 'A4',
                 pageOrientation: 'portrait',
@@ -206,7 +187,6 @@ export const generateInvoicePdf = (order) => {
                                     { text: 'SL', style: 'tableHeader', alignment: 'center' }, 
                                     { text: 'Thành tiền', style: 'tableHeader', alignment: 'right' }
                                 ],
-                                // Nếu có orderItems thì map ra, nếu không thì hiện tổng
                                 ...(order.orderItems && order.orderItems.length > 0 ? 
                                     order.orderItems.map(item => [
                                         item.ticketTypeId?.name || 'Vé sự kiện',

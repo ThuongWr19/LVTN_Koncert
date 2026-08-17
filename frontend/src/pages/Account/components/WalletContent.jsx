@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import toast from "react-hot-toast";
 import { io } from "socket.io-client";
 import { useSelector } from "react-redux";
@@ -33,8 +33,9 @@ const WalletContent = () => {
     const [showTopupModal, setShowTopupModal] = useState(false);
     const [topupData, setTopupData] = useState(null);
 
-	const fetchWalletData = async () => {
+	const fetchWalletData = useCallback(async () => {
 		try {
+			setLoading(true);
 			const res = await userServices.getWallet({
 				page,
 				limit: 10,
@@ -55,12 +56,11 @@ const WalletContent = () => {
 		} finally {
 			setLoading(false);
 		}
-	};
+	}, [page, filterType, filterStatus, searchQuery]);
 
 	useEffect(() => {
 		fetchWalletData();
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [page, filterType, filterStatus, searchQuery]);
+	}, [fetchWalletData]);
 
 	useEffect(() => {
 
@@ -102,8 +102,7 @@ const WalletContent = () => {
             walletSocket.off("new_notification");
             walletSocket.disconnect();
         };
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [user]);
+    }, [user, fetchWalletData]);
 
     const handleSaveBankInfo = async (e) => {
         e.preventDefault();
@@ -513,7 +512,6 @@ const WalletContent = () => {
                                         setShowTopupModal(false);
                                         setTopupData(null);
                                         setTopupAmount("");
-                                        // Tải lại dữ liệu để lỡ tiền vào r thì nó hiện
                                         fetchWalletData();
                                     }}
                                     className="w-full py-2 bg-blue-600 text-white font-semibold rounded-md hover:bg-blue-700"

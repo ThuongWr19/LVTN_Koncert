@@ -98,7 +98,6 @@ const FinanceManagement = () => {
                 setSelectedRequest(location.state.selectedWithdrawal);
                 setShowApproveModal(true);
             }
-            // Clear the state so it doesn't reopen on refresh
             window.history.replaceState({}, document.title);
         }
     }, [location.state]);
@@ -696,7 +695,6 @@ const FinanceManagement = () => {
                                 <p>Vui lòng chuyển khoản số tiền <strong>{formatCurrency(selectedRequest?.amount)}</strong> đến tài khoản của người dùng trước khi duyệt.</p>
                             </div>
                             
-                            {/* Thông tin ngân hàng & QR Code */}
                             <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
                                 <h4 className="font-semibold text-gray-800 mb-3 text-sm">Thông tin nhận tiền:</h4>
                                 <div className="flex flex-col md:flex-row gap-6 items-center">

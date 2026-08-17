@@ -55,7 +55,6 @@ const ReportManagement = () => {
                 </div>
             </div>
 
-            {/* Filters */}
             <div className="flex gap-2 border-b border-gray-200">
                 {[
                     { id: "pending", label: "Chờ xử lý" },

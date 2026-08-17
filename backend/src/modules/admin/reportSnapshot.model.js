@@ -10,11 +10,9 @@ const reportSnapshotSchema = new mongoose.Schema(
         startDate: { type: Date },
         endDate: { type: Date },
         
-        // Dữ liệu doanh thu
         totalRevenue: { type: Number, default: 0 },
         totalPlatformFee: { type: Number, default: 0 },
         
-        // Dữ liệu vé
         totalTicketsSold: { type: Number, default: 0 },
         ticketSalesByType: [
             {
@@ -24,7 +22,6 @@ const reportSnapshotSchema = new mongoose.Schema(
             }
         ],
         
-        // Dữ liệu sự kiện
         revenueByEvent: [
             {
                 eventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event" },
@@ -34,16 +31,13 @@ const reportSnapshotSchema = new mongoose.Schema(
             }
         ],
 
-        // Dữ liệu người dùng
         newUsersCount: { type: Number, default: 0 },
         
-        // Bắt buộc
         generatedAt: { type: Date, default: Date.now },
     },
     { timestamps: true }
 );
 
-// Indexing for faster query by type and date
 reportSnapshotSchema.index({ type: 1, startDate: -1 });
 
 export const ReportSnapshot = mongoose.model("ReportSnapshot", reportSnapshotSchema);

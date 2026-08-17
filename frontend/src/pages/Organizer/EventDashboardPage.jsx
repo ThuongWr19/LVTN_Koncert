@@ -105,7 +105,6 @@ export default function EventDashboardPage() {
             }
         ];
         
-        // We use recentOrders[0].eventId.name if available, otherwise just ID
         const eventName = stats.recentOrders?.[0]?.eventId?.name || id;
         exportMultipleSheetsToExcel(sheetsData, `BaoCao_SuKien_${eventName.replace(/\s+/g, '_')}`);
         toast.success("Xuất file Excel thành công", { id: "export" });

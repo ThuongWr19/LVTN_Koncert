@@ -1,4 +1,5 @@
 import { Globe, Share2, Users } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 const Footer = () => {
   return (
@@ -28,9 +29,9 @@ const Footer = () => {
         <div className="col-span-1">
           <h3 className="text-sm font-bold text-white mb-6 uppercase tracking-wider">Khám phá</h3>
           <ul className="space-y-4 text-sm text-gray-400">
-            <li><a href="#" className="hover:text-white transition-colors">Tất cả sự kiện</a></li>
-            <li><a href="#" className="hover:text-white transition-colors">Địa điểm phổ biến</a></li>
-            <li><a href="#" className="hover:text-white transition-colors">Nghệ sĩ xu hướng</a></li>
+            <li><Link to="/search" className="hover:text-white transition-colors">Tất cả sự kiện</Link></li>
+            <li><Link to="/resale" className="hover:text-white transition-colors">Sàn giao dịch vé</Link></li>
+            <li><Link to="/artists-organizers" className="hover:text-white transition-colors">Nghệ sĩ & Tổ chức</Link></li>
           </ul>
         </div>
 
@@ -38,9 +39,9 @@ const Footer = () => {
         <div className="col-span-1">
           <h3 className="text-sm font-bold text-white mb-6 uppercase tracking-wider">Đối tác</h3>
           <ul className="space-y-4 text-sm text-gray-400">
-            <li><a href="#" className="hover:text-white transition-colors">Tổ chức sự kiện</a></li>
-            <li><a href="#" className="hover:text-white transition-colors">Giải pháp doanh nghiệp</a></li>
-            <li><a href="#" className="hover:text-white transition-colors">Đại lý phân phối</a></li>
+            <li><Link to="/become" className="hover:text-white transition-colors">Trở thành Ban tổ chức</Link></li>
+            <li><Link to="/organizer" className="hover:text-white transition-colors">Quản lý sự kiện</Link></li>
+            <li><Link to="/about-us" className="hover:text-white transition-colors">Về chúng tôi</Link></li>
           </ul>
         </div>
 
@@ -48,9 +49,9 @@ const Footer = () => {
         <div className="col-span-1">
           <h3 className="text-sm font-bold text-white mb-6 uppercase tracking-wider">Hỗ trợ</h3>
           <ul className="space-y-4 text-sm text-gray-400">
-            <li><a href="#" className="hover:text-white transition-colors">Trung tâm trợ giúp</a></li>
-            <li><a href="#" className="hover:text-white transition-colors">Điều khoản sử dụng</a></li>
-            <li><a href="#" className="hover:text-white transition-colors">Chính sách bảo mật</a></li>
+            <li><Link to="/help-center" className="hover:text-white transition-colors">Trung tâm trợ giúp</Link></li>
+            <li><Link to="/terms-of-service" className="hover:text-white transition-colors">Điều khoản sử dụng</Link></li>
+            <li><Link to="/privacy-policy" className="hover:text-white transition-colors">Chính sách bảo mật</Link></li>
           </ul>
         </div>
 

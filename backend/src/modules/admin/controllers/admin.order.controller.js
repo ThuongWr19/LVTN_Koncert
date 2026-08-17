@@ -67,8 +67,6 @@ export const cancelOrderGlobal = async (req, res) => {
                 return res.status(200).json({ success: true, message: "Hủy đơn hàng thành công" });
             }
 
-            // We can just proxy to the existing cancelAndRefundOrder from admin.event.controller.js
-            // But cancelAndRefundOrder expects req.params.eventId and req.params.orderId
             req.params.eventId = order.eventId.toString();
             req.params.orderId = order._id.toString();
             
@@ -77,7 +75,6 @@ export const cancelOrderGlobal = async (req, res) => {
             const order = await AdvertisementOrder.findById(id);
             if (!order) return res.status(404).json({ success: false, message: "Không tìm thấy đơn quảng cáo" });
             
-            // If Paid, maybe we cannot cancel easily without refund. Let's just allow cancelling pending orders for now
             if (order.status !== "pending") {
                 return res.status(400).json({ success: false, message: `Chỉ có thể hủy đơn quảng cáo ở trạng thái chờ thanh toán.` });
             }
@@ -106,7 +103,6 @@ export const getOrderById = async (req, res) => {
 
             if (!order) return res.status(404).json({ success: false, message: "Không tìm thấy đơn hàng" });
 
-            // Fetch order items if it's a ticket order
             const OrderItem = mongoose.model("OrderItem");
             const orderItems = await OrderItem.find({ orderId: id }).populate("ticketTypeId", "name price").lean();
             

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Search, Lock, Unlock, X, Eye, UsersRound, ChevronLeft, ChevronRight, Banknote } from "lucide-react";
 import { adminService } from "../../services/adminService";
 import { formatCurrency, formatDate } from "../../utils/formatters";
@@ -255,7 +255,7 @@ const UserManagementPage = () => {
         }
     };
 
-    const fetchTabContent = async (tab, page = 1) => {
+    const fetchTabContent = useCallback(async (tab, page = 1) => {
         if (!selectedUser) return;
         setLoadingTabContent(true);
         try {
@@ -281,14 +281,13 @@ const UserManagementPage = () => {
         } finally {
             setLoadingTabContent(false);
         }
-    };
+    }, [selectedUser, tabPagination.limit]);
 
     useEffect(() => {
         if (detailModalOpen && (detailTab === "tickets" || detailTab === "transactions")) {
             fetchTabContent(detailTab, tabPagination.page);
         }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [detailTab, tabPagination.page, detailModalOpen]);
+    }, [detailTab, tabPagination.page, detailModalOpen, fetchTabContent]);
 
     const handleTabChange = (tab) => {
         setDetailTab(tab);

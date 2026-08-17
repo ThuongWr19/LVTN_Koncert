@@ -278,7 +278,6 @@ const SeatingChartPage = () => {
             y: pointer.y - mousePointTo.y * clampedScale 
         };
         
-        // Cập nhật node trực tiếp để zoom mượt tức thì mà không cần đợi React render
         stage.scale({ x: clampedScale, y: clampedScale });
         stage.position(newPos);
         stage.batchDraw();
@@ -540,8 +539,6 @@ const SeatingChartPage = () => {
                         stroke = "#000000";
                         textColor = "#000000";
                     }
-
-                    // Hover is handled directly in onMouseEnter/onMouseLeave to avoid React re-renders
 
                     elements.push(
                         <Group
@@ -988,7 +985,6 @@ const SeatingChartPage = () => {
                     </Button>
                 </div>
             </div>
-            {/* Guide Modal */}
             <Modal
                 isOpen={isGuideModalOpen}
                 onClose={() => setIsGuideModalOpen(false)}

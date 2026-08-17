@@ -115,7 +115,7 @@ const AccountPage = () => {
         }
     };
     return (
-        <div className="w-screen lg:w-6xl lg:mx-auto">
+        <div className="w-screen lg:w-7xl lg:mx-auto">
             <div className="flex flex-col lg:flex-row">
                 <Sidebar activeTabId={activeTabId} onTabChange={handleTabChange} />
 

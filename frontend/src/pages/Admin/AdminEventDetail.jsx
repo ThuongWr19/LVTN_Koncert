@@ -1,11 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import { 
-    ArrowLeft, 
-    DollarSign, 
-    Ticket, 
-    AlertTriangle, 
-    CheckCircle2, 
+import {
+    ArrowLeft,
+    DollarSign,
+    Ticket,
+    AlertTriangle,
+    CheckCircle2,
     XCircle,
     Lock,
     Unlock,
@@ -16,20 +16,20 @@ import {
     Users,
     Search,
     Eye,
-    Copy
+    Copy,
 } from "lucide-react";
 import DOMPurify from "dompurify";
-import { 
-    AreaChart, 
-    Area, 
-    XAxis, 
-    YAxis, 
-    CartesianGrid, 
-    Tooltip, 
+import {
+    AreaChart,
+    Area,
+    XAxis,
+    YAxis,
+    CartesianGrid,
+    Tooltip,
     ResponsiveContainer,
     BarChart,
     Bar,
-    Cell
+    Cell,
 } from "recharts";
 import toast from "react-hot-toast";
 import { adminService } from "../../services/adminService";
@@ -42,19 +42,17 @@ export default function AdminEventDetailPage() {
     const [data, setData] = useState(null);
     const [forceCancelModalOpen, setForceCancelModalOpen] = useState(false);
     const [forceCancelReason, setForceCancelReason] = useState("");
-    
+
     const [suspendModalOpen, setSuspendModalOpen] = useState(false);
     const [suspendReason, setSuspendReason] = useState("");
-    
+
     const [cancellationModalOpen, setCancellationModalOpen] = useState(false);
     const [cancellationRequestInfo, setCancellationRequestInfo] = useState(null);
 
     const [actionLoading, setActionLoading] = useState(false);
-    
-    // Tab state (overview | orders)
+
     const [activeTab, setActiveTab] = useState("overview");
 
-    // Orders state
     const [orders, setOrders] = useState([]);
     const [totalOrders, setTotalOrders] = useState(0);
     const [ordersLoading, setOrdersLoading] = useState(false);
@@ -62,13 +60,12 @@ export default function AdminEventDetailPage() {
     const [orderTotalPages, setOrderTotalPages] = useState(1);
     const [orderSearch, setOrderSearch] = useState("");
     const [orderStatusFilter, setOrderStatusFilter] = useState("all");
-    
-    // Cancel Order state
+
     const [cancelOrderModalOpen, setCancelOrderModalOpen] = useState(false);
     const [orderToCancel, setOrderToCancel] = useState(null);
     const [cancelOrderReason, setCancelOrderReason] = useState("");
 
-    const fetchDetails = async () => {
+    const fetchDetails = useCallback(async () => {
         try {
             setLoading(true);
             const res = await adminService.getEventDetails(id);
@@ -80,9 +77,9 @@ export default function AdminEventDetailPage() {
         } finally {
             setLoading(false);
         }
-    };
-    
-    const fetchCancellationRequest = async () => {
+    }, [id]);
+
+    const fetchCancellationRequest = useCallback(async () => {
         try {
             const res = await adminService.getCancellationRequest(id);
             if (res.success) {
@@ -91,22 +88,27 @@ export default function AdminEventDetailPage() {
         } catch (error) {
             toast.error(error.response?.data?.message || "Lỗi tải thông tin yêu cầu hủy");
         }
-    };
+    }, [id]);
 
     useEffect(() => {
         fetchDetails();
-    }, [id]);
+    }, [fetchDetails]);
 
     useEffect(() => {
         if (data?.event?.status === "pending_cancellation") {
             fetchCancellationRequest();
         }
-    }, [data?.event?.status]);
+    }, [data?.event?.status, fetchCancellationRequest]);
 
-    const fetchOrders = async () => {
+    const fetchOrders = useCallback(async () => {
         try {
             setOrdersLoading(true);
-            const res = await adminService.getEventOrders(id, { page: orderPage, limit: 10, search: orderSearch, status: orderStatusFilter });
+            const res = await adminService.getEventOrders(id, {
+                page: orderPage,
+                limit: 10,
+                search: orderSearch,
+                status: orderStatusFilter,
+            });
             if (res.success) {
                 setOrders(res.data.orders);
                 setOrderTotalPages(res.data.totalPages);
@@ -117,13 +119,13 @@ export default function AdminEventDetailPage() {
         } finally {
             setOrdersLoading(false);
         }
-    };
+    }, [id, orderPage, orderSearch, orderStatusFilter]);
 
     useEffect(() => {
         if (activeTab === "orders") {
             fetchOrders();
         }
-    }, [activeTab, orderPage, orderSearch, orderStatusFilter]);
+    }, [activeTab, fetchOrders]);
 
     const handleForceCancel = async () => {
         if (!forceCancelReason.trim()) {
@@ -136,7 +138,7 @@ export default function AdminEventDetailPage() {
             if (res.success) {
                 toast.success(res.message);
                 setForceCancelModalOpen(false);
-                fetchDetails(); // Reload
+                fetchDetails(); 
             }
         } catch (error) {
             toast.error(error.response?.data?.message || "Lỗi khi hủy sự kiện");
@@ -149,7 +151,7 @@ export default function AdminEventDetailPage() {
         try {
             setActionLoading(true);
             const reason = approved ? "" : prompt("Nhập lý do từ chối:");
-            if (!approved && reason === null) return; // User cancelled prompt
+            if (!approved && reason === null) return; 
 
             const res = await adminService.approveEvent(id, approved, reason || "");
             if (res.success) {
@@ -209,7 +211,7 @@ export default function AdminEventDetailPage() {
             } else {
                 res = await adminService.approveEventCancellation(id);
             }
-            
+
             if (res.success) {
                 toast.success(res.message);
                 setCancellationModalOpen(false);
@@ -231,7 +233,7 @@ export default function AdminEventDetailPage() {
             setCancelOrderModalOpen(false);
             setCancelOrderReason("");
             setOrderToCancel(null);
-            fetchOrders(); // Refresh table
+            fetchOrders(); 
         } catch (error) {
             toast.error(error.response?.data?.message || "Lỗi khi hủy đơn hàng");
         } finally {
@@ -274,19 +276,20 @@ export default function AdminEventDetailPage() {
 
     return (
         <div className="p-6 max-w-7xl mx-auto space-y-6">
-            {/* Header */}
             <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
                 <div className="flex items-start gap-4 flex-1">
-                    <button 
+                    <button
                         onClick={() => navigate("/admin/events")}
-                        className="p-2 hover:bg-gray-100 rounded-full transition-colors mt-1 flex-shrink-0"
+                        className="p-2 hover:bg-gray-100 rounded-full transition-colors mt-1 shrink-0"
                     >
                         <ArrowLeft className="w-6 h-6 text-gray-600" />
                     </button>
                     <div className="flex-1">
                         <div className="flex flex-wrap items-center gap-3">
                             <h1 className="text-2xl font-bold text-gray-900 leading-tight">{event.name}</h1>
-                            <span className={`px-3 py-1 rounded-full text-sm font-medium border whitespace-nowrap ${statusColors[event.status]}`}>
+                            <span
+                                className={`px-3 py-1 rounded-full text-sm font-medium border whitespace-nowrap ${statusColors[event.status]}`}
+                            >
                                 {statusLabels[event.status] || event.status}
                             </span>
                         </div>
@@ -295,10 +298,9 @@ export default function AdminEventDetailPage() {
                         </p>
                     </div>
                 </div>
-                
-                {/* Actions */}
-                <div className="flex flex-wrap items-center gap-3 flex-shrink-0 pt-1 md:pt-0">
-                    <a 
+
+                <div className="flex flex-wrap items-center gap-3 shrink-0 pt-1 md:pt-0">
+                    <a
                         href={`/events/${event._id}`}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -306,7 +308,7 @@ export default function AdminEventDetailPage() {
                     >
                         <ExternalLink className="w-4 h-4" /> Xem trên trang khách hàng
                     </a>
-                    
+
                     {event.status === "pending" && (
                         <>
                             <button
@@ -369,18 +371,24 @@ export default function AdminEventDetailPage() {
                 </div>
             </div>
 
-            {/* Disputes Warning */}
             {data.openDisputes?.length > 0 && (
                 <div className="bg-red-50 border border-red-200 rounded-2xl p-4 flex flex-col md:flex-row items-start md:items-center gap-4 shadow-sm">
-                    <AlertTriangle className="w-6 h-6 text-red-600 flex-shrink-0" />
+                    <AlertTriangle className="w-6 h-6 text-red-600 shrink-0" />
                     <div className="flex-1">
                         <h3 className="text-red-800 font-bold text-sm">Cảnh báo: Có khiếu nại đang mở</h3>
-                        <p className="text-red-700 text-sm mt-1">Sự kiện này đang có {data.openDisputes.length} khiếu nại chưa được giải quyết. Không thể giải ngân nếu còn khiếu nại đang mở.</p>
+                        <p className="text-red-700 text-sm mt-1">
+                            Sự kiện này đang có {data.openDisputes.length} khiếu nại chưa được giải quyết. Không thể
+                            giải ngân nếu còn khiếu nại đang mở.
+                        </p>
                         <div className="mt-2 text-xs text-red-600 font-medium space-y-1">
-                            {data.openDisputes.slice(0, 3).map(d => (
-                                <div key={d._id}>• {d.reason} (Người dùng: {d.userId?.email})</div>
+                            {data.openDisputes.slice(0, 3).map((d) => (
+                                <div key={d._id}>
+                                    • {d.reason} (Người dùng: {d.userId?.email})
+                                </div>
                             ))}
-                            {data.openDisputes.length > 3 && <div>• Và {data.openDisputes.length - 3} khiếu nại khác...</div>}
+                            {data.openDisputes.length > 3 && (
+                                <div>• Và {data.openDisputes.length - 3} khiếu nại khác...</div>
+                            )}
                         </div>
                     </div>
                     <Link
@@ -392,7 +400,6 @@ export default function AdminEventDetailPage() {
                 </div>
             )}
 
-            {/* Metrics Cards */}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                 <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
                     <p className="text-sm text-gray-500 font-medium">Doanh thu gộp</p>
@@ -400,7 +407,9 @@ export default function AdminEventDetailPage() {
                 </div>
                 <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
                     <p className="text-sm text-gray-500 font-medium">Phí nền tảng thu được</p>
-                    <h3 className="text-2xl font-bold text-primary-600 mt-2">{formatCurrency(metrics.adminNetRevenue)}</h3>
+                    <h3 className="text-2xl font-bold text-primary-600 mt-2">
+                        {formatCurrency(metrics.adminNetRevenue)}
+                    </h3>
                 </div>
                 <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
                     <p className="text-sm text-gray-500 font-medium">Thực nhận BTC</p>
@@ -408,11 +417,13 @@ export default function AdminEventDetailPage() {
                 </div>
                 <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
                     <p className="text-sm text-gray-500 font-medium">Vé đã bán</p>
-                    <h3 className="text-2xl font-bold text-gray-900 mt-2">{metrics.totalTicketsSold} <span className="text-sm text-gray-400 font-normal">/ {metrics.totalTicketsIssued}</span></h3>
+                    <h3 className="text-2xl font-bold text-gray-900 mt-2">
+                        {metrics.totalTicketsSold}{" "}
+                        <span className="text-sm text-gray-400 font-normal">/ {metrics.totalTicketsIssued}</span>
+                    </h3>
                 </div>
             </div>
 
-            {/* Tabs */}
             <div className="flex border-b border-gray-200">
                 <button
                     onClick={() => setActiveTab("overview")}
@@ -436,27 +447,50 @@ export default function AdminEventDetailPage() {
 
             {activeTab === "overview" && (
                 <>
-                    {/* Charts & Details */}
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                         <div className="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
                             <h3 className="text-lg font-bold text-gray-900 mb-6">Tốc độ bán vé (30 ngày qua)</h3>
-                            <div className="h-[300px]">
+                            <div className="h-75">
                                 <ResponsiveContainer width="100%" height="100%">
                                     <AreaChart data={salesVelocity}>
                                         <defs>
                                             <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
-                                                <stop offset="5%" stopColor="#14b8a6" stopOpacity={0.8}/>
-                                                <stop offset="95%" stopColor="#14b8a6" stopOpacity={0}/>
+                                                <stop offset="5%" stopColor="#14b8a6" stopOpacity={0.8} />
+                                                <stop offset="95%" stopColor="#14b8a6" stopOpacity={0} />
                                             </linearGradient>
                                         </defs>
                                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f3f4f6" />
-                                        <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{fill: '#6b7280', fontSize: 12}} dy={10} />
-                                        <YAxis axisLine={false} tickLine={false} tick={{fill: '#6b7280', fontSize: 12}} tickFormatter={(value) => value.toLocaleString('vi-VN')} width={80} />
-                                        <Tooltip 
-                                            formatter={(value) => formatCurrency(value)}
-                                            contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                                        <XAxis
+                                            dataKey="date"
+                                            axisLine={false}
+                                            tickLine={false}
+                                            tick={{ fill: "#6b7280", fontSize: 12 }}
+                                            dy={10}
                                         />
-                                        <Area type="monotone" dataKey="revenue" name="Doanh thu" stroke="#14b8a6" strokeWidth={2} fillOpacity={1} fill="url(#colorRevenue)" />
+                                        <YAxis
+                                            axisLine={false}
+                                            tickLine={false}
+                                            tick={{ fill: "#6b7280", fontSize: 12 }}
+                                            tickFormatter={(value) => value.toLocaleString("vi-VN")}
+                                            width={80}
+                                        />
+                                        <Tooltip
+                                            formatter={(value) => formatCurrency(value)}
+                                            contentStyle={{
+                                                borderRadius: "12px",
+                                                border: "none",
+                                                boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)",
+                                            }}
+                                        />
+                                        <Area
+                                            type="monotone"
+                                            dataKey="revenue"
+                                            name="Doanh thu"
+                                            stroke="#14b8a6"
+                                            strokeWidth={2}
+                                            fillOpacity={1}
+                                            fill="url(#colorRevenue)"
+                                        />
                                     </AreaChart>
                                 </ResponsiveContainer>
                             </div>
@@ -464,16 +498,34 @@ export default function AdminEventDetailPage() {
 
                         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
                             <h3 className="text-lg font-bold text-gray-900 mb-6">Phân bổ hạng vé</h3>
-                            <div className="h-[300px]">
+                            <div className="h-75">
                                 <ResponsiveContainer width="100%" height="100%">
-                                    <BarChart data={ticketClassDistribution} layout="vertical" margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
+                                    <BarChart
+                                        data={ticketClassDistribution}
+                                        layout="vertical"
+                                        margin={{ top: 0, right: 0, left: 0, bottom: 0 }}
+                                    >
                                         <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f3f4f6" />
                                         <XAxis type="number" hide />
-                                        <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} width={80} tick={{fill: '#4b5563', fontSize: 12}} />
+                                        <YAxis
+                                            dataKey="name"
+                                            type="category"
+                                            axisLine={false}
+                                            tickLine={false}
+                                            width={80}
+                                            tick={{ fill: "#4b5563", fontSize: 12 }}
+                                        />
                                         <Tooltip
-                                            cursor={{fill: '#f3f4f6'}}
-                                            formatter={(value, name, props) => [`${value} / ${props.payload.totalQuantity} vé`, 'Đã bán']}
-                                            contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                                            cursor={{ fill: "#f3f4f6" }}
+                                            formatter={(value, name, props) => [
+                                                `${value} / ${props.payload.totalQuantity} vé`,
+                                                "Đã bán",
+                                            ]}
+                                            contentStyle={{
+                                                borderRadius: "12px",
+                                                border: "none",
+                                                boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)",
+                                            }}
                                         />
                                         <Bar dataKey="sold" radius={[0, 4, 4, 0]} barSize={20}>
                                             {ticketClassDistribution.map((entry, index) => (
@@ -486,7 +538,6 @@ export default function AdminEventDetailPage() {
                         </div>
                     </div>
 
-                    {/* Info Section */}
                     <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
                         <h3 className="text-lg font-bold text-gray-900 mb-4">Thông tin chung</h3>
                         <div className="flex items-center gap-4 mb-6">
@@ -513,7 +564,9 @@ export default function AdminEventDetailPage() {
                             </div>
                             <div className="p-4 bg-gray-50 rounded-xl border border-gray-100">
                                 <span className="text-gray-500 block mb-1">Địa điểm:</span>
-                                <span className="font-medium text-gray-900">{event.location?.name || event.venueId?.name || "Chưa cập nhật"}</span>
+                                <span className="font-medium text-gray-900">
+                                    {event.location?.name || event.venueId?.name || "Chưa cập nhật"}
+                                </span>
                             </div>
                         </div>
                     </div>
@@ -524,24 +577,41 @@ export default function AdminEventDetailPage() {
                 <div className="space-y-6">
                     <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
                         <h3 className="text-lg font-bold text-gray-900 mb-4">Banner sự kiện</h3>
-                        <img src={event.imageUrl} alt={event.name} className="w-full max-h-96 object-cover rounded-xl" />
-                    </div>
-                    
-                    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-                        <h3 className="text-lg font-bold text-gray-900 mb-4">Mô tả sự kiện</h3>
-                        <div 
-                            className="prose max-w-none text-gray-700 text-sm"
-                            dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(event.description || "Không có mô tả") }}
+                        <img
+                            src={event.imageUrl}
+                            alt={event.name}
+                            className="w-full max-h-96 object-cover rounded-xl"
                         />
                     </div>
 
                     <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-                        <h3 className="text-lg font-bold text-gray-900 mb-4">Nghệ sĩ tham gia ({data.artists?.length || 0})</h3>
+                        <h3 className="text-lg font-bold text-gray-900 mb-4">Mô tả sự kiện</h3>
+                        <div>
+                            <div
+                                className="prose max-w-none text-gray-700 text-sm event-description"
+                                dangerouslySetInnerHTML={{
+                                    __html: DOMPurify.sanitize((event.description || "Không có mô tả").replace(/&nbsp;/g, ' ')),
+                                }}
+                            />
+                        </div>
+                    </div>
+
+                    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                        <h3 className="text-lg font-bold text-gray-900 mb-4">
+                            Nghệ sĩ tham gia ({data.artists?.length || 0})
+                        </h3>
                         {data.artists?.length > 0 ? (
                             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                                {data.artists.map(artist => (
-                                    <div key={artist._id} className="flex flex-col items-center p-4 border border-gray-100 rounded-xl bg-gray-50 text-center">
-                                        <img src={artist.avatar} alt={artist.name} className="w-16 h-16 rounded-full object-cover mb-3" />
+                                {data.artists.map((artist) => (
+                                    <div
+                                        key={artist._id}
+                                        className="flex flex-col items-center p-4 border border-gray-100 rounded-xl bg-gray-50 text-center"
+                                    >
+                                        <img
+                                            src={artist.avatar}
+                                            alt={artist.name}
+                                            className="w-16 h-16 rounded-full object-cover mb-3"
+                                        />
                                         <h4 className="font-medium text-gray-900 text-sm">{artist.name}</h4>
                                     </div>
                                 ))}
@@ -558,7 +628,7 @@ export default function AdminEventDetailPage() {
                     <div className="flex flex-col md:flex-row items-center justify-between gap-4 mb-6">
                         <h3 className="text-lg font-bold text-gray-900">Tra cứu đơn hàng</h3>
                         <div className="flex items-center gap-3 w-full md:w-auto">
-                            <select 
+                            <select
                                 className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-primary-600 bg-white"
                                 value={orderStatusFilter}
                                 onChange={(e) => {
@@ -573,7 +643,7 @@ export default function AdminEventDetailPage() {
                                 <option value="failed">Thất bại</option>
                                 <option value="cancelled">Đã hủy</option>
                             </select>
-                            
+
                             <div className="relative flex-1 md:w-72">
                                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                                     <Search className="text-gray-400 w-4 h-4" />
@@ -591,14 +661,17 @@ export default function AdminEventDetailPage() {
                             </div>
                         </div>
                     </div>
-                    
+
                     {ordersLoading ? (
-                        <div className="py-8 text-center text-gray-500"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600 mx-auto"></div></div>
+                        <div className="py-8 text-center text-gray-500">
+                            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600 mx-auto"></div>
+                        </div>
                     ) : orders.length > 0 ? (
                         <>
                             <div className="flex items-center justify-between mb-4">
                                 <p className="text-sm text-gray-500">
-                                    Hiển thị {orders.length} trong tổng số <span className="font-medium text-gray-900">{totalOrders}</span> đơn hàng
+                                    Hiển thị {orders.length} trong tổng số{" "}
+                                    <span className="font-medium text-gray-900">{totalOrders}</span> đơn hàng
                                 </p>
                             </div>
                             <div className="overflow-x-auto">
@@ -606,24 +679,31 @@ export default function AdminEventDetailPage() {
                                     <thead>
                                         <tr className="border-b border-gray-200 bg-gray-50">
                                             <th className="py-3 px-4 font-medium text-sm text-gray-500">Mã đơn hàng</th>
-                                            <th className="py-3 px-4 font-medium text-sm text-gray-500">Nội dung chuyển khoản</th>
+                                            <th className="py-3 px-4 font-medium text-sm text-gray-500">
+                                                Nội dung chuyển khoản
+                                            </th>
                                             <th className="py-3 px-4 font-medium text-sm text-gray-500">Người mua</th>
                                             <th className="py-3 px-4 font-medium text-sm text-gray-500">Số lượng vé</th>
                                             <th className="py-3 px-4 font-medium text-sm text-gray-500">Tổng tiền</th>
                                             <th className="py-3 px-4 font-medium text-sm text-gray-500">Trạng thái</th>
                                             <th className="py-3 px-4 font-medium text-sm text-gray-500">Ngày đặt</th>
-                                            <th className="py-3 px-4 font-medium text-sm text-gray-500 text-right">Hành động</th>
+                                            <th className="py-3 px-4 font-medium text-sm text-gray-500 text-right">
+                                                Hành động
+                                            </th>
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {orders.map(order => (
-                                            <tr key={order._id} className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
+                                        {orders.map((order) => (
+                                            <tr
+                                                key={order._id}
+                                                className="border-b border-gray-100 hover:bg-gray-50 transition-colors"
+                                            >
                                                 <td className="py-3 px-4 text-sm">
                                                     <div className="flex items-center gap-2">
                                                         <span className="font-mono text-gray-600" title={order._id}>
                                                             {order._id.substring(0, 8)}...
                                                         </span>
-                                                        <button 
+                                                        <button
                                                             onClick={() => {
                                                                 navigator.clipboard.writeText(order._id);
                                                                 toast.success("Đã copy Mã đơn hàng");
@@ -635,31 +715,49 @@ export default function AdminEventDetailPage() {
                                                         </button>
                                                     </div>
                                                 </td>
-                                                <td className="py-3 px-4 font-medium text-gray-900 text-sm">{order.paymentCode}</td>
+                                                <td className="py-3 px-4 font-medium text-gray-900 text-sm">
+                                                    {order.paymentCode}
+                                                </td>
                                                 <td className="py-3 px-4 text-sm">
                                                     <div>{order.userId?.full_name}</div>
                                                     <div className="text-gray-500 text-xs">{order.userId?.email}</div>
                                                 </td>
                                                 <td className="py-3 px-4 text-sm">{order.ticketCount || 0}</td>
-                                                <td className="py-3 px-4 text-sm font-medium">{formatCurrency(order.grossAmount || order.finalAmount)}</td>
+                                                <td className="py-3 px-4 text-sm font-medium">
+                                                    {formatCurrency(order.grossAmount || order.finalAmount)}
+                                                </td>
                                                 <td className="py-3 px-4">
-                                                    <span className={`px-2.5 py-1 text-xs font-medium rounded-full 
-                                                        ${order.status === 'completed' ? 'bg-green-100 text-green-700' : 
-                                                          order.status === 'pending' ? 'bg-yellow-100 text-yellow-700' : 
-                                                          order.status === 'processing' ? 'bg-blue-100 text-blue-700' : 
-                                                          order.status === 'failed' ? 'bg-red-100 text-red-700' : 
-                                                          'bg-gray-100 text-gray-700'}`}>
-                                                        {order.status === 'completed' ? 'Thành công' : 
-                                                         order.status === 'pending' ? 'Chờ thanh toán' : 
-                                                         order.status === 'processing' ? 'Đang xử lý' : 
-                                                         order.status === 'failed' ? 'Thất bại' : 
-                                                         'Đã hủy'}
+                                                    <span
+                                                        className={`px-2.5 py-1 text-xs font-medium rounded-full 
+                                                        ${
+                                                            order.status === "completed"
+                                                                ? "bg-green-100 text-green-700"
+                                                                : order.status === "pending"
+                                                                  ? "bg-yellow-100 text-yellow-700"
+                                                                  : order.status === "processing"
+                                                                    ? "bg-blue-100 text-blue-700"
+                                                                    : order.status === "failed"
+                                                                      ? "bg-red-100 text-red-700"
+                                                                      : "bg-gray-100 text-gray-700"
+                                                        }`}
+                                                    >
+                                                        {order.status === "completed"
+                                                            ? "Thành công"
+                                                            : order.status === "pending"
+                                                              ? "Chờ thanh toán"
+                                                              : order.status === "processing"
+                                                                ? "Đang xử lý"
+                                                                : order.status === "failed"
+                                                                  ? "Thất bại"
+                                                                  : "Đã hủy"}
                                                     </span>
                                                 </td>
-                                                <td className="py-3 px-4 text-sm text-gray-500">{formatDate(order.createdAt)}</td>
+                                                <td className="py-3 px-4 text-sm text-gray-500">
+                                                    {formatDate(order.createdAt)}
+                                                </td>
                                                 <td className="py-3 px-4 text-right">
-                                                    {order.status === 'completed' && (
-                                                        <button 
+                                                    {order.status === "completed" && (
+                                                        <button
                                                             onClick={() => {
                                                                 setOrderToCancel(order);
                                                                 setCancelOrderModalOpen(true);
@@ -675,22 +773,23 @@ export default function AdminEventDetailPage() {
                                     </tbody>
                                 </table>
                             </div>
-                            
-                            {/* Pagination */}
+
                             {orderTotalPages > 1 && (
                                 <div className="flex items-center justify-between mt-6">
-                                    <span className="text-sm text-gray-500">Trang {orderPage} / {orderTotalPages}</span>
+                                    <span className="text-sm text-gray-500">
+                                        Trang {orderPage} / {orderTotalPages}
+                                    </span>
                                     <div className="flex gap-2">
-                                        <button 
+                                        <button
                                             disabled={orderPage === 1}
-                                            onClick={() => setOrderPage(p => p - 1)}
+                                            onClick={() => setOrderPage((p) => p - 1)}
                                             className="px-3 py-1 border border-gray-200 rounded-lg text-sm disabled:opacity-50 hover:bg-gray-50"
                                         >
                                             Trước
                                         </button>
-                                        <button 
+                                        <button
                                             disabled={orderPage === orderTotalPages}
-                                            onClick={() => setOrderPage(p => p + 1)}
+                                            onClick={() => setOrderPage((p) => p + 1)}
                                             className="px-3 py-1 border border-gray-200 rounded-lg text-sm disabled:opacity-50 hover:bg-gray-50"
                                         >
                                             Sau
@@ -705,7 +804,6 @@ export default function AdminEventDetailPage() {
                 </div>
             )}
 
-            {/* Force Cancel Modal */}
             {forceCancelModalOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
                     <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl">
@@ -715,9 +813,11 @@ export default function AdminEventDetailPage() {
                             </div>
                             <h3 className="text-xl font-bold">Hủy sự kiện khẩn cấp</h3>
                         </div>
-                        
+
                         <p className="text-gray-600 text-sm mb-4">
-                            Hành động này sẽ <strong>đóng băng sự kiện</strong> và bắt đầu tiến trình <strong>hoàn tiền vé tự động</strong> cho khách hàng. Vui lòng nhập lý do cụ thể để gửi cho Ban tổ chức. 
+                            Hành động này sẽ <strong>đóng băng sự kiện</strong> và bắt đầu tiến trình{" "}
+                            <strong>hoàn tiền vé tự động</strong> cho khách hàng. Vui lòng nhập lý do cụ thể để gửi cho
+                            Ban tổ chức.
                         </p>
 
                         <textarea
@@ -742,7 +842,9 @@ export default function AdminEventDetailPage() {
                                 disabled={actionLoading || !forceCancelReason.trim()}
                                 className="px-4 py-2 bg-red-600 text-white rounded-lg font-medium hover:bg-red-700 transition-colors disabled:opacity-50 flex items-center gap-2"
                             >
-                                {actionLoading ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div> : null}
+                                {actionLoading ? (
+                                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                                ) : null}
                                 Xác nhận Hủy
                             </button>
                         </div>
@@ -750,7 +852,6 @@ export default function AdminEventDetailPage() {
                 </div>
             )}
 
-            {/* Suspend Modal */}
             {suspendModalOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
                     <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl">
@@ -760,7 +861,7 @@ export default function AdminEventDetailPage() {
                             </div>
                             <h3 className="text-xl font-bold">Đình chỉ sự kiện</h3>
                         </div>
-                        
+
                         <p className="text-gray-600 text-sm mb-4">
                             Sự kiện sẽ bị khóa và Ban tổ chức không thể thực hiện các hành động trên sự kiện này.
                         </p>
@@ -787,7 +888,9 @@ export default function AdminEventDetailPage() {
                                 disabled={actionLoading || !suspendReason.trim()}
                                 className="px-4 py-2 bg-red-600 text-white rounded-lg font-medium hover:bg-red-700 transition-colors disabled:opacity-50 flex items-center gap-2"
                             >
-                                {actionLoading ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div> : null}
+                                {actionLoading ? (
+                                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                                ) : null}
                                 Xác nhận Đình chỉ
                             </button>
                         </div>
@@ -795,7 +898,6 @@ export default function AdminEventDetailPage() {
                 </div>
             )}
 
-            {/* Cancellation Request Modal */}
             {cancellationModalOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
                     <div className="bg-white rounded-2xl p-6 w-full max-w-lg shadow-xl max-h-[90vh] overflow-y-auto">
@@ -805,7 +907,7 @@ export default function AdminEventDetailPage() {
                             </div>
                             <h3 className="text-xl font-bold">Yêu cầu hủy sự kiện từ BTC</h3>
                         </div>
-                        
+
                         {cancellationRequestInfo ? (
                             <div className="mb-6 space-y-4">
                                 <div className="bg-gray-50 p-4 rounded-xl text-sm border border-gray-100">
@@ -817,8 +919,18 @@ export default function AdminEventDetailPage() {
                                         <p className="text-sm text-gray-500 mb-2">Minh chứng đính kèm:</p>
                                         <div className="grid grid-cols-2 gap-2">
                                             {cancellationRequestInfo.proofImages.map((img, idx) => (
-                                                <a key={idx} href={img} target="_blank" rel="noreferrer" className="block relative group">
-                                                    <img src={img} alt="proof" className="w-full h-24 object-cover rounded-lg border border-gray-200" />
+                                                <a
+                                                    key={idx}
+                                                    href={img}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="block relative group"
+                                                >
+                                                    <img
+                                                        src={img}
+                                                        alt="proof"
+                                                        className="w-full h-24 object-cover rounded-lg border border-gray-200"
+                                                    />
                                                     <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center rounded-lg">
                                                         <span className="text-white text-xs font-medium">Xem ảnh</span>
                                                     </div>
@@ -853,7 +965,9 @@ export default function AdminEventDetailPage() {
                                 disabled={actionLoading || !cancellationRequestInfo}
                                 className="px-4 py-2 bg-orange-600 text-white rounded-lg font-medium hover:bg-orange-700 transition-colors disabled:opacity-50 flex items-center gap-2"
                             >
-                                {actionLoading ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div> : null}
+                                {actionLoading ? (
+                                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                                ) : null}
                                 Đồng ý cho Hủy
                             </button>
                         </div>
@@ -861,7 +975,6 @@ export default function AdminEventDetailPage() {
                 </div>
             )}
 
-            {/* Cancel Order Modal */}
             {cancelOrderModalOpen && orderToCancel && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
                     <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl">
@@ -871,9 +984,15 @@ export default function AdminEventDetailPage() {
                             </div>
                             <h3 className="text-xl font-bold">Hủy & Hoàn tiền đơn hàng</h3>
                         </div>
-                        
+
                         <p className="text-gray-600 text-sm mb-4">
-                            Bạn đang thực hiện hủy đơn hàng <span className="font-mono font-bold text-gray-800">{orderToCancel._id.substring(0, 8).toUpperCase()}</span>. Số tiền <span className="font-bold text-red-600">{formatCurrency(orderToCancel.finalAmount)}</span> sẽ được trừ khỏi sự kiện và hoàn lại vào ví nội bộ của người mua.
+                            Bạn đang thực hiện hủy đơn hàng{" "}
+                            <span className="font-mono font-bold text-gray-800">
+                                {orderToCancel._id.substring(0, 8).toUpperCase()}
+                            </span>
+                            . Số tiền{" "}
+                            <span className="font-bold text-red-600">{formatCurrency(orderToCancel.finalAmount)}</span>{" "}
+                            sẽ được trừ khỏi sự kiện và hoàn lại vào ví nội bộ của người mua.
                         </p>
 
                         <textarea
@@ -899,7 +1018,9 @@ export default function AdminEventDetailPage() {
                                 disabled={actionLoading || !cancelOrderReason.trim()}
                                 className="px-4 py-2 bg-red-600 text-white rounded-lg font-medium hover:bg-red-700 transition-colors disabled:opacity-50 flex items-center gap-2"
                             >
-                                {actionLoading ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div> : null}
+                                {actionLoading ? (
+                                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                                ) : null}
                                 Xác nhận Hủy đơn
                             </button>
                         </div>

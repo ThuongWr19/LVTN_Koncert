@@ -59,6 +59,12 @@ import ArtistsOrganizersPage from "../pages/Artist/ArtistsOrganizersPage.jsx";
 import ResaleMartketPage from "../pages/Resale/ResaleMartketPage.jsx";
 import MaintenancePage from "../pages/Maintenance/MaintenancePage.jsx";
 
+// Static Pages
+import AboutUs from "../pages/Static/AboutUs.jsx";
+import TermsOfService from "../pages/Static/TermsOfService.jsx";
+import DataPolicy from "../pages/Static/DataPolicy.jsx";
+import HelpCenter from "../pages/Static/HelpCenter.jsx";
+
 export default function AppRoutes() {
     return (
         <Routes>
@@ -73,6 +79,12 @@ export default function AppRoutes() {
                     <Route path="/reset-password" element={<ResetPasswordPage />} />
                 </Route>
             </Route>
+
+            {/* Static Pages */}
+            <Route path="/about-us" element={<AboutUs />} />
+            <Route path="/terms-of-service" element={<TermsOfService />} />
+            <Route path="/privacy-policy" element={<DataPolicy />} />
+            <Route path="/help-center" element={<HelpCenter />} />
 
             {/* Public details */}
             <Route path="/events/:id" element={<EventDetailPage />} />

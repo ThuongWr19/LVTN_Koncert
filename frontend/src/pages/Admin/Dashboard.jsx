@@ -263,7 +263,6 @@ const DashboardPage = () => {
             }
         ];
 
-        // Thêm dữ liệu BI
         if (biStats) {
             if (biStats.revenueByEvent && biStats.revenueByEvent.length > 0) {
                 sheetsData.push({
@@ -300,7 +299,6 @@ const DashboardPage = () => {
         setIsExportMenuOpen(false);
     };
 
-    // Dữ liệu cho PieChart vé
     const pieData = biStats?.ticketSalesByType?.map((item) => ({ name: item.ticketTypeName || "Unknown", value: item.quantity })) || [];
 
     return (
@@ -652,7 +650,6 @@ const DashboardPage = () => {
                 </div>
             </div>
 
-            {/* Phân Tích Chuyên Sâu BI */}
             {biStats && (
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-4 border-t border-gray-100 mt-6">
                     <div className="lg:col-span-2 bg-white p-6 rounded-2xl shadow-sm border border-gray-100">

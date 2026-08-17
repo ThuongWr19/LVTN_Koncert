@@ -6,19 +6,14 @@ import { Ticket } from "../modules/tickets/ticket.model.js";
 import { User } from "../modules/users/user.model.js";
 
 class BiService {
-    /**
-     * Chạy Aggregation Pipeline lấy thông kê và cache lại
-     */
     async generateDashboardStats() {
         try {
             console.log("[BI Service] Running aggregation pipeline...");
             
-            // Lấy thời gian từ đầu tháng
             const currentMonthStart = new Date();
             currentMonthStart.setDate(1);
             currentMonthStart.setHours(0, 0, 0, 0);
 
-            // Tái sử dụng/Mở rộng Aggregation từ order
             const orderAgg = await Order.aggregate([
                 { $match: { status: "completed" } },
                 { $group: { 
@@ -40,7 +35,6 @@ class BiService {
             const newUsersCount = await User.countDocuments({ createdAt: { $gte: currentMonthStart } });
             const totalTicketsSold = await Ticket.countDocuments({ status: { $ne: "cancelled" } });
 
-            // Phân bổ vé bán theo loại
             const ticketSalesByTypeAgg = await Ticket.aggregate([
                 { $match: { status: { $ne: "cancelled" } } },
                 { $lookup: { from: "tickettypes", localField: "ticketTypeId", foreignField: "_id", as: "typeData" } },
@@ -68,7 +62,6 @@ class BiService {
                 }}
             ]);
 
-            // Xếp hạng doanh thu theo sự kiện
             const revenueByEventAgg = await Order.aggregate([
                 { $match: { status: "completed" } },
                 { $group: { 
@@ -84,7 +77,6 @@ class BiService {
                 { $project: { _id: 0, eventId: "$_id", eventName: "$eventData.name", revenue: 1 } }
             ]);
 
-            // Lưu hoặc cập nhật snapshot (All Time)
             const stats = {
                 type: "all_time",
                 startDate: new Date(2000, 0, 1),
@@ -104,7 +96,6 @@ class BiService {
                 { upsert: true, returnDocument: 'after' }
             );
 
-            // Cache data
             cacheService.set("bi_dashboard_stats", stats, 900); // 15 mins TTL
             console.log("[BI Service] Dashboard stats generated and cached successfully");
             
@@ -115,11 +106,7 @@ class BiService {
         }
     }
 
-    /**
-     * Khởi tạo Cron Job
-     */
     runCronJobs() {
-        // Chạy lúc 2:00 AM mỗi ngày để tính toán snapshot
         cron.schedule("0 2 * * *", async () => {
             console.log("[Cron] Running daily BI Snapshot...");
             await this.generateDashboardStats();

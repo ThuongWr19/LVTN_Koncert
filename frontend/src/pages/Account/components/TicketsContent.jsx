@@ -827,9 +827,31 @@ const TicketsContent = () => {
                                     <span className="text-gray-500">Mã vé:</span>
                                     <span className="font-bold text-[#1F7A54]">{qrTicketDetail?.ticketCode}</span>
                                 </div>
-                                <div className="flex justify-between items-start gap-4">
+                                <div className="flex flex-col sm:flex-row justify-between sm:items-start gap-4">
                                     <span className="text-gray-500 whitespace-nowrap">Sự kiện:</span>
-                                    <span className="font-semibold text-right">{qrTicketDetail?.event?.name}</span>
+                                    <div className="flex flex-col items-end text-right">
+                                        <span className="font-semibold">{qrTicketDetail?.event?.name}</span>
+                                        {qrTicketDetail?.event?.imageUrl && (
+                                            <img
+                                                src={qrTicketDetail.event.imageUrl}
+                                                alt={qrTicketDetail.event.name}
+                                                className="w-full max-w-50 h-auto object-cover rounded-lg mt-2 shadow-sm"
+                                            />
+                                        )}
+                                        {qrTicketDetail?.event?._id && (
+                                            <a
+                                                href={`/events/${qrTicketDetail.event._id}`}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="text-xs font-bold text-blue-600 hover:text-blue-800 hover:underline mt-2 inline-flex items-center gap-1"
+                                            >
+                                                Xem chi tiết sự kiện
+                                                <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                                                </svg>
+                                            </a>
+                                        )}
+                                    </div>
                                 </div>
                                 {qrTicketDetail?.event?.startDate && (
                                     <div className="flex justify-between items-start gap-4">
@@ -1055,7 +1077,6 @@ const TicketsContent = () => {
                 </p>
             </Modal>
 
-            {/* Modal Khiếu nại sự kiện */}
             <Modal
                 isOpen={isDisputeModalOpen}
                 onClose={() => setIsDisputeModalOpen(false)}

@@ -44,6 +44,14 @@ const EventDetailPage = () => {
     const [reportDetails, setReportDetails] = useState("");
     const [submittingReport, setSubmittingReport] = useState(false);
 
+    const [promoModalOpen, setPromoModalOpen] = useState(false);
+    const [expandedTickets, setExpandedTickets] = useState({});
+    const [isDescExpanded, setIsDescExpanded] = useState(false);
+
+    const toggleTicketDescription = (ticketId) => {
+        setExpandedTickets((prev) => ({ ...prev, [ticketId]: !prev[ticketId] }));
+    };
+
     useEffect(() => {
         const fetchDetail = async () => {
             try {
@@ -88,7 +96,7 @@ const EventDetailPage = () => {
             const res = await reportService.submitReport({
                 eventId: event._id,
                 reason: reportReason,
-                details: reportDetails
+                details: reportDetails,
             });
             if (res.success) {
                 toast.success("Gửi báo cáo thành công!");
@@ -123,7 +131,7 @@ const EventDetailPage = () => {
 
     return (
         <div className="min-h-screen flex flex-col bg-[#F8FAFC] font-sans selection:bg-[#1F7A54] selection:text-white">
-            <main className="flex-1 max-w-6xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 md:py-12">
+            <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 md:py-12">
                 <div className="relative w-full flex flex-col md:flex-row rounded-4xl overflow-hidden shadow-2xl mb-12 bg-white">
                     <div className="relative flex-1 p-8 md:p-12 text-white min-h-100 flex flex-col justify-end overflow-hidden group">
                         <div className="absolute inset-0">
@@ -258,25 +266,18 @@ const EventDetailPage = () => {
                             </div>
                         )}
 
-                        {publicPromoCodes.map((promo) => (
-                            <div key={promo._id} className="bg-emerald-50 border border-emerald-100 rounded-xl p-3">
-                                <div className="flex justify-between items-center mb-1">
-                                    <span className="font-bold text-[#1F7A54] tracking-wide text-base">
-                                        {promo.code}
-                                    </span>
-                                    <span className="text-[10px] bg-white border border-emerald-200 text-emerald-600 px-2 py-0.5 rounded-full font-bold uppercase shadow-sm">
-                                        Áp dụng khi thanh toán
-                                    </span>
-                                </div>
-                                <div className="text-xs text-emerald-700 font-medium">
-                                    Giảm{" "}
-                                    {promo.discountType === "percentage"
-                                        ? `${promo.discountValue}%`
-                                        : `${promo.discountValue.toLocaleString()}đ`}
-                                    {promo.minOrderValue > 0 && ` cho đơn từ ${promo.minOrderValue.toLocaleString()}đ`}
-                                </div>
-                            </div>
-                        ))}
+                        {publicPromoCodes.length > 0 && (
+                            <button
+                                onClick={() => setPromoModalOpen(true)}
+                                className="w-full mt-4 bg-emerald-50 text-emerald-700 font-bold py-3 px-4 rounded-xl border border-emerald-200 hover:bg-emerald-100 transition-colors flex justify-between items-center"
+                            >
+                                <span className="flex items-center gap-2">
+                                    <Tag className="w-5 h-5" />
+                                    Có {publicPromoCodes.length} mã giảm giá
+                                </span>
+                                <span className="text-sm">Xem ngay</span>
+                            </button>
+                        )}
 
                         <div className="mt-6 flex justify-center border-t border-gray-100 pt-6">
                             <button
@@ -349,10 +350,25 @@ const EventDetailPage = () => {
                                 Giới thiệu sự kiện
                             </h2>
                             {event.description ? (
-                                <div
-                                    className="prose prose-lg max-w-none text-gray-600 leading-relaxed font-medium ql-editor p-0!"
-                                    dangerouslySetInnerHTML={{ __html: event.description }}
-                                />
+                                <div>
+                                    <div className="relative">
+                                        <div
+                                            className={`prose prose-lg max-w-none text-gray-600 leading-relaxed ql-editor p-0! event-description overflow-hidden ${!isDescExpanded ? "max-h-70" : ""}`}
+                                            dangerouslySetInnerHTML={{ __html: event.description.replace(/&nbsp;/g, ' ') }}
+                                        />
+                                        {!isDescExpanded && event.description.length > 500 && (
+                                            <div className="absolute bottom-0 left-0 right-0 h-20 bg-linear-to-t from-white to-transparent pointer-events-none" />
+                                        )}
+                                    </div>
+                                    {event.description.length > 500 && (
+                                        <button
+                                            onClick={() => setIsDescExpanded(!isDescExpanded)}
+                                            className="mt-4 font-bold text-[#1F7A54] hover:underline"
+                                        >
+                                            {isDescExpanded ? "Thu gọn" : "Xem thêm"}
+                                        </button>
+                                    )}
+                                </div>
                             ) : (
                                 <div className="prose prose-lg max-w-none text-gray-600 whitespace-pre-line leading-relaxed font-medium">
                                     Chưa có mô tả chi tiết cho sự kiện này. Thông tin sẽ được ban tổ chức cập nhật trong
@@ -462,12 +478,24 @@ const EventDetailPage = () => {
                                                         : `${ticket.price.toLocaleString()}đ`}
                                                 </p>
                                             </div>
-                                            <div className="flex justify-between items-center text-xs">
-                                                <p className="text-gray-500 font-medium line-clamp-1 flex-1 pr-4">
-                                                    {ticket.description || "Vé phổ thông"}
-                                                </p>
+                                            <div className="flex justify-between items-start text-xs mt-2">
+                                                <div className="flex-1 pr-4">
+                                                    <p
+                                                        className={`text-gray-500 font-medium whitespace-pre-wrap ${!expandedTickets[ticket._id] ? "line-clamp-2" : "max-h-37.5 overflow-y-auto pr-2 custom-scrollbar"}`}
+                                                    >
+                                                        {ticket.description || "Vé phổ thông"}
+                                                    </p>
+                                                    {ticket.description && ticket.description.length > 80 && (
+                                                        <button
+                                                            onClick={() => toggleTicketDescription(ticket._id)}
+                                                            className="text-[#1F7A54] font-bold text-[10px] uppercase mt-1 hover:underline inline-block"
+                                                        >
+                                                            {expandedTickets[ticket._id] ? "Thu gọn" : "Xem thêm"}
+                                                        </button>
+                                                    )}
+                                                </div>
                                                 <span
-                                                    className={`px-2.5 py-1 rounded-md font-bold uppercase tracking-wider text-[10px] ${ticket.quantity > 0 ? "bg-emerald-50 text-emerald-600" : "bg-red-50 text-red-600"}`}
+                                                    className={`shrink-0 px-2.5 py-1 rounded-md font-bold uppercase tracking-wider text-[10px] ${ticket.quantity > 0 ? "bg-emerald-50 text-emerald-600" : "bg-red-50 text-red-600"}`}
                                                 >
                                                     {ticket.quantity > 0 ? `Còn ${ticket.quantity} vé` : "Hết vé"}
                                                 </span>
@@ -497,7 +525,6 @@ const EventDetailPage = () => {
             </main>
             <Footer />
 
-            {/* Report Modal */}
             {reportModalOpen && (
                 <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
                     <div className="bg-white rounded-3xl p-6 md:p-8 max-w-md w-full shadow-2xl">
@@ -508,7 +535,7 @@ const EventDetailPage = () => {
                         <form onSubmit={handleReportEvent} className="space-y-4">
                             <div>
                                 <label className="block text-sm font-bold text-gray-700 mb-2">Lý do báo cáo</label>
-                                <select 
+                                <select
                                     value={reportReason}
                                     onChange={(e) => setReportReason(e.target.value)}
                                     className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-red-500 focus:ring-2 focus:ring-red-200 outline-none transition-all font-medium"
@@ -520,8 +547,10 @@ const EventDetailPage = () => {
                                 </select>
                             </div>
                             <div>
-                                <label className="block text-sm font-bold text-gray-700 mb-2">Chi tiết (Bắt buộc)</label>
-                                <textarea 
+                                <label className="block text-sm font-bold text-gray-700 mb-2">
+                                    Chi tiết (Bắt buộc)
+                                </label>
+                                <textarea
                                     value={reportDetails}
                                     onChange={(e) => setReportDetails(e.target.value)}
                                     placeholder="Vui lòng cung cấp thêm thông tin chi tiết để quản trị viên xử lý..."
@@ -546,6 +575,64 @@ const EventDetailPage = () => {
                                 </button>
                             </div>
                         </form>
+                    </div>
+                </div>
+            )}
+
+            {promoModalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+                    <div
+                        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+                        onClick={() => setPromoModalOpen(false)}
+                    />
+                    <div className="bg-white rounded-3xl w-full max-w-md relative z-10 overflow-hidden flex flex-col max-h-[80vh]">
+                        <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+                            <h3 className="font-black text-xl text-gray-900 flex items-center gap-2">
+                                <Tag className="w-5 h-5 text-[#1F7A54]" />
+                                Mã giảm giá
+                            </h3>
+                            <button
+                                onClick={() => setPromoModalOpen(false)}
+                                className="text-gray-400 hover:text-gray-600 transition-colors"
+                            >
+                                <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        strokeWidth={2}
+                                        d="M6 18L18 6M6 6l12 12"
+                                    />
+                                </svg>
+                            </button>
+                        </div>
+                        <div className="p-6 overflow-y-auto space-y-4">
+                            {publicPromoCodes.map((promo) => (
+                                <div
+                                    key={promo._id}
+                                    className="bg-emerald-50 border border-emerald-100 rounded-xl p-4 relative overflow-hidden"
+                                >
+                                    <div className="absolute top-0 left-0 w-1 h-full bg-[#1F7A54]"></div>
+                                    <div className="flex justify-between items-center mb-2">
+                                        <span className="font-bold text-[#1F7A54] tracking-wider text-lg">
+                                            {promo.code}
+                                        </span>
+                                    </div>
+                                    <div className="text-sm text-emerald-800 font-medium space-y-1">
+                                        <p>
+                                            Giảm{" "}
+                                            {promo.discountType === "percentage"
+                                                ? `${promo.discountValue}%`
+                                                : `${promo.discountValue.toLocaleString()}đ`}
+                                        </p>
+                                        {promo.minOrderValue > 0 && (
+                                            <p className="text-xs text-emerald-600">
+                                                Cho đơn từ {promo.minOrderValue.toLocaleString()}đ
+                                            </p>
+                                        )}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
                     </div>
                 </div>
             )}

@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { adminService } from "../../../services/adminService.js";
 import toast from "react-hot-toast";
 
@@ -33,7 +33,7 @@ export const useEventApproval = (defaultTab) => {
 	const [suspendReason, setSuspendReason] = useState("");
 	const [actionLoading, setActionLoading] = useState(false);
 
-    const fetchEvents = async () => {
+    const fetchEvents = useCallback(async () => {
         try {
             setError(null);
             const response = await adminService.getEvents({
@@ -74,13 +74,12 @@ export const useEventApproval = (defaultTab) => {
             setEvents([]);
             setError(err.response?.data?.message || "Lỗi khi tải dữ liệu sự kiện từ máy chủ.");
         }
-    };
+    }, [page, limit, statusFilter, searchTerm, timeFilter]);
 
 	useEffect(() => {
 		fetchEvents();
-	}, [page, limit, statusFilter, searchTerm, timeFilter]);
+	}, [fetchEvents]);
 
-    // Bỏ filter ở client vì backend đã xử lý
 	const filteredEvents = events;
 
 	const handleApprove = async (event) => {
