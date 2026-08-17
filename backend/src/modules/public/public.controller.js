@@ -54,9 +54,6 @@ export const getPublicEvents = async (req, res) => {
         let query = { status: { $in: ["published", "completed"] } };
 
         let sortObj = { startDate: 1 };
-        if (featured === "true") {
-            query.isFeatured = true;
-        } 
         
         if (upcomming === "true") {
             query.startDate = { $gte: now };
@@ -65,6 +62,11 @@ export const getPublicEvents = async (req, res) => {
         } else {
             sortObj = { createdAt: -1 };
             query.endDate = { $gte: now }; 
+        }
+
+        if (featured === "true") {
+            query.isFeatured = true;
+            sortObj = { featuredUntil: -1 };
         }
 
         if (keyword) {

@@ -44,6 +44,20 @@ export const createAdvertisementOrder = async (req, res) => {
             return res.status(404).json({ success: false, message: "Gói quảng cáo không tồn tại hoặc đã ngừng cung cấp" });
         }
 
+        const { Event } = await import("../events/event.model.js");
+        const event = await Event.findOne({ _id: eventId, orgId: member.orgId }).session(session);
+        if (!event) {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(404).json({ success: false, message: "Sự kiện không tồn tại hoặc không thuộc quyền quản lý của bạn" });
+        }
+        
+        if (event.endDate < new Date() || event.status === "completed") {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(400).json({ success: false, message: "Sự kiện đã kết thúc, không thể mua gói quảng cáo" });
+        }
+
         let amountToPay = promoPackage.price;
         let discountAmount = 0;
         let appliedVoucher = null;
@@ -108,9 +122,16 @@ export const createAdvertisementOrder = async (req, res) => {
         let validUntil = null;
 
         if (orderStatus === "paid") {
-            validFrom = new Date();
-            validUntil = new Date();
-            validUntil.setDate(validUntil.getDate() + promoPackage.durationInDays + promoPackage.bonusDays);
+            const duration = promoPackage.durationInDays + (promoPackage.bonusDays || 0);
+            const now = new Date();
+            let startFrom = now;
+            
+            if (event.isFeatured && event.featuredUntil && event.featuredUntil > now) {
+                startFrom = event.featuredUntil;
+            }
+            
+            validFrom = startFrom;
+            validUntil = new Date(startFrom.getTime() + duration * 24 * 60 * 60 * 1000);
         }
 
         const newOrder = await AdvertisementOrder.create([{
@@ -136,6 +157,10 @@ export const createAdvertisementOrder = async (req, res) => {
                 description: `Thanh toán gói quảng cáo ${promoPackage.name}`,
                 referenceId: newOrder[0]._id
             }], { session });
+
+            event.isFeatured = true;
+            event.featuredUntil = validUntil;
+            await event.save({ session });
         }
 
         if (appliedVoucher) {

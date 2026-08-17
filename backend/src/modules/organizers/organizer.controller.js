@@ -209,12 +209,12 @@ export const inviteStaff = async (req, res) => {
 		return res.status(200).json({ success: true, message: "Đã gửi lời mời thành công." });
 	} catch (error) {
 		return res.status(500).json({ success: false, message: "Lỗi mời nhân sự", error: error.message });
-	}
+	}
 };
 
 export const revokeStaff = async (req, res) => {
 	try {
-		const { orgId } = req.organizer;
+		const { orgId, role: currentRole } = req.organizer;
 		const { userId } = req.params;
 
 		if (userId === req.userId.toString()) return res.status(400).json({ success: false, message: "Không thể tự xóa chính mình." });
@@ -224,6 +224,10 @@ export const revokeStaff = async (req, res) => {
 
 		if (member.role === "owner") {
 			return res.status(400).json({ success: false, message: "Không thể xóa quyền của Chủ tổ chức." });
+		}
+
+		if (currentRole === "manager" && member.role !== "staff") {
+			return res.status(403).json({ success: false, message: "Quản lý chỉ có quyền xóa Nhân viên (Staff)." });
 		}
 
 		const orgEvents = await Event.find({

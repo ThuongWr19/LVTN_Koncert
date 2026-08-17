@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
-import { Star, CheckCircle2, Shield, X, Rocket, Clock, Ticket } from "lucide-react";
+import { Star, CheckCircle2, Shield, X, Rocket, Clock, Ticket, AlertTriangle } from "lucide-react";
 import { adminService } from "../../services/adminService";
 import voucherService from "../../services/voucherService";
 import organizerService from "../../services/organizerService";
+import publicService from "../../services/publicService";
 import { toast } from "react-hot-toast";
 
 const EventAdvertisementPage = () => {
@@ -26,13 +27,26 @@ const EventAdvertisementPage = () => {
     const [availableVouchers, setAvailableVouchers] = useState([]);
     const [paymentMethod, setPaymentMethod] = useState("sepay");
     const [walletBalance, setWalletBalance] = useState(0);
+    const [eventDetail, setEventDetail] = useState(null);
 
     useEffect(() => {
         fetchPackages();
         fetchOrdersHistory();
         fetchVouchers();
         fetchWalletInfo();
+        fetchEventDetail();
     }, []);
+
+    async function fetchEventDetail() {
+        try {
+            const res = await publicService.getEventDetail(id);
+            if (res.data.success) {
+                setEventDetail(res.data.data.event);
+            }
+        } catch (error) {
+            console.error("Lỗi lấy thông tin sự kiện", error);
+        }
+    }
 
     async function fetchWalletInfo() {
         try {
@@ -236,8 +250,16 @@ const EventAdvertisementPage = () => {
 
     const promotedUntil = getPromotionStatus();
 
+    const isEventEnded = eventDetail && (new Date(eventDetail.endDate) < new Date() || eventDetail.status === "completed");
+
     return (
         <div className="p-6">
+            {isEventEnded && (
+                <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-2xl flex items-center gap-3 animate-in fade-in zoom-in">
+                    <AlertTriangle className="w-6 h-6 text-red-500 shrink-0" />
+                    <span className="text-red-700 font-medium text-lg">Sự kiện này đã kết thúc. Bạn không thể mua gói quảng cáo cho sự kiện này nữa.</span>
+                </div>
+            )}
             <div className="mb-8 max-w-3xl">
                 <div className="inline-flex items-center gap-2 px-3 py-1 bg-amber-50 text-amber-600 rounded-full text-sm font-semibold mb-4">
                     <Star className="w-4 h-4 fill-amber-500" /> Đẩy Top Nổi Bật
@@ -345,7 +367,8 @@ const EventAdvertisementPage = () => {
 
                         <button
                             onClick={() => handleOpenCheckout(pkg)}
-                            className={`w-full py-3.5 rounded-xl font-bold transition-all flex items-center justify-center gap-2 bg-primary-600 text-white hover:bg-primary-700 shadow-lg shadow-primary-600/20`}
+                            disabled={isEventEnded}
+                            className={`w-full py-3.5 rounded-xl font-bold transition-all flex items-center justify-center gap-2 ${isEventEnded ? 'bg-gray-300 text-gray-500 cursor-not-allowed' : 'bg-primary-600 text-white hover:bg-primary-700 shadow-lg shadow-primary-600/20'}`}
                         >
                             <Rocket className="w-5 h-5" />
                             Mua ngay {pkg.durationInDays + (pkg.bonusDays || 0)} ngày

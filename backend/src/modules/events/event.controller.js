@@ -188,6 +188,10 @@ export const createEvent = async (req, res) => {
             }
         }
 
+        if (req.organizer.role === "manager") {
+            await EventAssignment.create([{ eventId: createdEvent._id, managerId: req.userId }], { session });
+        }
+
         await session.commitTransaction();
         session.endSession();
 

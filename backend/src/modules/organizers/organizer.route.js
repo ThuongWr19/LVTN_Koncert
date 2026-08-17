@@ -26,7 +26,7 @@ router.get("/my-org/wallet/topup/:topupId/status", verifyToken, role(["owner", "
 
 router.get("/my-org/members", verifyToken, role(["owner", "manager"]), getOrgMembers);
 router.post("/my-org/members", verifyToken, role(["owner", "manager"]), inviteStaff);
-router.delete("/my-org/members/:userId/revoke", verifyToken, role(["owner"]), revokeStaff);
+router.delete("/my-org/members/:userId/revoke", verifyToken, role(["owner", "manager"]), revokeStaff);
 router.put("/my-org/members/:userId/role", verifyToken, role(["owner"]), changeStaffRole);
 router.get("/my-org/members/:userId/events", verifyToken, role(["owner", "manager"]), getAssignedEvents);
 router.put("/my-org/members/:userId/events", verifyToken, role(["owner"]), assignEventsToStaff);
