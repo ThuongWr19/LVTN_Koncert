@@ -25,7 +25,9 @@ export const createOrder = async (req, res) => {
         if (req.user?.role === "admin") {
             await session.abortTransaction();
             session.endSession();
-            return res.status(403).json({ success: false, message: "Tài khoản quản trị (Admin) không được phép mua vé." });
+            return res
+                .status(403)
+                .json({ success: false, message: "Tài khoản quản trị (Admin) không được phép mua vé." });
         }
 
         const event = await Event.findById(eventId).session(session);
@@ -35,11 +37,20 @@ export const createOrder = async (req, res) => {
             return res.status(404).json({ success: false, message: "Không tìm thấy sự kiện." });
         }
 
-        const isOrgMember = await OrganizerMember.findOne({ userId: req.userId, orgId: event.orgId, status: "active" }).session(session);
+        const isOrgMember = await OrganizerMember.findOne({
+            userId: req.userId,
+            orgId: event.orgId,
+            status: "active",
+        }).session(session);
         if (isOrgMember) {
             await session.abortTransaction();
             session.endSession();
-            return res.status(403).json({ success: false, message: "Ban tổ chức không được phép mua vé của chính sự kiện mình quản lý." });
+            return res
+                .status(403)
+                .json({
+                    success: false,
+                    message: "Ban tổ chức không được phép mua vé của chính sự kiện mình quản lý.",
+                });
         }
 
         const now = new Date();
@@ -167,7 +178,10 @@ export const createOrder = async (req, res) => {
             appliedPromo = await PromoCode.findOne({ code: promoCode.trim().toUpperCase(), eventId }).session(session);
 
             if (!appliedPromo) {
-                appliedPromo = await SystemVoucher.findOne({ code: promoCode.trim().toUpperCase(), target: "user" }).session(session);
+                appliedPromo = await SystemVoucher.findOne({
+                    code: promoCode.trim().toUpperCase(),
+                    target: "user",
+                }).session(session);
                 if (appliedPromo) isSystemVoucher = true;
             }
 
@@ -219,14 +233,20 @@ export const createOrder = async (req, res) => {
                         .status(400)
                         .json({ success: false, message: `Cần mua ít nhất ${appliedPromo.minTicketQuantity} vé.` });
                 }
-                const userUsageCount = appliedPromo.usedBy.filter((u) => u.userId.toString() === userId.toString()).length;
+                const userUsageCount = appliedPromo.usedBy.filter(
+                    (u) => u.userId.toString() === userId.toString(),
+                ).length;
                 if (userUsageCount >= appliedPromo.maxUsesPerUser) {
                     await session.abortTransaction();
                     session.endSession();
                     return res.status(400).json({ success: false, message: "Bạn đã hết lượt dùng mã này." });
                 }
             }
-            if (!isSystemVoucher && appliedPromo.applicableTicketTypes && appliedPromo.applicableTicketTypes.length > 0) {
+            if (
+                !isSystemVoucher &&
+                appliedPromo.applicableTicketTypes &&
+                appliedPromo.applicableTicketTypes.length > 0
+            ) {
                 const promoTicketTypeIds = appliedPromo.applicableTicketTypes.map((id) => id.toString());
                 const hasValid = items.some((item) => promoTicketTypeIds.includes(item.ticketTypeId.toString()));
                 if (!hasValid) {
@@ -345,25 +365,32 @@ export const createOrder = async (req, res) => {
             const userWallet = await User.findOneAndUpdate(
                 { _id: userId, walletBalance: { $gte: finalAmount } },
                 { $inc: { walletBalance: -finalAmount } },
-                { session, new: true }
+                { session, new: true },
             );
 
             if (!userWallet) {
                 await session.abortTransaction();
                 session.endSession();
-                return res.status(400).json({ success: false, message: "Số dư ví không đủ để thanh toán. Vui lòng nạp thêm tiền." });
+                return res
+                    .status(400)
+                    .json({ success: false, message: "Số dư ví không đủ để thanh toán. Vui lòng nạp thêm tiền." });
             }
 
             const { WalletTransaction } = await import("../users/user.model.js");
-            await WalletTransaction.create([{
-                userId,
-                eventId,
-                amount: finalAmount,
-                type: "ticket_purchase",
-                status: "success",
-                referenceId: order._id,
-                description: `Thanh toán mua vé bằng ví`
-            }], { session });
+            await WalletTransaction.create(
+                [
+                    {
+                        userId,
+                        eventId,
+                        amount: finalAmount,
+                        type: "ticket_purchase",
+                        status: "success",
+                        referenceId: order._id,
+                        description: `Thanh toán mua vé bằng ví`,
+                    },
+                ],
+                { session },
+            );
 
             if (eventId) {
                 const { Event } = await import("../events/event.model.js");
@@ -379,11 +406,9 @@ export const createOrder = async (req, res) => {
             const { generateTicketsForOrder } = await import("../payments/payment.controller.js");
             await generateTicketsForOrder(order);
 
-            return res.status(201).json({
-                success: true,
-                message: "Thanh toán bằng ví thành công",
-                data: { orderId: order._id }
-            });
+            return res
+                .status(201)
+                .json({ success: true, message: "Thanh toán bằng ví thành công", data: { orderId: order._id } });
         }
 
         if (paymentMethod === "sepay") {
@@ -612,7 +637,11 @@ export const cancelOrder = async (req, res) => {
 
         if (isResale) {
             const { TicketTransfer } = await import("../tickets/ticket.model.js");
-            await TicketTransfer.findByIdAndUpdate(order.ticketTransferId, { lockedUntil: null, lockedByOrderId: null, status: "pending" });
+            await TicketTransfer.findByIdAndUpdate(order.ticketTransferId, {
+                lockedUntil: null,
+                lockedByOrderId: null,
+                status: "pending",
+            });
             return res.status(200).json({ success: true, message: "Đã huỷ đơn mua vé bán lại và nhả vé thành công" });
         }
 
@@ -671,8 +700,7 @@ export const exportInvoicePdf = async (req, res) => {
         let isResale = false;
 
         if (!order) {
-            order = await ResaleOrder.findById(orderId)
-                .populate("buyerId", "full_name email phone");
+            order = await ResaleOrder.findById(orderId).populate("buyerId", "full_name email phone");
 
             if (order) {
                 isResale = true;
@@ -695,7 +723,8 @@ export const exportInvoicePdf = async (req, res) => {
 
         const customerId = isResale ? order.buyerId._id.toString() : order.userId._id.toString();
         const isCustomer = customerId === userId;
-        const isOrganizer = order.eventId && order.eventId.organizerId && order.eventId.organizerId.toString() === userId;
+        const isOrganizer =
+            order.eventId && order.eventId.organizerId && order.eventId.organizerId.toString() === userId;
 
         if (!isCustomer && !isOrganizer) {
             return res.status(403).json({ message: "Không có quyền truy cập" });
@@ -705,12 +734,14 @@ export const exportInvoicePdf = async (req, res) => {
         if (!isResale) {
             items = await OrderItem.find({ orderId: order._id }).populate("ticketTypeId", "name price");
         } else {
-            items = [{
-                ticketTypeId: { name: "Vé bán lại", price: order.amount },
-                quantity: 1,
-                price: order.amount,
-                subTotal: order.amount
-            }];
+            items = [
+                {
+                    ticketTypeId: { name: "Vé bán lại", price: order.amount },
+                    quantity: 1,
+                    price: order.amount,
+                    subTotal: order.amount,
+                },
+            ];
         }
 
         const orderWithItems = isResale ? order : order.toObject();
@@ -718,8 +749,8 @@ export const exportInvoicePdf = async (req, res) => {
 
         const pdfDoc = await generateInvoicePdf(orderWithItems);
 
-        res.setHeader('Content-Type', 'application/pdf');
-        res.setHeader('Content-Disposition', `attachment; filename="Invoice_${order.orderId || order._id}.pdf"`);
+        res.setHeader("Content-Type", "application/pdf");
+        res.setHeader("Content-Disposition", `attachment; filename="Invoice_${order.orderId || order._id}.pdf"`);
 
         pdfDoc.pipe(res);
         pdfDoc.end();
