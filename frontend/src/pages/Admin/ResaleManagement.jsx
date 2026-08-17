@@ -556,7 +556,7 @@ export default function ResaleManagementPage() {
                                 value={cancelReason}
                                 onChange={(e) => setCancelReason(e.target.value)}
                                 placeholder="Nhập lý do gỡ vé..."
-                                className="w-full mt-4 p-3 border border-gray-200 rounded-xl focus:ring-emerald-500 focus:border-emerald-500 text-sm min-h-[100px]"
+                                className="w-full mt-4 p-3 border border-gray-200 rounded-xl focus:ring-emerald-500 focus:border-emerald-500 text-sm min-h-25"
                             />
                         </div>
                         <div className="flex gap-2 p-4 bg-gray-50 border-t border-gray-100">

@@ -4,19 +4,70 @@ import { adminService } from "../../services/adminService";
 import { formatDateTime } from "../../utils/formatters";
 
 const actionTranslations = {
+    // Rút tiền & Ví
+    "create_withdrawal_request": "Tạo yêu cầu rút tiền",
     "reject_withdrawal": "Từ chối lệnh rút tiền",
     "approve_withdrawal": "Chấp nhận lệnh rút tiền",
-    "buy_ticket": "Mua vé",
-    "approve_event": "Duyệt sự kiện",
-    "reject_event": "Từ chối sự kiện",
+    "update_bank_info": "Cập nhật thông tin ngân hàng",
+    "admin_topup_user": "Admin nạp tiền nội bộ",
+    "platform_fee_collected": "Thu phí nền tảng",
+    "confiscate_event_deposit": "Tịch thu tiền cọc sự kiện",
+    "release_escrow": "Giải ngân tiền sự kiện",
+
+    // Hệ thống & Cấu hình
+    "update_system_settings": "Cập nhật cài đặt hệ thống",
+    "update_platform_fee": "Cập nhật phí nền tảng",
+    "delete_platform_fee": "Xóa phí nền tảng",
+
+    // Quản lý Người dùng & BTC
     "ban_organizer": "Khóa tài khoản BTC",
     "unban_organizer": "Mở khóa tài khoản BTC",
     "ban_user": "Khóa tài khoản Người dùng",
     "unban_user": "Mở khóa tài khoản Người dùng",
+    "approve_organizer_request": "Duyệt yêu cầu tạo tài khoản BTC",
+    "reject_organizer_request": "Từ chối yêu cầu tạo tài khoản BTC",
+
+    // Sự kiện
     "create_event": "Tạo sự kiện",
     "update_event": "Cập nhật sự kiện",
     "delete_event": "Xóa sự kiện",
-    "resale_ticket": "Đăng bán lại vé"
+    "approve_event": "Duyệt sự kiện",
+    "reject_event": "Từ chối sự kiện",
+    "publish_event": "Xuất bản sự kiện",
+    "revoke_publish_request": "Thu hồi yêu cầu xuất bản",
+    "cancel_event": "Hủy sự kiện",
+    "force_cancel_event": "Hủy khẩn cấp sự kiện",
+    "toggle_lock_event": "Khóa / Mở khóa sự kiện",
+    "approve_event_cancellation": "Duyệt yêu cầu hủy sự kiện",
+    "reject_event_cancellation": "Từ chối yêu cầu hủy sự kiện",
+    "reject_event_cancellation_timeout": "Tự động từ chối hủy sự kiện (quá hạn)",
+    "auto_cancel_event": "Hệ thống tự động hủy sự kiện",
+    "allow_resale": "Bật tính năng chuyển nhượng vé",
+    "disable_resale": "Tắt tính năng chuyển nhượng vé",
+
+    // Vé & Đơn hàng
+    "buy_ticket": "Mua vé",
+    "cancel_order": "Hủy đơn hàng",
+    "refund_order": "Hoàn tiền đơn hàng",
+    "force_cancel_order": "Hủy khẩn cấp đơn hàng",
+    "update_ticket_type": "Cập nhật loại vé",
+    "delete_ticket_type": "Xóa loại vé",
+    "create_ticket_type": "Tạo loại vé",
+    "unlock_ticket_type": "Mở khóa loại vé",
+    "locked": "Khóa vé",
+    "lock_ticket": "Khóa vé",
+    "unlock_ticket": "Mở khóa vé",
+    "transferred": "Chuyển nhượng vé",
+    "gift_ticket": "Tặng vé",
+    "rejected": "Từ chối vé / giao dịch",
+    "checked_in": "Check-in vé thành công",
+    "listed": "Đăng bán vé",
+    "resale_ticket": "Đăng bán lại vé",
+    "cancelled": "Hủy vé / Hủy giao dịch",
+    "expired": "Hết hạn giao dịch / Đơn hàng",
+    
+    // Khác
+    "resolve_dispute": "Giải quyết khiếu nại"
 };
 
 const AuditLogsPage = () => {
