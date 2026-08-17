@@ -139,12 +139,16 @@ export const adminService = {
     },
 
     createVenue: async (data) => {
-        const response = await axiosInstance.post("/admin/venues", data);
+        const isFormData = data instanceof FormData;
+        const config = isFormData ? { headers: { "Content-Type": "multipart/form-data" } } : {};
+        const response = await axiosInstance.post("/admin/venues", data, config);
         return response.data;
     },
 
     updateVenue: async (id, data) => {
-        const response = await axiosInstance.put(`/admin/venues/${id}`, data);
+        const isFormData = data instanceof FormData;
+        const config = isFormData ? { headers: { "Content-Type": "multipart/form-data" } } : {};
+        const response = await axiosInstance.put(`/admin/venues/${id}`, data, config);
         return response.data;
     },
 

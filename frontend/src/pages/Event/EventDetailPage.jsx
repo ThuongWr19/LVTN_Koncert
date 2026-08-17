@@ -377,6 +377,51 @@ const EventDetailPage = () => {
                             )}
                         </section>
 
+                        <section className="bg-white rounded-3xl p-8 md:p-10 border border-gray-100 shadow-sm mt-8">
+                            <h2 className="text-2xl font-black text-gray-900 mb-6 flex items-center gap-3">
+                                <span className="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center">
+                                    <MapPin className="w-5 h-5 text-[#1F7A54]" />
+                                </span>
+                                Địa điểm tổ chức
+                            </h2>
+                            
+                            <div className="flex flex-col md:flex-row gap-6 mb-6">
+                                {event.venueId?.imageUrl && (
+                                    <div className="w-full md:w-1/3 shrink-0 rounded-2xl overflow-hidden border border-gray-200">
+                                        <img
+                                            src={event.venueId.imageUrl}
+                                            alt={event.venueId.name}
+                                            className="w-full h-48 md:h-full object-cover"
+                                        />
+                                    </div>
+                                )}
+                                <div className="flex-1 flex flex-col justify-center">
+                                    <h3 className="text-xl font-bold text-gray-800 mb-2">{event.venueId?.name || "Đang cập nhật"}</h3>
+                                    <p className="text-gray-600 flex items-start gap-2">
+                                        <MapPin className="w-5 h-5 text-gray-400 shrink-0 mt-0.5" />
+                                        <span>
+                                            {event.venueId?.address}, {event.venueId?.city}
+                                        </span>
+                                    </p>
+                                </div>
+                            </div>
+                            
+                            {event.venueId?.address && (
+                                <div className="w-full h-72 rounded-2xl overflow-hidden border border-gray-200 shadow-inner bg-gray-50">
+                                    <iframe
+                                        title="Bản đồ địa điểm"
+                                        width="100%"
+                                        height="100%"
+                                        style={{ border: 0 }}
+                                        loading="lazy"
+                                        allowFullScreen
+                                        referrerPolicy="no-referrer-when-downgrade"
+                                        src={`https://www.google.com/maps?q=${encodeURIComponent(`${event.venueId.address}, ${event.venueId.city}`)}&output=embed`}
+                                    ></iframe>
+                                </div>
+                            )}
+                        </section>
+
                         {event.seatmapImage && (
                             <section className="bg-white rounded-3xl p-8 md:p-10 border border-gray-100 shadow-sm">
                                 <h2 className="text-2xl font-black text-gray-900 mb-6 flex items-center gap-3">

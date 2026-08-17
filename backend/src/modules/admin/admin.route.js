@@ -77,7 +77,7 @@ import {
 } from "./controllers/admin.finance.controller.js";
 import { getAllOrders, cancelOrderGlobal, getOrderById } from "./controllers/admin.order.controller.js";
 import { verifyToken, isAdmin } from "../../middleware/middleware.js";
-import { uploadCloud } from "../../middleware/upload.middleware.js";
+import { uploadCloud, uploadVenue } from "../../middleware/upload.middleware.js";
 
 const router = express.Router();
 
@@ -120,8 +120,8 @@ router.post("/events/:eventId/orders/:orderId/cancel", cancelAndRefundOrder);
 
 router.get("/venues", getVenues);
 router.get("/venues/:id", getVenueById);
-router.post("/venues", createVenue);
-router.put("/venues/:id", updateVenue);
+router.post("/venues", uploadVenue.single("image"), createVenue);
+router.put("/venues/:id", uploadVenue.single("image"), updateVenue);
 router.delete("/venues/:id", deleteVenue);
 
 router.get("/categories", getCategories);
