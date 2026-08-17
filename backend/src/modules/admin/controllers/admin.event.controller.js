@@ -8,7 +8,7 @@ import { OrderItem } from "../../orders/orderItem.model.js";
 import { Dispute } from "../../disputes/dispute.model.js";
 import { AuditLog } from "../admin.model.js";
 import { createNotification } from "../../notifications/notification.controller.js";
-import { Ticket, TicketTransfer } from "../../tickets/ticket.model.js";
+import { Ticket, TicketTransfer, TicketHistory } from "../../tickets/ticket.model.js";
 import { refundQueue } from "../../../jobs/refundJob.js";
 import { EventCancellationRequest } from "../../events/eventCancellationRequest.model.js";
 import { Notification } from "../../notifications/notification.model.js";
@@ -872,5 +872,80 @@ export const cancelAndRefundOrder = async (req, res) => {
         if (session.inTransaction()) await session.abortTransaction();
         session.endSession();
         return res.status(500).json({ success: false, message: "Lỗi hệ thống khi hủy đơn", error: error.message, stack: error.stack });
+    }
+};
+
+// [GET] /api/admin/events/:eventId/tickets
+export const getEventTickets = async (req, res) => {
+    try {
+        const { eventId } = req.params;
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 10;
+        const search = req.query.search || "";
+        const status = req.query.status || "";
+
+        const query = { eventId };
+
+        if (status && status !== "all") {
+            query.status = status;
+        }
+
+        if (search) {
+            query.ticketCode = { $regex: search, $options: "i" };
+        }
+
+        const skip = (page - 1) * limit;
+
+        const tickets = await Ticket.find(query)
+            .populate("userId", "full_name email")
+            .populate("ticketTypeId", "name price")
+            .sort({ issuedAt: -1 })
+            .skip(skip)
+            .limit(limit);
+
+        const total = await Ticket.countDocuments(query);
+
+        return res.status(200).json({
+            success: true,
+            data: {
+                tickets,
+                total,
+                page,
+                totalPages: Math.ceil(total / limit),
+            },
+        });
+    } catch (error) {
+        console.error("Error fetching event tickets in admin:", error);
+        return res.status(500).json({ success: false, message: "Lỗi server", error: error.message });
+    }
+};
+
+export const getEventTicketDetails = async (req, res) => {
+    try {
+        const { eventId, ticketId } = req.params;
+
+        const ticket = await Ticket.findOne({ _id: ticketId, eventId })
+            .populate("userId", "full_name email phone")
+            .populate("ticketTypeId", "name price")
+            .populate("orderItemId");
+
+        if (!ticket) {
+            return res.status(404).json({ success: false, message: "Không tìm thấy vé" });
+        }
+
+        const history = await TicketHistory.find({ ticketId })
+            .populate("performedBy", "full_name email role")
+            .sort({ createdAt: -1 });
+
+        return res.status(200).json({
+            success: true,
+            data: {
+                ticket,
+                history,
+            },
+        });
+    } catch (error) {
+        console.error("Error fetching ticket details in admin:", error);
+        return res.status(500).json({ success: false, message: "Lỗi server", error: error.message });
     }
 };

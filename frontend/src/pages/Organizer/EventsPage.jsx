@@ -168,32 +168,36 @@ const EventsPage = () => {
                     <h1 className="text-3xl font-black text-gray-900 tracking-tight">Quản lý sự kiện</h1>
                     <p className="text-gray-500 mt-1">Quản lý và theo dõi hiệu suất tất cả các sự kiện của bạn.</p>
                 </div>
-                <Button
-                    onClick={() => navigate("/organizer/events/create")}
-                    className="w-fit! px-3 py-1.5 mt-0 bg-[#2EB87E] hover:bg-[#259767] text-white rounded-lg flex items-center justify-center gap-2 shadow-sm font-medium"
-                >
-                    <Plus className="w-4 h-4" />
-                    Tạo sự kiện mới
-                </Button>
+                {orgRole !== "staff" && (
+                    <Button
+                        onClick={() => navigate("/organizer/events/create")}
+                        className="w-fit! px-3 py-1.5 mt-0 bg-[#2EB87E] hover:bg-[#259767] text-white rounded-lg flex items-center justify-center gap-2 shadow-sm font-medium"
+                    >
+                        <Plus className="w-4 h-4" />
+                        Tạo sự kiện mới
+                    </Button>
+                )}
             </div>
 
-            <div className="flex items-center gap-6 mb-6 border-b border-gray-200">
-                {TABS.map((tab) => (
-                    <button
-                        key={tab.id}
-                        onClick={() => {
-                            setActiveTab(tab.id);
-                            setCurrentPage(1);
-                        }}
-                        className={`py-3 text-sm font-medium border-b-2 transition-colors relative ${activeTab === tab.id
-                                ? "border-[#2EB87E] text-[#2EB87E]"
-                                : "border-transparent text-gray-500 hover:text-gray-700"
-                            }`}
-                    >
-                        {tab.label}
-                    </button>
-                ))}
-            </div>
+            {orgRole !== "staff" && (
+                <div className="flex items-center gap-6 mb-6 border-b border-gray-200">
+                    {TABS.map((tab) => (
+                        <button
+                            key={tab.id}
+                            onClick={() => {
+                                setActiveTab(tab.id);
+                                setCurrentPage(1);
+                            }}
+                            className={`py-3 text-sm font-medium border-b-2 transition-colors relative ${activeTab === tab.id
+                                    ? "border-[#2EB87E] text-[#2EB87E]"
+                                    : "border-transparent text-gray-500 hover:text-gray-700"
+                                }`}
+                        >
+                            {tab.label}
+                        </button>
+                    ))}
+                </div>
+            )}
 
             <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-200 mb-6 flex flex-col md:flex-row gap-4">
                 <div className="flex-1 relative">
@@ -303,41 +307,45 @@ const EventsPage = () => {
                                         </div>
 
                                         <div className="flex flex-wrap items-center gap-2 mt-4">
-                                            {event.status === "draft" && (
+                                            {orgRole !== "staff" && (
                                                 <>
-                                                    <button
-                                                        onClick={() => setConfirmPublish({ isOpen: true, eventId: event._id })}
-                                                        className="px-3 py-2 border border-gray-200 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-900 transition-colors"
-                                                        title="Xuất bản sự kiện"
-                                                    >
-                                                        Xuất bản
-                                                    </button>
-                                                    <button
-                                                        onClick={() => setConfirmDelete({ isOpen: true, eventId: event._id })}
-                                                        className="p-2 border border-red-200 rounded-lg text-red-500 hover:text-red-700 hover:bg-red-50 transition-colors"
-                                                        title="Xoá bản nháp"
-                                                    >
-                                                        <Trash2 size={16} />
-                                                    </button>
+                                                    {event.status === "draft" && (
+                                                        <>
+                                                            <button
+                                                                onClick={() => setConfirmPublish({ isOpen: true, eventId: event._id })}
+                                                                className="px-3 py-2 border border-gray-200 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-900 transition-colors"
+                                                                title="Xuất bản sự kiện"
+                                                            >
+                                                                Xuất bản
+                                                            </button>
+                                                            <button
+                                                                onClick={() => setConfirmDelete({ isOpen: true, eventId: event._id })}
+                                                                className="p-2 border border-red-200 rounded-lg text-red-500 hover:text-red-700 hover:bg-red-50 transition-colors"
+                                                                title="Xoá bản nháp"
+                                                            >
+                                                                <Trash2 size={16} />
+                                                            </button>
+                                                        </>
+                                                    )}
+                                                    {event.status === "published" && (
+                                                        <button
+                                                            onClick={() => setCancelModal({ isOpen: true, eventId: event._id, reason: "" })}
+                                                            className="px-3 py-2 border border-red-200 rounded-lg text-sm font-medium text-red-700 bg-red-50 hover:bg-red-100 transition-colors"
+                                                            title="Yêu cầu hủy sự kiện"
+                                                        >
+                                                            Hủy sự kiện
+                                                        </button>
+                                                    )}
+                                                    {event.status === "pending" && (
+                                                        <button
+                                                            onClick={() => setConfirmRevoke({ isOpen: true, eventId: event._id })}
+                                                            className="px-3 py-2 border border-amber-200 rounded-lg text-sm font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 transition-colors"
+                                                            title="Rút lại yêu cầu duyệt"
+                                                        >
+                                                            Rút yêu cầu
+                                                        </button>
+                                                    )}
                                                 </>
-                                            )}
-                                            {event.status === "published" && (
-                                                <button
-                                                    onClick={() => setCancelModal({ isOpen: true, eventId: event._id, reason: "" })}
-                                                    className="px-3 py-2 border border-red-200 rounded-lg text-sm font-medium text-red-700 bg-red-50 hover:bg-red-100 transition-colors"
-                                                    title="Yêu cầu hủy sự kiện"
-                                                >
-                                                    Hủy sự kiện
-                                                </button>
-                                            )}
-                                            {event.status === "pending" && (
-                                                <button
-                                                    onClick={() => setConfirmRevoke({ isOpen: true, eventId: event._id })}
-                                                    className="px-3 py-2 border border-amber-200 rounded-lg text-sm font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 transition-colors"
-                                                    title="Rút lại yêu cầu duyệt"
-                                                >
-                                                    Rút yêu cầu
-                                                </button>
                                             )}
                                             <button
                                                 onClick={() => {

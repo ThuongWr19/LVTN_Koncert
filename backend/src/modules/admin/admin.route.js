@@ -41,6 +41,8 @@ import {
     rejectEventCancellation,
     getEventCancellationRequests,
     getEventOrders,
+    getEventTickets,
+    getEventTicketDetails,
     cancelAndRefundOrder,
 } from "./controllers/admin.event.controller.js";
 import {
@@ -110,6 +112,8 @@ router.get("/events", getAllEvents);
 router.get("/events/cancellations", getEventCancellationRequests);
 router.get("/events/:eventId", getEventDetails);
 router.get("/events/:eventId/orders", getEventOrders);
+router.get("/events/:eventId/tickets", getEventTickets);
+router.get("/events/:eventId/tickets/:ticketId", getEventTicketDetails);
 router.post("/events/:eventId/approve", approveEvent);
 router.post("/events/:eventId/force-cancel", forceCancelEvent);
 router.post("/events/:eventId/cancellation/approve", approveEventCancellation);

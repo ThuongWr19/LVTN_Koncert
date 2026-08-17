@@ -133,6 +133,17 @@ export const adminService = {
         return response.data;
     },
 
+
+    getEventTickets: async (eventId, params = {}) => {
+        const response = await axiosInstance.get(`/admin/events/${eventId}/tickets`, { params });
+        return response.data;
+    },
+
+    getEventTicketDetails: async (eventId, ticketId) => {
+        const response = await axiosInstance.get(`/admin/events/${eventId}/tickets/${ticketId}`);
+        return response.data;
+    },
+
     getVenues: async (params = {}) => {
         const response = await axiosInstance.get("/admin/venues", { params });
         return response.data;
@@ -290,6 +301,11 @@ export const adminService = {
 
     cancelGlobalOrder: async (orderId, data) => {
         const response = await axiosInstance.post(`/admin/orders/${orderId}/cancel`, data);
+        return response.data;
+    },
+
+    getTicketHistory: async (ticketId) => {
+        const response = await axiosInstance.get(`/tickets/${ticketId}/history`);
         return response.data;
     }
 };

@@ -27,6 +27,8 @@ export const getOrgEvents = async (req, res) => {
             const assigned = await EventAssignment.find({ managerId: req.userId }).select("eventId");
             const eventIds = assigned.map((a) => a.eventId);
             query._id = { $in: eventIds };
+        } else if (role === "staff") {
+            query["assignedStaff.staffId"] = req.userId;
         }
         if (req.query.status) query.status = req.query.status;
         const events = await Event.find(query)

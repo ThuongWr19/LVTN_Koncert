@@ -423,7 +423,7 @@ export const checkinTicket = async (req, res) => {
         const ticket = await Ticket.findOne({ ticketCode: actualTicketCode })
             .populate("ticketTypeId", "name")
             .populate("userId", "full_name email")
-            .populate("eventId", "name orgId assignedStaff gates");
+            .populate("eventId", "name orgId assignedStaff gates endDate");
 
         if (!ticket) {
             return res.status(404).json({ success: false, message: "Vé không tồn tại hoặc sai mã." });
@@ -460,6 +460,18 @@ export const checkinTicket = async (req, res) => {
         }
 
         const event = ticket.eventId;
+
+        if (event.endDate && new Date() > new Date(event.endDate)) {
+            await CheckinLog.create({
+                ticketId: ticket._id,
+                eventId,
+                checkedBy: staffId,
+                gate: gateId || "Unknown",
+                result: "failed",
+                failReason: "Sự kiện đã kết thúc",
+            });
+            return res.status(400).json({ success: false, message: "Sự kiện đã kết thúc, không thể soát vé nữa." });
+        }
         
         if (event.assignedStaff && event.assignedStaff.length > 0) {
             const isAssigned = event.assignedStaff.some(s => s.staffId.toString() === staffId && s.gate === gateId);
@@ -1084,3 +1096,17 @@ export const exportTicketPdf = async (req, res) => {
         res.status(500).json({ message: "Lỗi server khi xuất vé PDF", error: error.message });
     }
 };
+
+// [GET] /api/tickets/:ticketId/history
+export const getTicketHistory = async (req, res) => {
+    try {
+        const { ticketId } = req.params;
+        const history = await TicketHistory.find({ ticketId })
+            .populate('performedBy', 'full_name email')
+            .sort({ createdAt: 1 });
+        return res.status(200).json({ success: true, data: history });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi server", error: error.message });
+    }
+};
+

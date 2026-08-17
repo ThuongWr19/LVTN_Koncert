@@ -129,6 +129,21 @@ const EventDetailPage = () => {
     const minPrice = ticketTypes.length > 0 ? Math.min(...ticketTypes.map((t) => t.price)) : 0;
     const maxPrice = ticketTypes.length > 0 ? Math.max(...ticketTypes.map((t) => t.price)) : 0;
 
+    const groupedTicketTypes = ticketTypes.reduce((acc, ticket) => {
+        const saleStart = ticket.saleStart 
+            ? new Date(ticket.saleStart).toLocaleDateString("vi-VN", {
+                  day: "2-digit",
+                  month: "2-digit",
+                  year: "numeric"
+              }) 
+            : "Chưa xác định";
+        if (!acc[saleStart]) {
+            acc[saleStart] = [];
+        }
+        acc[saleStart].push(ticket);
+        return acc;
+    }, {});
+
     return (
         <div className="min-h-screen flex flex-col bg-[#F8FAFC] font-sans selection:bg-[#1F7A54] selection:text-white">
             <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 md:py-12">
@@ -494,7 +509,7 @@ const EventDetailPage = () => {
                                 Các hạng vé
                             </h2>
 
-                            <div className="space-y-4">
+                            <div className="space-y-6">
                                 {ticketTypes.length === 0 ? (
                                     <div className="flex flex-col items-center justify-center py-10 text-center bg-gray-50 rounded-2xl border border-dashed border-gray-200">
                                         <AlertCircle className="w-10 h-10 text-gray-400 mb-3" />
@@ -502,48 +517,57 @@ const EventDetailPage = () => {
                                         <p className="text-xs text-gray-400 mt-1">Sự kiện hiện chưa mở bán</p>
                                     </div>
                                 ) : (
-                                    ticketTypes.map((ticket) => (
-                                        <div
-                                            key={ticket._id}
-                                            className="p-5 border border-gray-100 rounded-2xl bg-white shadow-sm hover:shadow-md hover:border-[#1F7A54]/30 transition-all group cursor-default"
-                                        >
-                                            <div className="flex justify-between items-start mb-3">
-                                                <div className="flex items-center gap-3">
+                                    Object.entries(groupedTicketTypes).map(([saleDate, ticketsInGroup]) => (
+                                        <div key={saleDate} className="space-y-4">
+                                            <h3 className="text-sm font-bold bg-emerald-50 text-emerald-800 px-4 py-2 rounded-xl inline-block">
+                                                Mở bán từ: {saleDate}
+                                            </h3>
+                                            <div className="space-y-4 pl-2 border-l-2 border-emerald-100">
+                                                {ticketsInGroup.map((ticket) => (
                                                     <div
-                                                        className="w-4 h-4 rounded-full shadow-inner"
-                                                        style={{ backgroundColor: ticket.color || "#1F7A54" }}
-                                                    />
-                                                    <p className="font-black text-gray-900 text-sm tracking-tight">
-                                                        {ticket.name}
-                                                    </p>
-                                                </div>
-                                                <p className="text-[#1F7A54] font-black text-sm group-hover:scale-105 transition-transform">
-                                                    {ticket.price === 0
-                                                        ? "Miễn phí"
-                                                        : `${ticket.price.toLocaleString()}đ`}
-                                                </p>
-                                            </div>
-                                            <div className="flex justify-between items-start text-xs mt-2">
-                                                <div className="flex-1 pr-4">
-                                                    <p
-                                                        className={`text-gray-500 font-medium whitespace-pre-wrap ${!expandedTickets[ticket._id] ? "line-clamp-2" : "max-h-37.5 overflow-y-auto pr-2 custom-scrollbar"}`}
+                                                        key={ticket._id}
+                                                        className="p-5 border border-gray-100 rounded-2xl bg-white shadow-sm hover:shadow-md hover:border-[#1F7A54]/30 transition-all group cursor-default ml-2"
                                                     >
-                                                        {ticket.description || "Vé phổ thông"}
-                                                    </p>
-                                                    {ticket.description && ticket.description.length > 80 && (
-                                                        <button
-                                                            onClick={() => toggleTicketDescription(ticket._id)}
-                                                            className="text-[#1F7A54] font-bold text-[10px] uppercase mt-1 hover:underline inline-block"
-                                                        >
-                                                            {expandedTickets[ticket._id] ? "Thu gọn" : "Xem thêm"}
-                                                        </button>
-                                                    )}
-                                                </div>
-                                                <span
-                                                    className={`shrink-0 px-2.5 py-1 rounded-md font-bold uppercase tracking-wider text-[10px] ${ticket.quantity > 0 ? "bg-emerald-50 text-emerald-600" : "bg-red-50 text-red-600"}`}
-                                                >
-                                                    {ticket.quantity > 0 ? `Còn ${ticket.quantity} vé` : "Hết vé"}
-                                                </span>
+                                                        <div className="flex justify-between items-start mb-3">
+                                                            <div className="flex items-center gap-3">
+                                                                <div
+                                                                    className="w-4 h-4 rounded-full shadow-inner"
+                                                                    style={{ backgroundColor: ticket.color || "#1F7A54" }}
+                                                                />
+                                                                <p className="font-black text-gray-900 text-sm tracking-tight">
+                                                                    {ticket.name}
+                                                                </p>
+                                                            </div>
+                                                            <p className="text-[#1F7A54] font-black text-sm group-hover:scale-105 transition-transform">
+                                                                {ticket.price === 0
+                                                                    ? "Miễn phí"
+                                                                    : `${ticket.price.toLocaleString()}đ`}
+                                                            </p>
+                                                        </div>
+                                                        <div className="flex justify-between items-start text-xs mt-2">
+                                                            <div className="flex-1 pr-4">
+                                                                <p
+                                                                    className={`text-gray-500 font-medium whitespace-pre-wrap ${!expandedTickets[ticket._id] ? "line-clamp-2" : "max-h-37.5 overflow-y-auto pr-2 custom-scrollbar"}`}
+                                                                >
+                                                                    {ticket.description || "Vé phổ thông"}
+                                                                </p>
+                                                                {ticket.description && ticket.description.length > 80 && (
+                                                                    <button
+                                                                        onClick={() => toggleTicketDescription(ticket._id)}
+                                                                        className="text-[#1F7A54] font-bold text-[10px] uppercase mt-1 hover:underline inline-block"
+                                                                    >
+                                                                        {expandedTickets[ticket._id] ? "Thu gọn" : "Xem thêm"}
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                            <span
+                                                                className={`shrink-0 px-2.5 py-1 rounded-md font-bold uppercase tracking-wider text-[10px] ${ticket.quantity > 0 ? "bg-emerald-50 text-emerald-600" : "bg-red-50 text-red-600"}`}
+                                                            >
+                                                                {ticket.quantity > 0 ? `Còn ${ticket.quantity} vé` : "Hết vé"}
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                ))}
                                             </div>
                                         </div>
                                     ))

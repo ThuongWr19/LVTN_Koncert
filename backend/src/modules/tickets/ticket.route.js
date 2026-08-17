@@ -14,15 +14,17 @@ import {
     revokeTransfer,
     estimateResaleFee,
     getResaleTicketDetail,
-    exportTicketPdf
+    exportTicketPdf,
+    getTicketHistory
 } from "./ticket.controller.js";
-import { verifyToken } from "../../middleware/middleware.js";
+import { verifyToken, isAdmin } from "../../middleware/middleware.js";
 
 const router = express.Router();
 
 router.get("/my-tickets", verifyToken, getMyTickets);
 router.post("/mock-buy", verifyToken, mockBuyTicket);
 router.get("/:ticketId", verifyToken, getTicketDetail);
+router.get("/:ticketId/history", verifyToken, isAdmin, getTicketHistory);
 router.get("/:ticketId/export", verifyToken, exportTicketPdf);
 router.post("/:ticketId/cancel-request", verifyToken, requestCancelTicket);
 router.post("/:ticketId/transfer/gift", verifyToken, giftTicket);

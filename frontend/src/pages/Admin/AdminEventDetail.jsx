@@ -17,6 +17,7 @@ import {
     Search,
     Eye,
     Copy,
+    X,
 } from "lucide-react";
 import DOMPurify from "dompurify";
 import {
@@ -61,6 +62,22 @@ export default function AdminEventDetailPage() {
     const [orderSearch, setOrderSearch] = useState("");
     const [orderStatusFilter, setOrderStatusFilter] = useState("all");
 
+    const [selectedOrderDetails, setSelectedOrderDetails] = useState(null);
+    const [loadingDetails, setLoadingDetails] = useState(false);
+
+    const [tickets, setTickets] = useState([]);
+    const [totalTickets, setTotalTickets] = useState(0);
+    const [ticketsLoading, setTicketsLoading] = useState(false);
+    const [ticketPage, setTicketPage] = useState(1);
+    const [ticketTotalPages, setTicketTotalPages] = useState(1);
+    const [ticketSearch, setTicketSearch] = useState("");
+    const [ticketStatusFilter, setTicketStatusFilter] = useState("all");
+
+    const [selectedTicketDetails, setSelectedTicketDetails] = useState(null);
+    const [ticketHistory, setTicketHistory] = useState([]);
+    const [ticketDetailsLoading, setTicketDetailsLoading] = useState(false);
+    const [ticketModalOpen, setTicketModalOpen] = useState(false);
+
     const [cancelOrderModalOpen, setCancelOrderModalOpen] = useState(false);
     const [orderToCancel, setOrderToCancel] = useState(null);
     const [cancelOrderReason, setCancelOrderReason] = useState("");
@@ -100,32 +117,57 @@ export default function AdminEventDetailPage() {
         }
     }, [data?.event?.status, fetchCancellationRequest]);
 
-    const fetchOrders = useCallback(async () => {
+    const fetchEventOrders = useCallback(async () => {
         try {
             setOrdersLoading(true);
             const res = await adminService.getEventOrders(id, {
                 page: orderPage,
                 limit: 10,
                 search: orderSearch,
-                status: orderStatusFilter,
+                status: orderStatusFilter !== "all" ? orderStatusFilter : "",
             });
             if (res.success) {
                 setOrders(res.data.orders);
+                setTotalOrders(res.data.total);
                 setOrderTotalPages(res.data.totalPages);
-                setTotalOrders(res.data.totalOrders);
             }
         } catch (error) {
-            toast.error("Lỗi khi tải danh sách đơn hàng");
+            toast.error("Lỗi tải danh sách đơn hàng");
         } finally {
             setOrdersLoading(false);
         }
     }, [id, orderPage, orderSearch, orderStatusFilter]);
 
+    const fetchTickets = useCallback(async () => {
+        try {
+            setTicketsLoading(true);
+            const res = await adminService.getEventTickets(id, {
+                page: ticketPage,
+                limit: 10,
+                search: ticketSearch,
+                status: ticketStatusFilter !== "all" ? ticketStatusFilter : ""
+            });
+            if (res.success) {
+                setTickets(res.data.tickets);
+                setTotalTickets(res.data.total);
+                setTicketTotalPages(res.data.totalPages);
+            }
+        } catch (error) {
+            toast.error("Lỗi tải danh sách vé");
+        } finally {
+            setTicketsLoading(false);
+        }
+    }, [id, ticketPage, ticketSearch, ticketStatusFilter]);
+
     useEffect(() => {
         if (activeTab === "orders") {
-            fetchOrders();
+            fetchEventOrders();
+        } else if (activeTab === "tickets") {
+            fetchTickets();
         }
-    }, [activeTab, fetchOrders]);
+    }, [activeTab, fetchEventOrders, fetchTickets]);
+
+
 
     const handleForceCancel = async () => {
         if (!forceCancelReason.trim()) {
@@ -233,11 +275,33 @@ export default function AdminEventDetailPage() {
             setCancelOrderModalOpen(false);
             setCancelOrderReason("");
             setOrderToCancel(null);
-            fetchOrders(); 
+            fetchEventOrders(); 
         } catch (error) {
             toast.error(error.response?.data?.message || "Lỗi khi hủy đơn hàng");
         } finally {
             setActionLoading(false);
+        }
+    };
+
+    const handleViewDetails = (orderId) => {
+        const order = orders.find((o) => o._id === orderId);
+        if (order) setSelectedOrderDetails(order);
+    };
+
+    const handleViewTicket = async (ticketId) => {
+        try {
+            setTicketDetailsLoading(true);
+            setTicketModalOpen(true);
+            const res = await adminService.getEventTicketDetails(id, ticketId);
+            if (res.success) {
+                setSelectedTicketDetails(res.data.ticket);
+                setTicketHistory(res.data.history);
+            }
+        } catch (error) {
+            toast.error("Lỗi khi tải chi tiết vé");
+            setTicketModalOpen(false);
+        } finally {
+            setTicketDetailsLoading(false);
         }
     };
 
@@ -442,6 +506,12 @@ export default function AdminEventDetailPage() {
                     className={`pb-4 px-4 text-sm font-medium transition-colors border-b-2 ${activeTab === "orders" ? "border-primary-600 text-primary-600" : "border-transparent text-gray-500 hover:text-gray-700"}`}
                 >
                     Tra cứu đơn hàng
+                </button>
+                <button
+                    onClick={() => setActiveTab("tickets")}
+                    className={`pb-4 px-4 text-sm font-medium transition-colors border-b-2 ${activeTab === "tickets" ? "border-primary-600 text-primary-600" : "border-transparent text-gray-500 hover:text-gray-700"}`}
+                >
+                    Danh sách vé
                 </button>
             </div>
 
@@ -696,7 +766,8 @@ export default function AdminEventDetailPage() {
                                         {orders.map((order) => (
                                             <tr
                                                 key={order._id}
-                                                className="border-b border-gray-100 hover:bg-gray-50 transition-colors"
+                                                className="border-b border-gray-100 hover:bg-gray-50 transition-colors cursor-pointer"
+                                                onClick={() => handleViewDetails(order._id)}
                                             >
                                                 <td className="py-3 px-4 text-sm">
                                                     <div className="flex items-center gap-2">
@@ -704,7 +775,8 @@ export default function AdminEventDetailPage() {
                                                             {order._id.substring(0, 8)}...
                                                         </span>
                                                         <button
-                                                            onClick={() => {
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
                                                                 navigator.clipboard.writeText(order._id);
                                                                 toast.success("Đã copy Mã đơn hàng");
                                                             }}
@@ -758,7 +830,8 @@ export default function AdminEventDetailPage() {
                                                 <td className="py-3 px-4 text-right">
                                                     {order.status === "completed" && (
                                                         <button
-                                                            onClick={() => {
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
                                                                 setOrderToCancel(order);
                                                                 setCancelOrderModalOpen(true);
                                                             }}
@@ -800,6 +873,144 @@ export default function AdminEventDetailPage() {
                         </>
                     ) : (
                         <div className="py-12 text-center text-gray-500">Không tìm thấy đơn hàng nào.</div>
+                    )}
+                </div>
+            )}
+
+            {activeTab === "tickets" && (
+                <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                    <div className="flex flex-col md:flex-row items-center justify-between gap-4 mb-6">
+                        <h3 className="text-lg font-bold text-gray-900">Danh sách vé</h3>
+                        <div className="flex items-center gap-3 w-full md:w-auto">
+                            <select
+                                className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-primary-600 bg-white"
+                                value={ticketStatusFilter}
+                                onChange={(e) => {
+                                    setTicketStatusFilter(e.target.value);
+                                    setTicketPage(1);
+                                }}
+                            >
+                                <option value="all">Tất cả trạng thái</option>
+                                <option value="active">Hiệu lực</option>
+                                <option value="checked_in">Đã check-in</option>
+                                <option value="cancelled">Đã hủy</option>
+                            </select>
+
+                            <div className="relative flex-1 md:w-72">
+                                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                    <Search className="text-gray-400 w-4 h-4" />
+                                </div>
+                                <input
+                                    type="text"
+                                    placeholder="Tìm mã vé..."
+                                    className="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-primary-600"
+                                    value={ticketSearch}
+                                    onChange={(e) => {
+                                        setTicketSearch(e.target.value);
+                                        setTicketPage(1);
+                                    }}
+                                />
+                            </div>
+                        </div>
+                    </div>
+
+                    {ticketsLoading ? (
+                        <div className="py-8 text-center text-gray-500">
+                            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600 mx-auto"></div>
+                        </div>
+                    ) : tickets.length > 0 ? (
+                        <>
+                            <div className="flex items-center justify-between mb-4">
+                                <p className="text-sm text-gray-500">
+                                    Hiển thị {tickets.length} trong tổng số{" "}
+                                    <span className="font-medium text-gray-900">{totalTickets}</span> vé
+                                </p>
+                            </div>
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr className="border-b border-gray-200 bg-gray-50">
+                                            <th className="py-3 px-4 font-medium text-sm text-gray-500">Mã vé</th>
+                                            <th className="py-3 px-4 font-medium text-sm text-gray-500">Người mua</th>
+                                            <th className="py-3 px-4 font-medium text-sm text-gray-500">Loại vé</th>
+                                            <th className="py-3 px-4 font-medium text-sm text-gray-500">Giá vé</th>
+                                            <th className="py-3 px-4 font-medium text-sm text-gray-500">Trạng thái</th>
+                                            <th className="py-3 px-4 font-medium text-sm text-gray-500">Ngày cấp</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {tickets.map((ticket) => (
+                                            <tr
+                                                key={ticket._id}
+                                                className="border-b border-gray-100 hover:bg-gray-50 transition-colors cursor-pointer"
+                                                onClick={() => handleViewTicket(ticket._id)}
+                                            >
+                                                <td className="py-3 px-4 text-sm">
+                                                    <span className="font-mono font-medium text-gray-800">{ticket.ticketCode}</span>
+                                                </td>
+                                                <td className="py-3 px-4 text-sm">
+                                                    <div>{ticket.userId?.full_name}</div>
+                                                    <div className="text-xs text-gray-500">{ticket.userId?.email}</div>
+                                                </td>
+                                                <td className="py-3 px-4 text-sm text-gray-600">
+                                                    {ticket.ticketTypeId?.name}
+                                                </td>
+                                                <td className="py-3 px-4 text-sm font-medium">
+                                                    {formatCurrency(ticket.ticketTypeId?.price || ticket.price || ticket.purchasePrice)}
+                                                </td>
+                                                <td className="py-3 px-4">
+                                                    <span
+                                                        className={`px-2.5 py-1 text-xs font-medium rounded-full 
+                                                        ${
+                                                            ticket.status === "active"
+                                                                ? "bg-green-100 text-green-700"
+                                                                : ticket.status === "checked_in"
+                                                                  ? "bg-blue-100 text-blue-700"
+                                                                  : "bg-gray-100 text-gray-700"
+                                                        }`}
+                                                    >
+                                                        {ticket.status === "active"
+                                                            ? "Hiệu lực"
+                                                            : ticket.status === "checked_in"
+                                                              ? "Đã check-in"
+                                                              : "Đã hủy"}
+                                                    </span>
+                                                </td>
+                                                <td className="py-3 px-4 text-sm text-gray-500">
+                                                    {formatDate(ticket.issuedAt || ticket.createdAt)}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            {ticketTotalPages > 1 && (
+                                <div className="flex items-center justify-between mt-6">
+                                    <span className="text-sm text-gray-500">
+                                        Trang {ticketPage} / {ticketTotalPages}
+                                    </span>
+                                    <div className="flex gap-2">
+                                        <button
+                                            disabled={ticketPage === 1}
+                                            onClick={() => setTicketPage((p) => p - 1)}
+                                            className="px-3 py-1 border border-gray-200 rounded-lg text-sm disabled:opacity-50 hover:bg-gray-50"
+                                        >
+                                            Trước
+                                        </button>
+                                        <button
+                                            disabled={ticketPage === ticketTotalPages}
+                                            onClick={() => setTicketPage((p) => p + 1)}
+                                            className="px-3 py-1 border border-gray-200 rounded-lg text-sm disabled:opacity-50 hover:bg-gray-50"
+                                        >
+                                            Sau
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+                        </>
+                    ) : (
+                        <div className="py-12 text-center text-gray-500">Không tìm thấy vé nào.</div>
                     )}
                 </div>
             )}
@@ -1023,6 +1234,292 @@ export default function AdminEventDetailPage() {
                                 ) : null}
                                 Xác nhận Hủy đơn
                             </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {selectedOrderDetails && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+                    <div
+                        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+                        onClick={() => setSelectedOrderDetails(null)}
+                    ></div>
+                    <div className="relative bg-white rounded-3xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in duration-200">
+                        <div className="sticky top-0 bg-white border-b border-gray-100 p-6 flex items-center justify-between z-10">
+                            <h2 className="text-xl font-bold text-gray-900">Chi tiết đơn hàng</h2>
+                            <button
+                                onClick={() => setSelectedOrderDetails(null)}
+                                className="p-2 bg-gray-100 text-gray-500 hover:bg-gray-200 rounded-full transition-colors"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+                        <div className="p-6">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                                <div className="space-y-4">
+                                    <div>
+                                        <div className="text-sm text-gray-500 mb-1">Mã đơn hàng</div>
+                                        <div className="font-mono font-medium text-gray-900">
+                                            {selectedOrderDetails.paymentCode || selectedOrderDetails._id}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div className="text-sm text-gray-500 mb-1">Phương thức thanh toán</div>
+                                        <div className="font-medium text-gray-900">
+                                            {selectedOrderDetails.paymentMethod === "wallet"
+                                                ? "Ví nội bộ"
+                                                : "Chuyển khoản (Sepay)"}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div className="text-sm text-gray-500 mb-1">Trạng thái</div>
+                                        <span
+                                            className={`px-3 py-1 rounded-full text-xs font-semibold border inline-block ${
+                                                selectedOrderDetails.status === "completed"
+                                                    ? "bg-green-100 text-green-700 border-green-200"
+                                                    : selectedOrderDetails.status === "pending"
+                                                      ? "bg-yellow-100 text-yellow-700 border-yellow-200"
+                                                      : selectedOrderDetails.status === "processing"
+                                                        ? "bg-blue-100 text-blue-700 border-blue-200"
+                                                        : selectedOrderDetails.status === "failed"
+                                                          ? "bg-red-100 text-red-700 border-red-200"
+                                                          : "bg-gray-100 text-gray-700 border-gray-200"
+                                            }`}
+                                        >
+                                            {selectedOrderDetails.status === "completed"
+                                                ? "Thành công"
+                                                : selectedOrderDetails.status === "pending"
+                                                  ? "Chờ thanh toán"
+                                                  : selectedOrderDetails.status === "processing"
+                                                    ? "Đang xử lý"
+                                                    : selectedOrderDetails.status === "failed"
+                                                      ? "Thất bại"
+                                                      : "Đã hủy"}
+                                        </span>
+                                    </div>
+                                </div>
+                                <div className="space-y-4">
+                                    <div>
+                                        <div className="text-sm text-gray-500 mb-1">Người mua / Đối tác</div>
+                                        <div className="font-medium text-gray-900">
+                                            {selectedOrderDetails.userId?.full_name ||
+                                                selectedOrderDetails.orgId?.name ||
+                                                "N/A"}
+                                        </div>
+                                        <div className="text-sm text-gray-600">
+                                            {selectedOrderDetails.userId?.email ||
+                                                selectedOrderDetails.orgId?.email ||
+                                                ""}
+                                        </div>
+                                        <div className="text-sm text-gray-600">
+                                            {selectedOrderDetails.userId?.phone ||
+                                                selectedOrderDetails.orgId?.phone ||
+                                                ""}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div className="text-sm text-gray-500 mb-1">Sự kiện</div>
+                                        <div className="font-medium text-gray-900">
+                                            {selectedOrderDetails.eventId?.name || "N/A"}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div className="text-sm text-gray-500 mb-1">Ngày tạo</div>
+                                        <div className="font-medium text-gray-900">
+                                            {formatDate(selectedOrderDetails.createdAt)}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {selectedOrderDetails.orderItems && (
+                                <div className="mb-6">
+                                    <h3 className="text-lg font-bold text-gray-900 mb-4">Danh sách vé</h3>
+                                    <div className="border border-gray-200 rounded-xl overflow-hidden">
+                                        <table className="w-full text-sm text-left">
+                                            <thead className="bg-gray-50 text-gray-600 font-medium">
+                                                <tr>
+                                                    <th className="px-4 py-3">Loại vé</th>
+                                                    <th className="px-4 py-3 text-right">Số lượng</th>
+                                                    <th className="px-4 py-3 text-right">Đơn giá</th>
+                                                    <th className="px-4 py-3 text-right">Thành tiền</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-gray-100">
+                                                {selectedOrderDetails.orderItems.map((item, idx) => (
+                                                    <tr key={idx}>
+                                                        <td className="px-4 py-3 font-medium text-gray-900">
+                                                            {item.ticketTypeId?.name || "N/A"}
+                                                        </td>
+                                                        <td className="px-4 py-3 text-right">{item.quantity}</td>
+                                                        <td className="px-4 py-3 text-right text-gray-600">
+                                                            {formatCurrency(item.unitPrice)}
+                                                        </td>
+                                                        <td className="px-4 py-3 text-right font-medium text-emerald-600">
+                                                            {formatCurrency(
+                                                                item.subTotal || item.unitPrice * item.quantity,
+                                                            )}
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            )}
+
+                            <div className="border-t border-gray-100 pt-4 mt-6 flex justify-between items-center">
+                                <span className="text-gray-600 font-medium">Tổng thanh toán:</span>
+                                <span className="text-2xl font-black text-emerald-600">
+                                    {formatCurrency(selectedOrderDetails.finalAmount)}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {ticketModalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+                    <div
+                        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+                        onClick={() => setTicketModalOpen(false)}
+                    ></div>
+                    <div className="relative bg-white rounded-3xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in duration-200">
+                        <div className="sticky top-0 bg-white border-b border-gray-100 p-6 flex items-center justify-between z-10">
+                            <h2 className="text-xl font-bold text-gray-900">Chi tiết vé</h2>
+                            <button
+                                onClick={() => setTicketModalOpen(false)}
+                                className="p-2 bg-gray-100 text-gray-500 hover:bg-gray-200 rounded-full transition-colors"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+                        <div className="p-6">
+                            {ticketDetailsLoading ? (
+                                <div className="py-12 flex justify-center">
+                                    <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary-600"></div>
+                                </div>
+                            ) : selectedTicketDetails ? (
+                                <div>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                                        <div className="space-y-4">
+                                            <div>
+                                                <div className="text-sm text-gray-500 mb-1">Mã vé</div>
+                                                <div className="font-mono font-bold text-xl text-primary-600">
+                                                    {selectedTicketDetails.ticketCode}
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <div className="text-sm text-gray-500 mb-1">Loại vé</div>
+                                                <div className="font-medium text-gray-900">
+                                                    {selectedTicketDetails.ticketTypeId?.name}
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <div className="text-sm text-gray-500 mb-1">Giá vé</div>
+                                                <div className="font-medium text-gray-900">
+                                                    {formatCurrency(
+                                                        selectedTicketDetails.ticketTypeId?.price ||
+                                                            selectedTicketDetails.purchasePrice ||
+                                                            selectedTicketDetails.price,
+                                                    )}
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <div className="text-sm text-gray-500 mb-1">Trạng thái</div>
+                                                <span
+                                                    className={`px-3 py-1 text-xs font-medium rounded-full 
+                                                    ${
+                                                        selectedTicketDetails.status === "active"
+                                                            ? "bg-green-100 text-green-700"
+                                                            : selectedTicketDetails.status === "checked_in"
+                                                              ? "bg-blue-100 text-blue-700"
+                                                              : "bg-gray-100 text-gray-700"
+                                                    }`}
+                                                >
+                                                    {selectedTicketDetails.status === "active"
+                                                        ? "Hiệu lực"
+                                                        : selectedTicketDetails.status === "checked_in"
+                                                          ? "Đã check-in"
+                                                          : "Đã hủy"}
+                                                </span>
+                                            </div>
+                                        </div>
+                                        <div className="space-y-4">
+                                            <div>
+                                                <div className="text-sm text-gray-500 mb-1">Người mua / Sở hữu</div>
+                                                <div className="font-medium text-gray-900">
+                                                    {selectedTicketDetails.userId?.full_name}
+                                                </div>
+                                                <div className="text-sm text-gray-600">
+                                                    {selectedTicketDetails.userId?.email}
+                                                </div>
+                                                <div className="text-sm text-gray-600">
+                                                    {selectedTicketDetails.userId?.phone}
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <div className="text-sm text-gray-500 mb-1">Ngày cấp</div>
+                                                <div className="font-medium text-gray-900">
+                                                    {formatDate(selectedTicketDetails.issuedAt || selectedTicketDetails.createdAt)}
+                                                </div>
+                                            </div>
+                                            {selectedTicketDetails.checkedInAt && (
+                                                <div>
+                                                    <div className="text-sm text-gray-500 mb-1">Thời gian check-in</div>
+                                                    <div className="font-medium text-gray-900">
+                                                        {formatDate(selectedTicketDetails.checkedInAt)}
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    {ticketHistory.length > 0 && (
+                                        <div>
+                                            <h3 className="text-lg font-bold text-gray-900 mb-4">Lịch sử vé</h3>
+                                            <div className="relative border-l-2 border-gray-100 ml-3 space-y-6">
+                                                {ticketHistory.map((history, idx) => (
+                                                    <div key={idx} className="relative pl-6">
+                                                        <div className="absolute -left-2.25 top-1.5 w-4 h-4 rounded-full bg-white border-2 border-primary-500"></div>
+                                                        <div className="mb-1 text-sm font-medium text-gray-900 flex items-center gap-2">
+                                                            <span>
+                                                                {history.action === "issued" && "Vé được phát hành"}
+                                                                {history.action === "checked_in" && "Check-in thành công"}
+                                                                {history.action === "transferred" && "Chuyển nhượng vé"}
+                                                                {history.action === "cancelled" && "Vé bị hủy"}
+                                                                {history.action === "locked" && "Khóa vé"}
+                                                                {history.action === "listed" && "Đăng bán lại"}
+                                                            </span>
+                                                            <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded">
+                                                                {formatDate(history.createdAt)}
+                                                            </span>
+                                                        </div>
+                                                        {history.performedBy && (
+                                                            <div className="text-sm text-gray-600">
+                                                                Thực hiện bởi:{" "}
+                                                                <span className="font-medium">
+                                                                    {history.performedBy.full_name}
+                                                                </span>{" "}
+                                                                ({history.performedBy.email})
+                                                            </div>
+                                                        )}
+                                                        {history.reason && (
+                                                            <div className="text-sm text-gray-500 italic mt-1">
+                                                                Lý do: {history.reason}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            ) : (
+                                <div className="text-center py-10 text-gray-500">Không tìm thấy thông tin vé</div>
+                            )}
                         </div>
                     </div>
                 </div>

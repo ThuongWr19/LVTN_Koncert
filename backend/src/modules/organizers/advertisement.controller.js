@@ -127,6 +127,27 @@ export const createAdvertisementOrder = async (req, res) => {
             validUntil
         }], { session });
 
+        if (orderStatus === "paid") {
+            const { Event } = await import("../events/event.model.js");
+            const event = await Event.findById(eventId).session(session);
+            
+            let startFrom = new Date();
+            if (event.isFeatured && event.featuredUntil && event.featuredUntil > startFrom) {
+                startFrom = event.featuredUntil;
+            }
+            
+            const newValidFrom = startFrom;
+            const newValidUntil = new Date(startFrom.getTime() + (promoPackage.durationInDays + promoPackage.bonusDays) * 24 * 60 * 60 * 1000);
+            
+            newOrder[0].validFrom = newValidFrom;
+            newOrder[0].validUntil = newValidUntil;
+            await newOrder[0].save({ session });
+
+            event.isFeatured = true;
+            event.featuredUntil = newValidUntil;
+            await event.save({ session });
+        }
+
         if (paymentMethod === "wallet") {
             await OrgWalletTransaction.create([{
                 orgId: member.orgId,
