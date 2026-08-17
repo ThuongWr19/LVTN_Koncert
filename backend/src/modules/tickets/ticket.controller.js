@@ -581,10 +581,14 @@ export const listTicketForResale = async (req, res) => {
 
         const ticket = await Ticket.findOne({ _id: ticketId, userId })
             .populate("ticketTypeId", "price")
-            .populate("eventId", "startDate");
+            .populate("eventId", "startDate isResaleAllowed");
 
         if (!ticket) {
             return res.status(404).json({ success: false, message: "Không tìm thấy vé hoặc bạn không có quyền." });
+        }
+
+        if (ticket.eventId.isResaleAllowed === false) {
+            return res.status(403).json({ success: false, message: "Sự kiện này không cho phép chuyển nhượng vé trên sàn." });
         }
 
         if (ticket.status !== "active") {

@@ -50,6 +50,14 @@ export default function AdminEventDetailPage() {
     const [cancellationModalOpen, setCancellationModalOpen] = useState(false);
     const [cancellationRequestInfo, setCancellationRequestInfo] = useState(null);
 
+    const [rejectEventModalOpen, setRejectEventModalOpen] = useState(false);
+    const [rejectEventReason, setRejectEventReason] = useState("");
+
+    const [toggleResaleModalOpen, setToggleResaleModalOpen] = useState(false);
+
+    const [rejectCancelModalOpen, setRejectCancelModalOpen] = useState(false);
+    const [rejectCancelReason, setRejectCancelReason] = useState("");
+
     const [actionLoading, setActionLoading] = useState(false);
 
     const [activeTab, setActiveTab] = useState("overview");
@@ -190,14 +198,21 @@ export default function AdminEventDetailPage() {
     };
 
     const handleApproveEvent = async (approved) => {
+        if (!approved) {
+            setRejectEventReason("");
+            setRejectEventModalOpen(true);
+            return;
+        }
+        submitApproveEvent(true, "");
+    };
+
+    const submitApproveEvent = async (approved, reason) => {
         try {
             setActionLoading(true);
-            const reason = approved ? "" : prompt("Nhập lý do từ chối:");
-            if (!approved && reason === null) return; 
-
             const res = await adminService.approveEvent(id, approved, reason || "");
             if (res.success) {
                 toast.success(res.message);
+                setRejectEventModalOpen(false);
                 fetchDetails();
             }
         } catch (error) {
@@ -242,14 +257,45 @@ export default function AdminEventDetailPage() {
         }
     };
 
+    const handleToggleResale = () => {
+        setToggleResaleModalOpen(true);
+    };
+
+    const submitToggleResale = async () => {
+        try {
+            setActionLoading(true);
+            const res = await adminService.toggleEventResale(id, !data.event.isResaleAllowed);
+            if (res.success) {
+                toast.success(res.message);
+                setToggleResaleModalOpen(false);
+                fetchDetails();
+            }
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Lỗi thay đổi trạng thái resale");
+        } finally {
+            setActionLoading(false);
+        }
+    };
+
     const handleApproveCancellation = async (actionType) => {
+        if (actionType === "reject") {
+            setRejectCancelReason("");
+            setRejectCancelModalOpen(true);
+            return;
+        }
+        submitApproveCancellation("approve", "");
+    };
+
+    const submitApproveCancellation = async (actionType, reason) => {
         try {
             setActionLoading(true);
             let res;
             if (actionType === "reject") {
-                const rejectReason = prompt("Vui lòng nhập lý do từ chối yêu cầu hủy:");
-                if (!rejectReason) return;
-                res = await adminService.rejectEventCancellation(id, rejectReason);
+                if (!reason.trim()) {
+                    toast.error("Vui lòng nhập lý do từ chối");
+                    return;
+                }
+                res = await adminService.rejectEventCancellation(id, reason);
             } else {
                 res = await adminService.approveEventCancellation(id);
             }
@@ -257,6 +303,7 @@ export default function AdminEventDetailPage() {
             if (res.success) {
                 toast.success(res.message);
                 setCancellationModalOpen(false);
+                setRejectCancelModalOpen(false);
                 fetchDetails();
             }
         } catch (error) {
@@ -413,6 +460,18 @@ export default function AdminEventDetailPage() {
 
                     {event.status === "published" && (
                         <>
+                            <button
+                                onClick={handleToggleResale}
+                                disabled={actionLoading}
+                                className={`flex items-center gap-2 px-5 py-2.5 border rounded-xl shadow-sm transition-all font-medium text-sm disabled:opacity-50 ${
+                                    event.isResaleAllowed
+                                        ? "bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100"
+                                        : "bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100"
+                                }`}
+                            >
+                                <Ticket className="w-4 h-4" />
+                                {event.isResaleAllowed ? "Khóa Resale" : "Mở Resale"}
+                            </button>
                             <button
                                 onClick={() => setSuspendModalOpen(true)}
                                 disabled={actionLoading}
@@ -1520,6 +1579,109 @@ export default function AdminEventDetailPage() {
                             ) : (
                                 <div className="text-center py-10 text-gray-500">Không tìm thấy thông tin vé</div>
                             )}
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {rejectEventModalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                    <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl">
+                        <div className="flex items-center gap-3 text-red-600 mb-4">
+                            <h3 className="text-xl font-bold">Từ chối sự kiện</h3>
+                        </div>
+                        <p className="text-gray-600 text-sm mb-4">Vui lòng nhập lý do từ chối sự kiện này:</p>
+                        <textarea
+                            className="w-full border border-gray-300 rounded-xl p-3 focus:ring-2 focus:ring-red-500 focus:border-red-500 text-sm outline-none mb-6 resize-none h-24"
+                            placeholder="Nhập lý do từ chối..."
+                            value={rejectEventReason}
+                            onChange={(e) => setRejectEventReason(e.target.value)}
+                        />
+                        <div className="flex justify-end gap-3">
+                            <button
+                                onClick={() => setRejectEventModalOpen(false)}
+                                className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg font-medium transition-colors"
+                            >
+                                Hủy
+                            </button>
+                            <button
+                                onClick={() => submitApproveEvent(false, rejectEventReason)}
+                                disabled={actionLoading || !rejectEventReason.trim()}
+                                className="px-4 py-2 bg-red-600 text-white rounded-lg font-medium hover:bg-red-700 transition-colors disabled:opacity-50 flex items-center gap-2"
+                            >
+                                {actionLoading ? (
+                                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                                ) : null}
+                                Xác nhận từ chối
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {toggleResaleModalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                    <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl">
+                        <div className="flex items-center gap-3 text-yellow-600 mb-4">
+                            <h3 className="text-xl font-bold">Xác nhận thay đổi</h3>
+                        </div>
+                        <p className="text-gray-600 text-sm mb-6">
+                            {data?.event?.isResaleAllowed 
+                                ? "Bạn có chắc chắn muốn khóa tính năng chuyển nhượng vé cho sự kiện này? Các giao dịch đang rao bán sẽ bị huỷ." 
+                                : "Bạn muốn mở lại tính năng chuyển nhượng vé cho sự kiện này?"}
+                        </p>
+                        <div className="flex justify-end gap-3">
+                            <button
+                                onClick={() => setToggleResaleModalOpen(false)}
+                                className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg font-medium transition-colors"
+                            >
+                                Hủy
+                            </button>
+                            <button
+                                onClick={submitToggleResale}
+                                disabled={actionLoading}
+                                className="px-4 py-2 bg-yellow-600 text-white rounded-lg font-medium hover:bg-yellow-700 transition-colors disabled:opacity-50 flex items-center gap-2"
+                            >
+                                {actionLoading ? (
+                                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                                ) : null}
+                                Xác nhận
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {rejectCancelModalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                    <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl">
+                        <div className="flex items-center gap-3 text-red-600 mb-4">
+                            <h3 className="text-xl font-bold">Từ chối yêu cầu hủy</h3>
+                        </div>
+                        <p className="text-gray-600 text-sm mb-4">Vui lòng nhập lý do từ chối yêu cầu hủy này:</p>
+                        <textarea
+                            className="w-full border border-gray-300 rounded-xl p-3 focus:ring-2 focus:ring-red-500 focus:border-red-500 text-sm outline-none mb-6 resize-none h-24"
+                            placeholder="Nhập lý do từ chối..."
+                            value={rejectCancelReason}
+                            onChange={(e) => setRejectCancelReason(e.target.value)}
+                        />
+                        <div className="flex justify-end gap-3">
+                            <button
+                                onClick={() => setRejectCancelModalOpen(false)}
+                                className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg font-medium transition-colors"
+                            >
+                                Hủy
+                            </button>
+                            <button
+                                onClick={() => submitApproveCancellation("reject", rejectCancelReason)}
+                                disabled={actionLoading || !rejectCancelReason.trim()}
+                                className="px-4 py-2 bg-red-600 text-white rounded-lg font-medium hover:bg-red-700 transition-colors disabled:opacity-50 flex items-center gap-2"
+                            >
+                                {actionLoading ? (
+                                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                                ) : null}
+                                Xác nhận từ chối
+                            </button>
                         </div>
                     </div>
                 </div>

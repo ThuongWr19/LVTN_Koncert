@@ -8,6 +8,8 @@ import Input from "../../components/common/Input";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 import Modal from "../../components/common/Modal";
 import Button from "../../components/common/Button";
+import { useSelector } from "react-redux";
+import eventService from "../../services/eventService";
 
 const ResaleMartketPage = () => {
     const navigate = useNavigate();
@@ -35,9 +37,34 @@ const ResaleMartketPage = () => {
         fetchResaleTickets();
     }, []);
 
-    const handleBuyTicket = (transferId) => {
-        setSelectedTransferId(transferId);
-        setIsPaymentModalOpen(true);
+    const user = useSelector((state) => state.auth.user);
+
+    const handleBuyTicket = async (transferId, eventId) => {
+        if (!user) {
+            toast.error("Vui lòng đăng nhập để mua vé!");
+            return;
+        }
+
+        if (user.role === "admin") {
+            toast.error("Tài khoản quản trị (Admin) không được phép mua vé.");
+            return;
+        }
+
+        if (user.role === "organizer") {
+            try {
+                const res = await eventService.checkEligibility(eventId);
+                if (res.success) {
+                    setSelectedTransferId(transferId);
+                    setIsPaymentModalOpen(true);
+                }
+            } catch (error) {
+                toast.error(error.response?.data?.message || "Bạn không đủ điều kiện mua vé sự kiện này.");
+                return;
+            }
+        } else {
+            setSelectedTransferId(transferId);
+            setIsPaymentModalOpen(true);
+        }
     };
 
     const handleConfirmPayment = async () => {

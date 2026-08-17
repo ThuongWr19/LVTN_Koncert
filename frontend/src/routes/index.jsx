@@ -29,6 +29,7 @@ import DisputeManagement from "../pages/Admin/DisputeManagement";
 import AdvertisementPackages from "../pages/Admin/AdvertisementPackages";
 import AdminVouchers from "../pages/Admin/AdminVouchers";
 import OrderManagement from "../pages/Admin/OrderManagement";
+import ResaleManagementPage from "../pages/Admin/ResaleManagement";
 import OrganizerLayout from "../components/layout/OrganizerLayout";
 import OrgDashboardPage from "../pages/Organizer/DashboardPage";
 import EventsPage from "../pages/Organizer/EventsPage";
@@ -116,6 +117,7 @@ export default function AppRoutes() {
                     <Route path="events/:id" element={<AdminEventDetailPage />} />
                     <Route path="artists" element={<ArtistManagement />} />
                     <Route path="venue-category" element={<VenueCategoryPage />} />
+                    <Route path="resale" element={<ResaleManagementPage />} />
                     <Route path="system-settings" element={<SystemSettingsPage />} />
                     <Route path="audit-logs" element={<AuditLogsPage />} />
                     <Route path="platform-fees" element={<PlatformFeesPage />} />

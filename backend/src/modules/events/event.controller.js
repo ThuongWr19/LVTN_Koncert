@@ -100,6 +100,32 @@ export const getEventDetail = async (req, res) => {
     }
 };
 
+export const checkPurchaseEligibility = async (req, res) => {
+    try {
+        const { id: eventId } = req.params;
+        const userId = req.userId;
+        const role = req.user?.role;
+
+        if (role === "admin") {
+            return res.status(403).json({ success: false, message: "Tài khoản quản trị (Admin) không được phép mua vé." });
+        }
+
+        const event = await Event.findById(eventId);
+        if (!event) {
+            return res.status(404).json({ success: false, message: "Không tìm thấy sự kiện." });
+        }
+
+        const isOrgMember = await OrganizerMember.findOne({ userId, orgId: event.orgId, status: "active" });
+        if (isOrgMember) {
+            return res.status(403).json({ success: false, message: "Ban tổ chức không được phép mua vé của chính sự kiện mình quản lý." });
+        }
+
+        return res.status(200).json({ success: true, message: "Đủ điều kiện mua vé." });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Lỗi kiểm tra quyền mua vé.", error: error.message });
+    }
+};
+
 export const createEvent = async (req, res) => {
     const session = await mongoose.startSession();
     session.startTransaction();

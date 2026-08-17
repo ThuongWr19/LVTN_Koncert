@@ -20,6 +20,7 @@ const eventSchema = new mongoose.Schema({
         enum: ["draft", "pending", "published", "locked", "cancelled", "completed", "removed", "pending_cancellation", "cancelled_pending_refund"],
         default: "draft",
     },
+    isResaleAllowed: { type: Boolean, default: true },
     escrowBalance: { type: Number, default: 0 },
     depositAmount: { type: Number, default: 0 },
     lockedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },

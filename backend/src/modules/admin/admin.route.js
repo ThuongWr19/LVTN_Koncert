@@ -44,7 +44,13 @@ import {
     getEventTickets,
     getEventTicketDetails,
     cancelAndRefundOrder,
+    toggleEventResale
 } from "./controllers/admin.event.controller.js";
+import {
+    getResaleTransfers,
+    getResaleOrders,
+    cancelResaleTransfer
+} from "./controllers/admin.resale.controller.js";
 import {
     getDashboardStats,
 } from "./controllers/admin.dashboard.controller.js";
@@ -119,8 +125,13 @@ router.post("/events/:eventId/force-cancel", forceCancelEvent);
 router.post("/events/:eventId/cancellation/approve", approveEventCancellation);
 router.post("/events/:eventId/cancellation/reject", rejectEventCancellation);
 router.put("/events/:eventId/lock", toggleLockEvent);
+router.post("/events/:eventId/toggle-resale", toggleEventResale);
 
 router.post("/events/:eventId/orders/:orderId/cancel", cancelAndRefundOrder);
+
+router.get("/resale", getResaleTransfers);
+router.get("/resale/orders", getResaleOrders);
+router.post("/resale/:transferId/cancel", cancelResaleTransfer);
 
 router.get("/venues", getVenues);
 router.get("/venues/:id", getVenueById);
@@ -141,7 +152,6 @@ router.get("/dashboard/stats", getDashboardStats);
 router.get("/disputes", getAllDisputes);
 router.put("/disputes/:id/resolve", resolveDispute);
 
-// BI Analytics
 router.get("/bi/dashboard", getBiDashboard);
 router.get("/bi/export", exportBiData);
 

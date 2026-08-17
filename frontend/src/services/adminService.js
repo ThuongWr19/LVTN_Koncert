@@ -307,6 +307,26 @@ export const adminService = {
     getTicketHistory: async (ticketId) => {
         const response = await axiosInstance.get(`/tickets/${ticketId}/history`);
         return response.data;
+    },
+
+    getResaleTransfers: async (params = {}) => {
+        const response = await axiosInstance.get("/admin/resale", { params });
+        return response.data;
+    },
+
+    getResaleOrders: async (params = {}) => {
+        const response = await axiosInstance.get("/admin/resale/orders", { params });
+        return response.data;
+    },
+
+    cancelResaleTransfer: async (transferId, reason) => {
+        const response = await axiosInstance.post(`/admin/resale/${transferId}/cancel`, { reason });
+        return response.data;
+    },
+
+    toggleEventResale: async (eventId, isResaleAllowed) => {
+        const response = await axiosInstance.post(`/admin/events/${eventId}/toggle-resale`, { isResaleAllowed });
+        return response.data;
     }
 };
 

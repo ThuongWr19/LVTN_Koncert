@@ -86,7 +86,7 @@ const ResaleTicketCard = ({ resaleTicket, onBuy, isProcessing }) => {
                         </p>
                     </div>
                     <Button
-                        onClick={() => onBuy(resaleTicket.transferId)}
+                        onClick={() => onBuy(resaleTicket.transferId, event?._id)}
                         disabled={isProcessing}
                         className="w-auto mt-0 px-5 py-2.5 rounded-xl text-sm"
                     >

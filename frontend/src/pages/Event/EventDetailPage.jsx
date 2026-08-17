@@ -72,8 +72,30 @@ const EventDetailPage = () => {
         fetchDetail();
     }, [id, navigate]);
 
-    const handleGoToSeatingChart = () => {
-        navigate(`/events/${event.slug || event._id}/seating`);
+    const handleGoToSeatingChart = async () => {
+        if (!user) {
+            navigate(`/events/${event.slug || event._id}/seating`);
+            return;
+        }
+
+        if (user.role === "admin") {
+            toast.error("Tài khoản quản trị (Admin) không được phép mua vé.");
+            return;
+        }
+
+        if (user.role === "organizer") {
+            try {
+                const res = await eventService.checkEligibility(event._id);
+                if (res.success) {
+                    navigate(`/events/${event.slug || event._id}/seating`);
+                }
+            } catch (error) {
+                toast.error(error.response?.data?.message || "Bạn không đủ điều kiện mua vé sự kiện này.");
+                return;
+            }
+        } else {
+            navigate(`/events/${event.slug || event._id}/seating`);
+        }
     };
 
     const handleReportEvent = async (e) => {

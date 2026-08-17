@@ -949,3 +949,53 @@ export const getEventTicketDetails = async (req, res) => {
         return res.status(500).json({ success: false, message: "Lỗi server", error: error.message });
     }
 };
+
+// [POST] /api/admin/events/:eventId/toggle-resale
+export const toggleEventResale = async (req, res) => {
+    try {
+        const { eventId } = req.params;
+        const { isResaleAllowed } = req.body;
+        const adminId = req.userId;
+
+        const event = await Event.findById(eventId);
+        if (!event) {
+            return res.status(404).json({ success: false, message: "Không tìm thấy sự kiện." });
+        }
+
+        event.isResaleAllowed = isResaleAllowed;
+        await event.save();
+
+        const audit = new AuditLog({
+            action: isResaleAllowed ? "allow_resale" : "disable_resale",
+            target_type: "Event",
+            target_id: event._id,
+            actor_id: adminId,
+            details: { isResaleAllowed },
+        });
+        await audit.save();
+
+        if (!isResaleAllowed) {
+            const tickets = await Ticket.find({ eventId }).select("_id");
+            const ticketIds = tickets.map(t => t._id);
+            
+            const pendingTransfers = await TicketTransfer.find({ ticketId: { $in: ticketIds }, transferType: "resale", status: "pending" });
+            
+            for (const transfer of pendingTransfers) {
+                transfer.status = "cancelled";
+                transfer.completedAt = new Date();
+                await transfer.save();
+                
+                await Ticket.updateOne({ _id: transfer.ticketId }, { $set: { status: "active" } });
+            }
+        }
+
+        return res.status(200).json({ 
+            success: true, 
+            message: `Đã ${isResaleAllowed ? 'bật' : 'tắt'} tính năng chuyển nhượng vé cho sự kiện này.`,
+            isResaleAllowed: event.isResaleAllowed
+        });
+    } catch (error) {
+        console.error("Lỗi toggleEventResale:", error);
+        return res.status(500).json({ success: false, message: "Lỗi server", error: error.message });
+    }
+};

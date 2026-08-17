@@ -39,13 +39,16 @@ import {
     revokePublishRequest,
     updateGates,
     updateStaffAssignment,
-    createDispute
+    createDispute,
+    checkPurchaseEligibility
 } from "./event.controller.js";
 import { role, checkEventPermission } from "../../middleware/role.js";
 import { uploadEvent } from "../../middleware/upload.middleware.js";
 import { verifyToken } from "../../middleware/middleware.js";
 
 const router = express.Router();
+
+router.get("/:id/check-eligibility", verifyToken, checkPurchaseEligibility);
 
 router.get("/", verifyToken, role(["owner", "manager", "staff"]), getOrgEvents);
 router.post("/upload-image", verifyToken, role(["owner", "manager"]), uploadEvent.single("image"), uploadDescriptionImage);

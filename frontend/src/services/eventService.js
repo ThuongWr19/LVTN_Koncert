@@ -13,6 +13,7 @@ const eventService = {
 	revokePublishRequest: (eventId) => axiosInstance.post(`/events/${eventId}/revoke-publish`),
 	cancelEvent: (eventId, reason) => axiosInstance.post(`/events/${eventId}/cancel`, { reason }),
 	getEventById: (id) => axiosInstance.get(`/events/${id}`),
+	checkEligibility: (eventId) => axiosInstance.get(`/events/${eventId}/check-eligibility`),
 	createDispute: (eventId, reason) => axiosInstance.post(`/events/${eventId}/dispute`, { reason }),
 	getEventDashboardStats: (eventId) => axiosInstance.get(`/events/${eventId}/dashboard`),
 	updateEvent: (id, formData) =>

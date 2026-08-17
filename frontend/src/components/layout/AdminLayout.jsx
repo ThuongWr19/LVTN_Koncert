@@ -24,6 +24,7 @@ import {
     Gift,
     BarChart,
     AlertCircle,
+    Ticket,
 } from "lucide-react";
 import { useDispatch } from "react-redux";
 import { logout } from "../../store/slices/authSlice";
@@ -184,6 +185,20 @@ const AdminLayout = () => {
                                     {isActive && <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-emerald-500 rounded-r-full shadow-[0_0_8px_rgba(16,185,129,0.5)]"></span>}
                                     <Banknote className={`w-5 h-5 mr-3 transition-colors ${isActive ? "text-emerald-600" : "text-gray-400 group-hover:text-gray-600"}`} strokeWidth={isActive ? 2.5 : 2} />
                                     Đơn hàng
+                                </>
+                            )}
+                        </NavLink>
+
+                        <NavLink
+                            to="/admin/resale"
+                            onClick={() => setIsSidebarOpen(false)}
+                            className={({ isActive }) => `flex items-center px-4 py-3 rounded-xl text-sm font-semibold transition-all duration-200 group relative ${isActive ? "bg-emerald-50/80 text-emerald-700" : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"}`}
+                        >
+                            {({ isActive }) => (
+                                <>
+                                    {isActive && <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-emerald-500 rounded-r-full shadow-[0_0_8px_rgba(16,185,129,0.5)]"></span>}
+                                    <Ticket className={`w-5 h-5 mr-3 transition-colors ${isActive ? "text-emerald-600" : "text-gray-400 group-hover:text-gray-600"}`} strokeWidth={isActive ? 2.5 : 2} />
+                                    Sàn chuyển nhượng
                                 </>
                             )}
                         </NavLink>
