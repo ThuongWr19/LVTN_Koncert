@@ -16,8 +16,4 @@ export default defineConfig({
     ],
     //   server.hmr.overlay: false
     server: { hmr: { overlay: false }, allowedHosts: true },
-    define: {
-        "global": "window",
-        "buffer": "window.Buffer",
-    }
 });
