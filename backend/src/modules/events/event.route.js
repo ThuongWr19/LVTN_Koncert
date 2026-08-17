@@ -90,8 +90,8 @@ router.get("/:eventId/attendees", verifyToken, checkEventPermission("manager"), 
 router.put("/:eventId/tickets/:ticketId/lock", verifyToken, checkEventPermission("manager"), lockTicket);
 router.put("/:eventId/tickets/:ticketId/unlock", verifyToken, checkEventPermission("manager"), unlockTicket);
 
-router.post("/:eventId/publish", verifyToken, checkEventPermission("manager"), publishEvent);
-router.post("/:eventId/revoke-publish", verifyToken, checkEventPermission("manager"), revokePublishRequest);
+router.post("/:eventId/publish", verifyToken, checkEventPermission("owner"), publishEvent);
+router.post("/:eventId/revoke-publish", verifyToken, checkEventPermission("owner"), revokePublishRequest);
 router.post("/:eventId/cancel", verifyToken, checkEventPermission("owner"), cancelEventByBTC);
 router.post("/:eventId/dispute", verifyToken, createDispute);
 router.delete("/:eventId/draft", verifyToken, checkEventPermission("owner"), deleteDraftEvent);

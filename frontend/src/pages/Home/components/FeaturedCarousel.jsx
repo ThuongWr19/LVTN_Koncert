@@ -60,7 +60,7 @@ const FeaturedCarousel = ({ events }) => {
                                 </div>
                                 <div className="flex items-center gap-2">
                                     <MapPin className="w-4 h-4" />
-                                    <span>{event.venue?.name || event.venueId?.name || "Đang cập nhật"}</span>
+                                    <span>{event.venue || "Đang cập nhật"}</span>
                                 </div>
                             </div>
                         </div>
