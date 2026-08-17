@@ -378,7 +378,7 @@ export const createOrder = async (req, res) => {
         if (paymentMethod === "wallet") {
             const { generateTicketsForOrder } = await import("../payments/payment.controller.js");
             await generateTicketsForOrder(order);
-            
+
             return res.status(201).json({
                 success: true,
                 message: "Thanh toán bằng ví thành công",
@@ -667,22 +667,22 @@ export const exportInvoicePdf = async (req, res) => {
         let order = await Order.findById(orderId)
             .populate("eventId", "name organizerId")
             .populate("userId", "full_name email phone");
-            
+
         let isResale = false;
 
         if (!order) {
             order = await ResaleOrder.findById(orderId)
                 .populate("buyerId", "full_name email phone");
-                
+
             if (order) {
                 isResale = true;
                 const { TicketTransfer, Ticket } = await import("../tickets/ticket.model.js");
                 const { Event } = await import("../events/event.model.js");
-                
+
                 const transfer = await TicketTransfer.findById(order.ticketTransferId);
                 const ticket = await Ticket.findById(transfer.ticketId);
                 const event = await Event.findById(ticket.eventId).select("name organizerId");
-                
+
                 order = order.toObject();
                 order.eventId = event;
                 order.userId = order.buyerId;
@@ -712,7 +712,7 @@ export const exportInvoicePdf = async (req, res) => {
                 subTotal: order.amount
             }];
         }
-        
+
         const orderWithItems = isResale ? order : order.toObject();
         orderWithItems.orderItems = items;
 

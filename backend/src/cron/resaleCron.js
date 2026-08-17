@@ -54,7 +54,7 @@ export const startResaleCronJob = () => {
                             ticketId: ticket._id,
                             action: "expired",
                             performedBy: transfer.fromUserId,
-                            reason: `Tin đăng bán tự động gỡ xuống do quá hạn 7 ngày.`,
+                            reason: `Tin đăng bán tự động gỡ xuống do quá thời hạn trên sàn.`,
                         });
                     }
                 }

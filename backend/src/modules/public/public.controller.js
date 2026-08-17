@@ -66,6 +66,7 @@ export const getPublicEvents = async (req, res) => {
 
         if (featured === "true") {
             query.isFeatured = true;
+            query.featuredUntil = { $gte: now };
             sortObj = { featuredUntil: -1 };
         }
 

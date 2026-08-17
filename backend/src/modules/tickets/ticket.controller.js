@@ -48,7 +48,7 @@ export const getMyTickets = async (req, res) => {
                 .limit(limitNumber)
                 .populate({
                     path: "eventId",
-                    select: "name startDate venueId orgId",
+                    select: "name startDate endDate venueId orgId",
                     populate: [
                         { path: "venueId", select: "name address" },
                         { path: "orgId", select: "name logoUrl" },
@@ -69,6 +69,7 @@ export const getMyTickets = async (req, res) => {
                 _id: t.eventId?._id,
                 name: t.eventId?.name,
                 startDate: t.eventId?.startDate,
+                endDate: t.eventId?.endDate,
                 venue: t.eventId?.venueId?.name || "Chưa cập nhật địa điểm",
                 orgName: t.eventId?.orgId?.name || "Koncert Event",
                 orgLogo: t.eventId?.orgId?.logoUrl || "https://ui-avatars.com/api/?name=K&background=1F7A54&color=fff",
@@ -615,7 +616,9 @@ export const listTicketForResale = async (req, res) => {
                     message: `Giá bán vượt mức cho phép. Giá bán tối đa là ${maxAllowedPrice.toLocaleString()}đ (Giá lúc mua + 10%).`,
                 });
         }
-        const sevenDaysLater = new Date(Date.now() + 7 * 60 * 60 * 1000);
+        const sevenDaysLater = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+        const eventStartDate = new Date(ticket.eventId.startDate);
+        const expirationDate = sevenDaysLater < eventStartDate ? sevenDaysLater : eventStartDate;
 
         if (new Date(ticket.eventId.startDate) < new Date()) {
             return res.status(400).json({ success: false, message: "Sự kiện đã diễn ra, không thể bán lại vé." });
@@ -638,7 +641,7 @@ export const listTicketForResale = async (req, res) => {
             transferType: "resale",
             salePrice: salePrice,
             status: "pending",
-            expiresAt: sevenDaysLater,
+            expiresAt: expirationDate,
         });
         await transfer.save();
 
@@ -695,10 +698,12 @@ export const getResaleTickets = async (req, res) => {
             .populate("fromUserId", "full_name avatarUrl")
             .sort({ requestedAt: -1 });
 
-        let filteredTransfers = transfers;
+        let filteredTransfers = transfers.filter(
+            (t) => t.ticketId && t.ticketId.eventId && new Date(t.ticketId.eventId.startDate) > now
+        );
         if (eventId) {
-            filteredTransfers = transfers.filter(
-                (t) => t.ticketId && t.ticketId.eventId && t.ticketId.eventId._id.toString() === eventId,
+            filteredTransfers = filteredTransfers.filter(
+                (t) => t.ticketId.eventId._id.toString() === eventId,
             );
         }
 
@@ -866,6 +871,12 @@ export const buyResaleTicket = async (req, res) => {
             return res
                 .status(404)
                 .json({ success: false, message: "Vé này không khả dụng hoặc trạng thái không đúng." });
+        }
+
+        if (new Date(ticket.eventId.startDate) < new Date()) {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(400).json({ success: false, message: "Sự kiện đã bắt đầu hoặc kết thúc, không thể thanh toán." });
         }
 
         const isOrgMember = await OrganizerMember.findOne({ userId: req.userId, orgId: ticket.eventId.orgId, status: "active" }).session(session);

@@ -512,6 +512,7 @@ const TicketsContent = () => {
                                     <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-3 gap-5">
                                         {group.ticketsList.map((ticket) => {
                                             const isActive = ticket.status === "active";
+                                            const isEventEnded = ticket.event?.endDate ? new Date(ticket.event.endDate) < new Date() : false;
                                             return (
                                                 <div
                                                     key={ticket._id}
@@ -576,7 +577,7 @@ const TicketsContent = () => {
                                                             {renderBarcode()}
                                                         </div> */}
 
-                                                        {isActive && (
+                                                        {isActive && !isEventEnded && (
                                                             <div className="flex gap-2 mt-1">
                                                                 <button
                                                                     onClick={() => showQR(ticket._id)}
@@ -607,9 +608,7 @@ const TicketsContent = () => {
                                                                 </button>
                                                             </div>
                                                         )}
-                                                        {["pending", "transferred", "listed"].includes(
-                                                            ticket.status,
-                                                        ) ? (
+                                                        {["pending", "transferred", "listed"].includes(ticket.status) && !isEventEnded ? (
                                                             <button
                                                                 onClick={() => openRevokeModal(ticket._id)}
                                                                 className="w-full mt-2 py-1.5 bg-red-100 text-red-600 rounded-lg text-xs font-bold hover:bg-red-200"
@@ -617,6 +616,11 @@ const TicketsContent = () => {
                                                                 Thu hồi vé
                                                             </button>
                                                         ) : null}
+                                                        {isEventEnded && (
+                                                            <div className="w-full mt-2 py-1.5 bg-gray-100 text-gray-500 rounded-lg text-xs font-bold text-center">
+                                                                Sự kiện đã kết thúc
+                                                            </div>
+                                                        )}
                                                     </div>
                                                 </div>
                                             );
@@ -639,6 +643,7 @@ const TicketsContent = () => {
                                             <tbody className="divide-y divide-gray-100">
                                                 {group.ticketsList.map((ticket) => {
                                                     const isActive = ticket.status === "active";
+                                                    const isEventEnded = ticket.event?.endDate ? new Date(ticket.event.endDate) < new Date() : false;
                                                     return (
                                                         <tr
                                                             key={ticket._id}
@@ -667,7 +672,7 @@ const TicketsContent = () => {
                                                                 </span>
                                                             </td>
                                                             <td className="px-6 py-4 text-right">
-                                                                {isActive && (
+                                                                {isActive && !isEventEnded && (
                                                                     <div className="flex justify-end gap-2">
                                                                         <button
                                                                             onClick={() => showQR(ticket._id)}
@@ -700,9 +705,7 @@ const TicketsContent = () => {
                                                                         </button>
                                                                     </div>
                                                                 )}
-                                                                {["pending", "transferred", "listed"].includes(
-                                                                    ticket.status,
-                                                                ) && (
+                                                                {["pending", "transferred", "listed"].includes(ticket.status) && !isEventEnded && (
                                                                     <button
                                                                         onClick={() => openRevokeModal(ticket._id)}
                                                                         className="w-full mt-1 py-1.5 bg-red-100 text-red-600 rounded-lg text-xs font-bold hover:bg-red-200 transition-colors flex items-center justify-center gap-1 max-w-30"
@@ -711,14 +714,14 @@ const TicketsContent = () => {
                                                                     </button>
                                                                 )}
 
-                                                                {!isActive &&
-                                                                    !["pending", "transferred", "listed"].includes(
-                                                                        ticket.status,
-                                                                    ) && (
-                                                                        <span className="text-xs text-gray-400 italic">
-                                                                            Không khả dụng
-                                                                        </span>
-                                                                    )}
+                                                                {!isActive && !["pending", "transferred", "listed"].includes(ticket.status) && !isEventEnded && (
+                                                                    <span className="text-xs text-gray-400 italic">
+                                                                        Không khả dụng
+                                                                    </span>
+                                                                )}
+                                                                {isEventEnded && (
+                                                                    <span className="text-xs text-gray-500 italic font-medium">Đã kết thúc</span>
+                                                                )}
                                                             </td>
                                                         </tr>
                                                     );

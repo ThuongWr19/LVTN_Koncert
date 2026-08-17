@@ -462,8 +462,8 @@ export const topupWallet = async (req, res) => {
 		const desPrefix = bankName === "VietinBank" ? "SEVQR" : "";
 		const qrCodeUrl = `https://qr.sepay.vn/img?acc=${bankAccount}&bank=${bankName}&amount=${amount}&des=${desPrefix}${paymentCode}`;
 
-		return res.status(200).json({ 
-			success: true, 
+		return res.status(200).json({
+			success: true,
 			message: "Tạo yêu cầu nạp tiền thành công",
 			data: {
 				qrCodeUrl,

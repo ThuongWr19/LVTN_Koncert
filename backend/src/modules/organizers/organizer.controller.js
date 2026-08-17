@@ -209,7 +209,8 @@ export const inviteStaff = async (req, res) => {
 		return res.status(200).json({ success: true, message: "Đã gửi lời mời thành công." });
 	} catch (error) {
 		return res.status(500).json({ success: false, message: "Lỗi mời nhân sự", error: error.message });
-	}
+
+	}
 };
 
 export const revokeStaff = async (req, res) => {
