@@ -30,6 +30,7 @@ const CreateEventPage = () => {
     const navigate = useNavigate();
     const [loading, setLoading] = useState(false);
     const [fetching, setFetching] = useState(isEditMode);
+    const [isEditable, setIsEditable] = useState(true);
     
     const [currentStep, setCurrentStep] = useState(1);
     const totalSteps = 4;
@@ -131,6 +132,11 @@ const CreateEventPage = () => {
                         const responseData = eventRes.data.data;
                         const eventData = responseData.event || responseData;
                         const eventArtists = responseData.artists || [];
+                        const ticketsSold = responseData.ticketTypes?.reduce((acc, tt) => acc + (tt.ticketsSold || 0), 0) || 0;
+                        setIsEditable(ticketsSold === 0);
+                        if (ticketsSold > 0) {
+                            toast.error("Không thể chỉnh sửa do sự kiện đã phát sinh giao dịch bán vé", { id: "edit-disabled-toast", duration: 5000 });
+                        }
 
                         const formatDateTimeLocal = (dateString) => {
                             if (!dateString) return "";
@@ -643,7 +649,7 @@ const CreateEventPage = () => {
                     >
                         {currentStep === 1 ? "Hủy bỏ" : "Quay lại"}
                     </Button>
-                    
+
                     {currentStep < totalSteps ? (
                         <Button 
                             type="button" 
@@ -656,8 +662,12 @@ const CreateEventPage = () => {
                         <Button 
                             type="button" 
                             onClick={handleSubmit}
-                            disabled={loading}
-                            className="mt-0! bg-[#2EB87E]! hover:bg-[#259767]! text-white! px-8! flex items-center gap-2"
+                            disabled={loading || !isEditable}
+                            className={`mt-0! text-white! px-8! flex items-center gap-2 ${
+                                !isEditable 
+                                ? 'bg-gray-400! hover:bg-gray-400! cursor-not-allowed' 
+                                : 'bg-[#2EB87E]! hover:bg-[#259767]!'
+                            }`}
                         >
                             {loading ? "Đang xử lý..." : (
                                 <>

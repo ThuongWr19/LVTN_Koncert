@@ -245,12 +245,12 @@ export const updateEvent = async (req, res) => {
             status: { $in: ["active", "checked_in"] },
         }).session(session);
 
-        if (ticketsSold > 0 && role !== "owner") {
+        if (ticketsSold > 0) {
             await session.abortTransaction();
             session.endSession();
             return res
                 .status(403)
-                .json({ success: false, message: "Sự kiện đã mở bán. Chỉ Owner mới được quyền điều chỉnh." });
+                .json({ success: false, message: "Không thể chỉnh sửa vì sự kiện đã phát sinh giao dịch bán vé." });
         }
 
         const restrictedStatuses = ["cancelled", "pending_cancellation", "cancelled_pending_refund"];
